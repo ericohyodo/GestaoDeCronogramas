@@ -7,6 +7,11 @@ import type {
 } from './atualizacao.contrato';
 import type { CaixaDeNotificacoesDTO } from './notificacoes.contrato';
 import type {
+  EnviarEmailDeTesteEntrada,
+  EstadoEmailDTO,
+  SalvarConfiguracaoEmailEntrada,
+} from './email.contrato';
+import type {
   ItemPortfolioDTO,
   ItemPortfolioResumoDTO,
   PortfolioDaAvDTO,
@@ -147,6 +152,12 @@ export interface ApiDesktop {
     solicitar(entrada: SolicitarFechamentoEntrada): Promise<Resultado<EstadoDaAtualizacaoDTO>>;
     cancelar(): Promise<Resultado<EstadoDaAtualizacaoDTO>>;
     listarAppsAbertos(): Promise<Resultado<AppAbertoDTO[]>>;
+  };
+  /** Notificações por e-mail: servidor SMTP e teste (só administrador). */
+  email: {
+    estado(): Promise<Resultado<EstadoEmailDTO>>;
+    salvar(entrada: SalvarConfiguracaoEmailEntrada): Promise<Resultado<EstadoEmailDTO>>;
+    enviarTeste(entrada: EnviarEmailDeTesteEntrada): Promise<Resultado<null>>;
   };
   /** Sino da barra superior: só as notificações do usuário logado. */
   notificacoes: {

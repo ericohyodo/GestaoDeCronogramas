@@ -12,6 +12,11 @@ export const CANAIS = {
     cancelar: 'atualizacao:cancelar',
     listarAppsAbertos: 'atualizacao:listar-apps-abertos',
   },
+  email: {
+    estado: 'email:estado',
+    salvar: 'email:salvar',
+    enviarTeste: 'email:enviar-teste',
+  },
   notificacoes: {
     obterCaixa: 'notificacoes:obter-caixa',
     marcarLida: 'notificacoes:marcar-lida',

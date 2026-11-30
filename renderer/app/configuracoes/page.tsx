@@ -6,6 +6,7 @@ import { EstadoVazio } from '@/compartilhado/ui/EstadoVazio';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { ConfiguracaoCapacidade } from '@/modulos/avs/componentes/ConfiguracaoCapacidade';
 import { ConfiguracaoPrazosAreas } from '@/modulos/avs/componentes/ConfiguracaoPrazosAreas';
+import { ConfiguracaoEmail } from '@/modulos/email/componentes/ConfiguracaoEmail';
 import { ConfiguracaoIa } from '@/modulos/ia/componentes/ConfiguracaoIa';
 import { usePermissao } from '@/modulos/usuarios/store/use-sessao-store';
 
@@ -18,6 +19,7 @@ export default function Configuracoes() {
       {ehAdministrador ? (
         <>
           <ConfiguracaoIa />
+          <ConfiguracaoEmail />
           <ConfiguracaoPrazosAreas />
           <ConfiguracaoCapacidade />
         </>

@@ -57,6 +57,7 @@ function grupo<G extends Grupo>(nome: G): ClienteDoGrupo<G> {
 export const clienteDesktop = {
   apresentacao: grupo('apresentacao'),
   atualizacao: grupo('atualizacao'),
+  email: grupo('email'),
   notificacoes: grupo('notificacoes'),
   sessao: grupo('sessao'),
   usuarios: grupo('usuarios'),

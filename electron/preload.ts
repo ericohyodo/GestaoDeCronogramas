@@ -26,6 +26,11 @@ const api: ApiDesktop = {
     cancelar: () => invocar(CANAIS.atualizacao.cancelar),
     listarAppsAbertos: () => invocar(CANAIS.atualizacao.listarAppsAbertos),
   },
+  email: {
+    estado: () => invocar(CANAIS.email.estado),
+    salvar: (entrada) => invocar(CANAIS.email.salvar, entrada),
+    enviarTeste: (entrada) => invocar(CANAIS.email.enviarTeste, entrada),
+  },
   notificacoes: {
     obterCaixa: () => invocar(CANAIS.notificacoes.obterCaixa),
     marcarLida: (id) => invocar(CANAIS.notificacoes.marcarLida, id),

@@ -1,5 +1,17 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.12.0 — 30/11/2026
+
+### Novidades
+- **E-mail nas Configurações (administrador):** nova seção, abaixo da IA, para informar o servidor SMTP, a porta,
+  a segurança (STARTTLS recomendado), o remetente, o usuário e a senha da conta de envio, além de ligar ou
+  desligar os envios automáticos e mandar um e-mail de teste. Usuário e senha não ficam no código do app; a
+  senha é guardada cifrada no banco e nunca volta para a tela (migração 0059).
+- **Motor de envio de e-mails:** fila de saída compartilhada entre os PCs. Cada e-mail é reservado por um só
+  PC antes do envio (sem duplicidade), uma falha é tentada de novo com espera crescente (5, 10, 20, 40 min) e,
+  depois de 5 tentativas, o e-mail fica marcado com erro. Os relatórios de pendências (AVs, SDs e projetos)
+  chegam nas próximas versões.
+
 ## 0.7.2 — 18/11/2026
 
 ### Novidades

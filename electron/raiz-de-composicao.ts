@@ -11,6 +11,7 @@ import { montarModuloAvs } from './modulos/avs';
 import { montarModuloCronogramas } from './modulos/cronogramas';
 import { montarModuloIa } from './modulos/ia';
 import { montarModuloImpressao } from './modulos/impressao';
+import { montarModuloEmail } from './modulos/email';
 import { montarModuloNotificacoes } from './modulos/notificacoes';
 import { montarModuloPreferencias } from './modulos/preferencias';
 import { montarModuloReportes } from './modulos/reportes';
@@ -106,6 +107,7 @@ ${pasta}`,
     logado: { usuarioAtualId: () => usuarios.consultas.usuarioAtual()?.id ?? null },
   });
   const { notificador } = notificacoes;
+  const email = montarModuloEmail({ db, ipc, relogio, geradorDeId });
   if (falhaNoBackup) {
     // Administradores ficam sabendo pelo sino: o app abriu, mas sem a cópia de segurança do dia.
     const ativos = await usuarios.consultas.listarAtivos();
@@ -296,12 +298,30 @@ ${pasta}`,
   const primeiraVerificacao = setTimeout(() => void verificarPrazos(), 15_000);
   const rotinaDePrazos = setInterval(() => void verificarPrazos(), 60 * 60 * 1000);
 
+  // Despachante da fila de e-mails: a cada minuto, em todos os PCs. A reserva atômica no banco garante
+  // que cada e-mail sai uma vez só. `despachando` evita rodadas sobrepostas quando o SMTP demora.
+  let despachando = false;
+  const despacharEmails = async () => {
+    if (despachando) return;
+    despachando = true;
+    try {
+      const enviados = await email.rotinas.despachar();
+      if (enviados > 0) console.info(`[email] e-mails enviados: ${enviados}`);
+    } catch (erro) {
+      console.error('[email] falha no despachante:', erro);
+    } finally {
+      despachando = false;
+    }
+  };
+  const rotinaDeEmails = setInterval(() => void despacharEmails(), 60 * 1000);
+
   return {
     caminhoDoBanco,
     aparencia,
     encerrar: () => {
       clearTimeout(primeiraVerificacao);
       clearInterval(rotinaDePrazos);
+      clearInterval(rotinaDeEmails);
       atualizacao.encerrar();
       // Sai da lista de usuários online antes de fechar o banco (falha aqui não deve impedir o fechamento).
       void usuarios.encerrar().catch(() => undefined);

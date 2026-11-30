@@ -52,6 +52,7 @@ import { migracao0050 } from './0050-av-portfolio';
 import { migracao0051 } from './0051-templates-de-operacoes';
 import { migracao0052 } from './0052-perfil-dos-usuarios';
 import { migracao0053 } from './0053-pasta-das-avs';
+import { migracao0059 } from './0059-email';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -107,4 +108,5 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0051,
   migracao0052,
   migracao0053,
+  migracao0059,
 ];
