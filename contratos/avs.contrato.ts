@@ -255,6 +255,8 @@ export interface ItemCustoProcessoDTO {
   processo: string | null;
   maquina: string | null;
   pecasHora: number | null;
+  /** Eficiência (OEE, %) da operação, vinda da Eng. Processo. */
+  eficiencia: number | null;
   qtdeColaboradores: number | null;
   taxaMod: number | null;
   taxaMoi: number | null;
@@ -287,6 +289,7 @@ export interface ItemCustoProcessoEntrada {
   processo?: string | null;
   maquina?: string | null;
   pecasHora?: number | null;
+  eficiencia?: number | null;
   qtdeColaboradores?: number | null;
   taxaMod?: number | null;
   taxaMoi?: number | null;

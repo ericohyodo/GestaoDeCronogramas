@@ -8,7 +8,7 @@ import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilh
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
-import type { LinhaProcessoEditavel } from '../linha-de-processo';
+import { type LinhaProcessoEditavel, pecasHoraOeeDaLinha } from '../linha-de-processo';
 
 export type { LinhaProcessoEditavel };
 
@@ -73,6 +73,12 @@ export function TabelaDeProcesso({
                 <CelulaCabecalho className="w-24" ajuda="Peças produzidas por hora nesta operação.">
                   Peças/hora
                 </CelulaCabecalho>
+                <CelulaCabecalho
+                  className="w-24"
+                  ajuda="Peças por hora com a eficiência (OEE) informada na Eng. Processo: peças/hora × eficiência. Calculado; vem com 'Trazer operações'. Vazio quando a operação não tem eficiência."
+                >
+                  Pç/h OEE
+                </CelulaCabecalho>
                 <CelulaCabecalho className="w-20" ajuda="Quantidade de colaboradores necessários para operar a máquina.">
                   Colab.
                 </CelulaCabecalho>
@@ -119,6 +125,12 @@ export function TabelaDeProcesso({
                       value={linha.pecasHora}
                       onChange={(e) => aoMudar(linha.chave, 'pecasHora', e.target.value)}
                     />
+                  </CelulaTabela>
+                  <CelulaTabela
+                    className="text-right tabular-nums text-texto-secundario"
+                    title={linha.eficiencia.trim() ? `Eficiência da Eng. Processo: ${linha.eficiencia}%` : 'Sem eficiência na Eng. Processo'}
+                  >
+                    {pecasHoraOeeDaLinha(linha)?.toLocaleString('pt-BR') ?? '—'}
                   </CelulaTabela>
                   <CelulaTabela>
                     <input

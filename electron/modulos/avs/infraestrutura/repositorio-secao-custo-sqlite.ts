@@ -37,6 +37,7 @@ interface LinhaItemProcesso {
   processo: string | null;
   maquina: string | null;
   pecas_hora: number | null;
+  eficiencia: number | null;
   qtde_colaboradores: number | null;
   taxa_mod: number | null;
   taxa_moi: number | null;
@@ -78,10 +79,10 @@ export class RepositorioSecaoCustoSqlite implements RepositorioSecaoCusto {
       `),
       inserirProcesso: db.prepare<[LinhaItemProcesso]>(`
         INSERT INTO av_custo_processo (
-          id, av_id, ordem, processo, maquina, pecas_hora, qtde_colaboradores, taxa_mod, taxa_moi,
+          id, av_id, ordem, processo, maquina, pecas_hora, eficiencia, qtde_colaboradores, taxa_mod, taxa_moi,
           taxa_ggf, custo_total
         ) VALUES (
-          @id, @av_id, @ordem, @processo, @maquina, @pecas_hora, @qtde_colaboradores, @taxa_mod,
+          @id, @av_id, @ordem, @processo, @maquina, @pecas_hora, @eficiencia, @qtde_colaboradores, @taxa_mod,
           @taxa_moi, @taxa_ggf, @custo_total
         )
       `),
@@ -169,6 +170,7 @@ function paraProcessoEntidade(linha: LinhaItemProcesso): ItemCustoProcesso {
     processo: linha.processo,
     maquina: linha.maquina,
     pecasHora: linha.pecas_hora,
+    eficiencia: linha.eficiencia,
     qtdeColaboradores: linha.qtde_colaboradores,
     taxaMod: linha.taxa_mod,
     taxaMoi: linha.taxa_moi,
@@ -185,6 +187,7 @@ function paraProcessoLinha(avId: string, item: ItemCustoProcesso): LinhaItemProc
     processo: item.processo,
     maquina: item.maquina,
     pecas_hora: item.pecasHora,
+    eficiencia: item.eficiencia,
     qtde_colaboradores: item.qtdeColaboradores,
     taxa_mod: item.taxaMod,
     taxa_moi: item.taxaMoi,

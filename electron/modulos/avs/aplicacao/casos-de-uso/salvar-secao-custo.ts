@@ -54,6 +54,7 @@ export class SalvarSecaoCusto implements CasoDeUso<AtualizarSecaoCustoEntrada, S
       processo: normalizarTextoDoItem(item.processo),
       maquina: normalizarTextoDoItem(item.maquina),
       pecasHora: item.pecasHora ?? null,
+      eficiencia: item.eficiencia ?? null,
       qtdeColaboradores: item.qtdeColaboradores ?? null,
       taxaMod: item.taxaMod ?? null,
       taxaMoi: item.taxaMoi ?? null,

@@ -235,6 +235,7 @@ const esquemaItemProcesso = z.object({
   processo: z.string().nullish(),
   maquina: z.string().nullish(),
   pecasHora: z.number().nullish(),
+  eficiencia: z.number().min(0).max(200).nullish(),
   qtdeColaboradores: z.number().nullish(),
   taxaMod: z.number().nullish(),
   taxaMoi: z.number().nullish(),

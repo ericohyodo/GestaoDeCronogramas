@@ -62,6 +62,7 @@ import { migracao0060 } from './0060-codigos-de-redefinicao';
 import { migracao0061 } from './0061-equipe-padrao-e-embalagem';
 import { migracao0062 } from './0062-proposta-design-ferkoda';
 import { migracao0063 } from './0063-email-notificacoes';
+import { migracao0064 } from './0064-custo-processo-eficiencia';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -127,4 +128,5 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0061,
   migracao0062,
   migracao0063,
+  migracao0064,
 ];

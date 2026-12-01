@@ -1,5 +1,12 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.13.1 — em desenvolvimento
+
+### Novidades
+- **Mapa de Custo → mão de obra por processo:** nova coluna "Pç/h OEE" ao lado de "Peças/hora", com as peças por
+  hora × a eficiência (OEE) informada na Eng. Processo (a mesma conta da Eng. Processo). A eficiência vem com
+  "Trazer operações"; linhas antigas mostram "—" até as operações serem trazidas de novo (migração 0064).
+
 ## 0.13.0 — em desenvolvimento
 
 ### Fase A — publicação sem travar e login

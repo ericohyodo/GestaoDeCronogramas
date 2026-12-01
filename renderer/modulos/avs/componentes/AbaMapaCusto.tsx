@@ -68,6 +68,7 @@ function paraLinhasProcesso(itens: (ItemCustoProcessoEntrada & { id: string })[]
       processo: item.processo ?? '',
       maquina: item.maquina ?? '',
       pecasHora: item.pecasHora != null ? String(item.pecasHora) : '',
+      eficiencia: item.eficiencia != null ? String(item.eficiencia) : '',
       qtdeColaboradores: item.qtdeColaboradores != null ? String(item.qtdeColaboradores) : '',
       taxaMod: item.taxaMod != null ? String(item.taxaMod) : '',
       taxaMoi: item.taxaMoi != null ? String(item.taxaMoi) : '',
@@ -86,6 +87,7 @@ function linhaDeProcessoComOperacao(chave: string, operacao: OperacaoDTO, base?:
     processo: operacao.descricao,
     maquina: operacao.maquina ?? '',
     pecasHora: operacao.pecasHora != null ? String(operacao.pecasHora) : '',
+    eficiencia: operacao.eficiencia != null ? String(operacao.eficiencia) : '',
   };
 }
 
@@ -103,6 +105,7 @@ function paraItensProcesso(linhas: LinhaProcessoEditavel[]): ItemCustoProcessoEn
     processo: linha.processo || null,
     maquina: linha.maquina || null,
     pecasHora: paraNumeroOuNull(linha.pecasHora),
+    eficiencia: paraNumeroOuNull(linha.eficiencia),
     qtdeColaboradores: paraNumeroOuNull(linha.qtdeColaboradores),
     taxaMod: paraNumeroOuNull(linha.taxaMod),
     taxaMoi: paraNumeroOuNull(linha.taxaMoi),

@@ -37,6 +37,8 @@ export interface ItemCustoProcesso {
   processo: string | null;
   maquina: string | null;
   pecasHora: number | null;
+  /** Eficiência (OEE, %) da operação, vinda da Eng. Processo; `null` quando não informada. */
+  eficiencia: number | null;
   qtdeColaboradores: number | null;
   taxaMod: number | null;
   taxaMoi: number | null;

@@ -4,6 +4,8 @@ export interface LinhaProcessoEditavel {
   processo: string;
   maquina: string;
   pecasHora: string;
+  /** Eficiência (OEE, %) trazida da Eng. Processo junto com a operação; vazio quando não informada. */
+  eficiencia: string;
   qtdeColaboradores: string;
   taxaMod: string;
   taxaMoi: string;
@@ -60,6 +62,7 @@ export function novaLinhaProcesso(chave: string): LinhaProcessoEditavel {
     processo: '',
     maquina: '',
     pecasHora: '',
+    eficiencia: '',
     qtdeColaboradores: '',
     taxaMod: '',
     taxaMoi: '',
@@ -67,4 +70,18 @@ export function novaLinhaProcesso(chave: string): LinhaProcessoEditavel {
     custoTotal: '',
     custoManual: false,
   };
+}
+
+/**
+ * Peças por hora considerando a eficiência (OEE) da Eng. Processo: pç/h × eficiência ÷ 100, arredondado
+ * (a mesma conta da coluna "Pç/h OEE" da Eng. Processo).
+ * @returns o valor, ou `null` sem pç/h ou sem eficiência
+ */
+export function pecasHoraOeeDaLinha(linha: Pick<LinhaProcessoEditavel, 'pecasHora' | 'eficiencia'>): number | null {
+  const pecas = Number(linha.pecasHora);
+  const eficiencia = Number(linha.eficiencia);
+  if (linha.pecasHora.trim() === '' || linha.eficiencia.trim() === '' || !Number.isFinite(pecas) || !Number.isFinite(eficiencia)) {
+    return null;
+  }
+  return Math.round((pecas * eficiencia) / 100);
 }
