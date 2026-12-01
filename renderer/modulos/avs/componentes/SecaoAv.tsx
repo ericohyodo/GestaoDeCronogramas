@@ -195,7 +195,7 @@ export function FarolDaAba({ estados, rotulos }: { estados: readonly EstadoBloco
   return (
     <nav
       aria-label="Preenchimento dos blocos da aba"
-      className="fixed right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-borda bg-superficie-solida/95 p-1.5 shadow-lg print:hidden"
+      className="fixed right-6 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-borda bg-superficie-solida/95 p-1.5 shadow-lg print:hidden"
     >
       {estados.map((estado, indice) => {
         const completo = estado === 'completo';
