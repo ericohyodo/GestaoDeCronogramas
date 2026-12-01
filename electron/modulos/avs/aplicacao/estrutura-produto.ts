@@ -34,6 +34,8 @@ export function montarEstrutura(
   entrada: readonly NoEstruturaEntrada[],
   avId: string,
   gerarId: () => string,
+  /** Ids já gravados nesta AV: um item que volta com a chave igual ao id mantém o id (o bloco Embalagem aponta para ele). */
+  idsExistentes: ReadonlySet<string> = new Set(),
 ): NoEstrutura[] {
   if (entrada.length > LIMITE_DE_ITENS_DA_ESTRUTURA) {
     throw new ErroDeValidacao(`A estrutura pode ter no máximo ${LIMITE_DE_ITENS_DA_ESTRUTURA} itens.`);
@@ -70,7 +72,7 @@ export function montarEstrutura(
     const quantidade = pecasPorEmbalagem !== null ? quantidadeDaEmbalagem(pecasPorEmbalagem, qtdEmbalagens ?? 1) : (item.quantidade ?? null);
 
     const no: NoEstrutura = {
-      id: gerarId(),
+      id: idsExistentes.has(item.chave) ? item.chave : gerarId(),
       avId,
       paiId: pai?.id ?? null,
       ordem,
@@ -85,4 +87,41 @@ export function montarEstrutura(
     porChave.set(item.chave, no);
     return no;
   });
+}
+
+/**
+ * Nós gravados de volta no formato de entrada (a chave é o próprio id), para juntar com o que veio da tela.
+ * @param nos estrutura gravada, com o pai antes dos filhos
+ */
+export function paraEntradas(nos: readonly NoEstrutura[]): NoEstruturaEntrada[] {
+  return nos.map((no) => ({
+    chave: no.id,
+    paiChave: no.paiId,
+    tipo: no.tipo,
+    codigo: no.codigo,
+    descricao: no.descricao,
+    quantidade: no.pecasPorEmbalagem !== null ? null : no.quantidade,
+    unidade: no.unidade,
+    pecasPorEmbalagem: no.pecasPorEmbalagem,
+    qtdEmbalagens: no.qtdEmbalagens,
+  }));
+}
+
+/**
+ * Junta os dois blocos da estrutura: Materiais (todos os tipos menos embalagem) de uma fonte e Embalagens de
+ * outra. Cada responsável só grava o seu bloco; o do outro vem do banco. Uma embalagem cujo item pai não
+ * existe mais vai para a raiz (fica no produto, não some).
+ * @param materiais estrutura sem embalagens (as embalagens que vierem aqui são descartadas)
+ * @param embalagens só embalagens (as de outro tipo são descartadas)
+ */
+export function juntarMateriaisEEmbalagens(
+  materiais: readonly NoEstruturaEntrada[],
+  embalagens: readonly NoEstruturaEntrada[],
+): NoEstruturaEntrada[] {
+  const base = materiais.filter((item) => item.tipo !== 'embalagem');
+  const chaves = new Set(base.map((item) => item.chave));
+  const soEmbalagens = embalagens
+    .filter((item) => item.tipo === 'embalagem' && !chaves.has(item.chave))
+    .map((item) => ({ ...item, paiChave: item.paiChave !== null && chaves.has(item.paiChave) ? item.paiChave : null }));
+  return [...base, ...soEmbalagens];
 }

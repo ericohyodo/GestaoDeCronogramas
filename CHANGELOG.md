@@ -18,6 +18,27 @@
   e-mail cadastrado, válido por 15 min, 5 tentativas, só o hash fica no banco — migração 0060) e "Primeiro
   acesso" como botão próprio. Toda tela secundária tem "Voltar ao login".
 
+### Fase B — equipe da AV, embalagem e farol
+- **Equipe padrão configurável** (Configurações das AVs → Equipe padrão, só administrador): Eng. Produto Gleidson
+  (linha Fogões) / Érico (demais), Eng. Processo Leandro Cruz, PCP Thiago, Mapa de Custo André Navarro e
+  Embalagem Anderson. Um padrão por linha de produto vence o geral. Antes ficava fixo no código e o Processo não
+  tinha padrão (migração 0061).
+- **Nova AV:** o Comercial é quem abre a AV (campo travado); as demais áreas já vêm com o padrão e cada seletor
+  lista só quem tem a atribuição da área. O servidor recusa designar alguém sem a atribuição (vale também ao
+  trocar a equipe; quem já estava designado continua).
+- **Atribuição de Produto** dada a Gleidson, Érico e Anderson (até aqui ninguém a tinha).
+- **Responsável pela Embalagem** na equipe da AV (escolhido entre quem tem a atribuição de Produto); recebe aviso
+  ao ser designado.
+- **Bloco Embalagem** na aba Produto, abaixo da estrutura: as embalagens continuam na estrutura do produto (o Mapa
+  de Custo lê a mesma), mas com tabela e botão "Salvar embalagem" próprios, editados pelo responsável pela
+  Embalagem (ou pelo Eng. Produto nas AVs sem esse responsável). Cada embalagem indica em que item da estrutura
+  entra. Salvar a aba não apaga nem altera as embalagens, e salvar a embalagem não mexe nos materiais. Os itens
+  da estrutura mantêm o id ao salvar de novo.
+- **Embalagem obrigatória:** "Salvar e liberar" na aba Produto avisa quando falta a embalagem e quem é o
+  responsável.
+- **Farol lateral** em todas as abas da AV: uma luz por bloco, cinza até o bloco ser preenchido e verde depois;
+  passar o mouse mostra o nome e clicar leva ao bloco.
+
 ## 0.12.0 — 30/11/2026
 
 ### Novidades

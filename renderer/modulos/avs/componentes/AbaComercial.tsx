@@ -189,7 +189,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5"
     >
-      <ProgressoDaAba estados={estadosBlocos} />
+      <ProgressoDaAba estados={estadosBlocos} rotulos={['Identificação', 'Desenho do item', 'Contatos', 'Logística', 'Observações']} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao
           titulo="Identificação"

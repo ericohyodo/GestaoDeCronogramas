@@ -1,5 +1,5 @@
-import type { AreaAvDTO, AvDetalheDTO, AvResumoDTO, MembroAreaDTO } from '@contratos/avs.contrato';
-import { AREAS_AV } from '@contratos/avs.contrato';
+import type { AreaEquipeAvDTO, AvDetalheDTO, AvResumoDTO, MembroAreaDTO } from '@contratos/avs.contrato';
+import { AREAS_EQUIPE_AV } from '@contratos/avs.contrato';
 import type { Av } from '../dominio/av';
 import { obterEtapaAv } from '../dominio/etapa-av';
 
@@ -7,10 +7,10 @@ export function construirMapaDeNomes(usuarios: { id: string; nome: string }[]): 
   return new Map(usuarios.map((usuario) => [usuario.id, usuario.nome]));
 }
 
-function paraMembros(av: Av, nomesPorId: Map<string, string>): Partial<Record<AreaAvDTO, MembroAreaDTO>> {
-  const resultado: Partial<Record<AreaAvDTO, MembroAreaDTO>> = {};
+function paraMembros(av: Av, nomesPorId: Map<string, string>): Partial<Record<AreaEquipeAvDTO, MembroAreaDTO>> {
+  const resultado: Partial<Record<AreaEquipeAvDTO, MembroAreaDTO>> = {};
   const membros = av.membros;
-  for (const area of AREAS_AV) {
+  for (const area of AREAS_EQUIPE_AV) {
     const id = membros[area];
     if (id) resultado[area] = { id, nome: nomesPorId.get(id) ?? id };
   }

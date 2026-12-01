@@ -68,7 +68,11 @@ import type {
   GrupoAvDTO,
   HistoricoAvItemDTO,
   LinhaRelatorioAvDTO,
+  CandidatoDaEquipeDTO,
+  NoEstruturaDTO,
+  SalvarEmbalagensEntrada,
   MembroAreaDTO,
+  PadraoDaEquipeDTO,
   MeuPerfilAvDTO,
   PerfilAvDTO,
   SalvarContatosAvEntrada,
@@ -259,6 +263,9 @@ export interface ApiDesktop {
     atualizarEquipe(entrada: AtualizarEquipeEntrada): Promise<Resultado<AvDetalheDTO>>;
     /** Lista simples (id + nome) para preencher os seletores de responsável por área. */
     listarMembros(): Promise<Resultado<MembroAreaDTO[]>>;
+    listarCandidatosDaEquipe(): Promise<Resultado<CandidatoDaEquipeDTO[]>>;
+    obterEquipePadrao(): Promise<Resultado<PadraoDaEquipeDTO[]>>;
+    salvarEquipePadrao(padroes: PadraoDaEquipeDTO[]): Promise<Resultado<PadraoDaEquipeDTO[]>>;
     obterDashboard(): Promise<Resultado<DashboardAvDTO>>;
     /** Dias úteis de cada área da AV. */
     obterPrazosConfig(): Promise<Resultado<PrazosConfigDTO>>;
@@ -289,6 +296,7 @@ export interface ApiDesktop {
     salvarSecaoCusto(entrada: AtualizarSecaoCustoEntrada): Promise<Resultado<SecaoCustoDTO>>;
     obterSecaoProduto(avId: string): Promise<Resultado<SecaoProdutoDTO>>;
     salvarSecaoProduto(entrada: AtualizarSecaoProdutoEntrada): Promise<Resultado<SecaoProdutoDTO>>;
+    salvarEmbalagens(entrada: SalvarEmbalagensEntrada): Promise<Resultado<NoEstruturaDTO[]>>;
     obterSecaoProcesso(avId: string): Promise<Resultado<SecaoProcessoDTO>>;
     salvarSecaoProcesso(entrada: AtualizarSecaoProcessoEntrada): Promise<Resultado<SecaoProcessoDTO>>;
     /** Onde ficam os bancos do SAFER (Access, só leitura). */

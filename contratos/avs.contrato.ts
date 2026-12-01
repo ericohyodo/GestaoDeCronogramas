@@ -1,5 +1,8 @@
 export const AREAS_AV = ['comercial', 'produto', 'processo', 'pcp', 'custo'] as const;
 export type AreaAvDTO = (typeof AREAS_AV)[number];
+/** Áreas do fluxo + Embalagem (responsável pelo bloco Embalagem da estrutura; não é etapa do fluxo). */
+export const AREAS_EQUIPE_AV = [...AREAS_AV, 'embalagem'] as const;
+export type AreaEquipeAvDTO = (typeof AREAS_EQUIPE_AV)[number];
 
 export const PAPEIS_AV = ['padrao', 'visualizador'] as const;
 export type PapelAvDTO = (typeof PAPEIS_AV)[number];
@@ -46,6 +49,32 @@ export interface MembroAreaDTO {
   nome: string;
 }
 
+/** Usuário que pode ser designado, com as áreas em que tem competência (filtra os seletores de equipe). */
+export interface CandidatoDaEquipeDTO extends MembroAreaDTO {
+  competencias: AreaAvDTO[];
+}
+
+/** Áreas com responsável padrão configurável (o Comercial é sempre quem abre a AV). */
+export const AREAS_COM_PADRAO_AV = ['produto', 'processo', 'pcp', 'custo', 'embalagem'] as const;
+export type AreaComPadraoAvDTO = (typeof AREAS_COM_PADRAO_AV)[number];
+
+/** Padrão de uma área. `linha` vazia vale para todas; uma linha específica (ex.: "Fogões") vence a geral. */
+export interface PadraoDaEquipeDTO {
+  area: AreaComPadraoAvDTO;
+  linha: string;
+  usuarioId: string;
+}
+
+/** Competência exigida para ser designado em cada área (Embalagem usa a de Produto). */
+export const COMPETENCIA_DA_AREA: Record<AreaEquipeAvDTO, AreaAvDTO> = {
+  comercial: 'comercial',
+  produto: 'produto',
+  processo: 'processo',
+  pcp: 'pcp',
+  custo: 'custo',
+  embalagem: 'produto',
+};
+
 /** AV completa ou de Item de Portfólio (versão light, termina na proposta, sem SD). */
 export type TipoAvDTO = 'completa' | 'portfolio';
 
@@ -62,7 +91,7 @@ export interface AvResumoDTO {
   complexidade: string | null;
   prazoCliente: string | null;
   etapaAtual: EtapaAvDTO;
-  membros: Partial<Record<AreaAvDTO, MembroAreaDTO>>;
+  membros: Partial<Record<AreaEquipeAvDTO, MembroAreaDTO>>;
   propostaEnviada: boolean;
   criadoEm: string;
   /** Grupo de AVs a que esta AV pertence, se houver. */
@@ -113,7 +142,7 @@ export interface CriarAvEntrada {
   complexidade?: string | null;
   solicitante?: string | null;
   prazoCliente?: string | null;
-  membros?: Partial<Record<AreaAvDTO, string | null>>;
+  membros?: Partial<Record<AreaEquipeAvDTO, string | null>>;
 }
 
 export interface AtualizarComercialEntrada {
@@ -147,7 +176,7 @@ export interface AtualizarComercialEntrada {
 
 export interface AtualizarEquipeEntrada {
   avId: string;
-  membros: Partial<Record<AreaAvDTO, string | null>>;
+  membros: Partial<Record<AreaEquipeAvDTO, string | null>>;
 }
 
 export interface AvancarEtapaEntrada {
@@ -343,6 +372,12 @@ export interface NoEstruturaDTO {
   pecasPorEmbalagem: number | null;
   /** Só embalagens: quantas embalagens levam as `pecasPorEmbalagem` peças (quantidade = embalagens/peças). `null` = 1. */
   qtdEmbalagens: number | null;
+}
+
+/** Bloco Embalagem: só as embalagens (a chave do pai é o id de um item já gravado, ou `null` na raiz). */
+export interface SalvarEmbalagensEntrada {
+  avId: string;
+  embalagens: NoEstruturaEntrada[];
 }
 
 /** `chave` identifica o item só dentro do envio; `paiChave` aponta para o pai (`null` na raiz). */

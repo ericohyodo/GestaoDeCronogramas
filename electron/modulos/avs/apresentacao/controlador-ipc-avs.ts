@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   AREAS_AV,
+  AREAS_COM_PADRAO_AV,
+  AREAS_EQUIPE_AV,
   CLASSIFICACOES_INVESTIMENTO,
   PAGADORES_INVESTIMENTO,
   SECOES_APLICAVEIS_AO_GRUPO,
@@ -40,7 +42,9 @@ import type {
 import type { ListarAnexos } from '../aplicacao/casos-de-uso/listar-anexos';
 import type { ListarAvs } from '../aplicacao/casos-de-uso/listar-avs';
 import type { ListarHistoricoAv } from '../aplicacao/casos-de-uso/listar-historico';
+import type { SalvarEmbalagens } from '../aplicacao/casos-de-uso/salvar-embalagens';
 import type { ListarMembros } from '../aplicacao/casos-de-uso/listar-membros';
+import type { ListarCandidatosDaEquipe, ObterEquipePadrao, SalvarEquipePadrao } from '../aplicacao/casos-de-uso/equipe-padrao-config';
 import type { ObterAv } from '../aplicacao/casos-de-uso/obter-av';
 import type { ObterCatalogoCusto } from '../aplicacao/casos-de-uso/obter-catalogo-custo';
 import type { ObterConteudoAnexo } from '../aplicacao/casos-de-uso/obter-conteudo-anexo';
@@ -83,6 +87,9 @@ export interface CasosDeUsoAvs {
   atualizarComercial: AtualizarComercial;
   atualizarEquipe: AtualizarEquipe;
   listarMembros: ListarMembros;
+  listarCandidatosDaEquipe: ListarCandidatosDaEquipe;
+  obterEquipePadrao: ObterEquipePadrao;
+  salvarEquipePadrao: SalvarEquipePadrao;
   obterDashboard: ObterDashboard;
   obterPrazosConfig: ObterPrazosConfig;
   entregasNoPrazo: ObterEntregasNoPrazo;
@@ -103,6 +110,7 @@ export interface CasosDeUsoAvs {
   salvarSecaoCusto: SalvarSecaoCusto;
   obterSecaoProduto: ObterSecaoProduto;
   salvarSecaoProduto: SalvarSecaoProduto;
+  salvarEmbalagens: SalvarEmbalagens;
   obterSecaoProcesso: ObterSecaoProcesso;
   salvarSecaoProcesso: SalvarSecaoProcesso;
   obterSaferConfig: ObterSaferConfig;
@@ -139,7 +147,7 @@ export interface CasosDeUsoAvs {
 
 const esquemaVersao = z.number().int().positive().nullish();
 
-const esquemaMembros = z.object(Object.fromEntries(AREAS_AV.map((area) => [area, z.string().nullish()])));
+const esquemaMembros = z.object(Object.fromEntries(AREAS_EQUIPE_AV.map((area) => [area, z.string().nullish()])));
 
 const esquemaCriar = z.object({
   tipo: z.enum(['completa', 'portfolio']).optional(),
@@ -235,6 +243,18 @@ const esquemaInvestimento = z.object({
   valor: z.number().nullish(),
 });
 
+const esquemaNoEstrutura = z.object({
+  chave: z.string().min(1).max(100),
+  paiChave: z.string().max(100).nullable(),
+  tipo: z.enum(TIPOS_NO_ESTRUTURA),
+  codigo: z.string().nullish(),
+  descricao: z.string(),
+  quantidade: z.number().nullish(),
+  unidade: z.string().nullish(),
+  pecasPorEmbalagem: z.number().int().min(1).max(10_000_000).nullish(),
+  qtdEmbalagens: z.number().int().min(1).max(10_000_000).nullish(),
+});
+
 const esquemaSalvarSecaoProduto = z.object({
   avId: esquemaId,
   versaoEsperada: esquemaVersao,
@@ -276,22 +296,13 @@ const esquemaSalvarSecaoProduto = z.object({
   itemSimilar: z.boolean().nullish(),
   itensSimilares: z.array(z.string().max(200)).max(50).optional(),
   complexidade: z.string().nullish(),
-  estrutura: z
-    .array(
-      z.object({
-        chave: z.string().min(1).max(100),
-        paiChave: z.string().max(100).nullable(),
-        tipo: z.enum(TIPOS_NO_ESTRUTURA),
-        codigo: z.string().nullish(),
-        descricao: z.string(),
-        quantidade: z.number().nullish(),
-        unidade: z.string().nullish(),
-        pecasPorEmbalagem: z.number().int().min(1).max(10_000_000).nullish(),
-        qtdEmbalagens: z.number().int().min(1).max(10_000_000).nullish(),
-      }),
-    )
-    .max(500),
+  estrutura: z.array(esquemaNoEstrutura).max(500),
   investimentos: z.array(esquemaInvestimento),
+});
+
+const esquemaSalvarEmbalagens = z.object({
+  avId: esquemaId,
+  embalagens: z.array(esquemaNoEstrutura).max(500),
 });
 
 const esquemaInvestimentoOperacao = z
@@ -372,6 +383,18 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   ipc.registrar(CANAIS.avs.atualizarEquipe, 'tarefas', esquemaAtualizarEquipe, (entrada) =>
     casos.atualizarEquipe.executar(entrada),
   );
+  ipc.registrar(CANAIS.avs.listarCandidatosDaEquipe, 'leitura', esquemaSemEntrada, () =>
+    casos.listarCandidatosDaEquipe.executar(),
+  );
+  ipc.registrar(CANAIS.avs.obterEquipePadrao, 'leitura', esquemaSemEntrada, () => casos.obterEquipePadrao.executar());
+  ipc.registrar(
+    CANAIS.avs.salvarEquipePadrao,
+    'administracao',
+    z
+      .array(z.object({ area: z.enum(AREAS_COM_PADRAO_AV), linha: z.string().max(60), usuarioId: esquemaId }))
+      .max(50),
+    (padroes) => casos.salvarEquipePadrao.executar(padroes),
+  );
   ipc.registrar(CANAIS.avs.listarMembros, 'leitura', esquemaSemEntrada, () =>
     casos.listarMembros.executar(),
   );
@@ -437,6 +460,9 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.obterSecaoProduto, 'leitura', esquemaId, (avId) =>
     casos.obterSecaoProduto.executar(avId),
+  );
+  ipc.registrar(CANAIS.avs.salvarEmbalagens, 'tarefas', esquemaSalvarEmbalagens, (entrada) =>
+    casos.salvarEmbalagens.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.salvarSecaoProduto, 'tarefas', esquemaSalvarSecaoProduto, (entrada) =>
     casos.salvarSecaoProduto.executar(entrada),

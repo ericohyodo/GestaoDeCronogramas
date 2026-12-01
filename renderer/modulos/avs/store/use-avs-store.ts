@@ -12,7 +12,7 @@ import type {
   CriarAvEntrada,
   DashboardAvDTO,
   DeclinarAvEntrada,
-  MembroAreaDTO,
+  CandidatoDaEquipeDTO,
 } from '@contratos/avs.contrato';
 import type { SdDTO } from '@contratos/sds.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
@@ -20,7 +20,8 @@ import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desk
 interface EstadoAvs {
   itens: AvResumoDTO[];
   detalhesPorId: Record<string, AvDetalheDTO>;
-  membros: MembroAreaDTO[];
+  /** Usuários ativos com as competências (filtra os seletores de equipe por área). */
+  membros: CandidatoDaEquipeDTO[];
   grupos: GrupoAvDTO[];
   dashboard: DashboardAvDTO | null;
   carregando: boolean;
@@ -94,7 +95,7 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     },
 
     async carregarMembros() {
-      set({ membros: await clienteDesktop.avs.listarMembros() });
+      set({ membros: await clienteDesktop.avs.listarCandidatosDaEquipe() });
     },
 
     async carregarDashboard() {

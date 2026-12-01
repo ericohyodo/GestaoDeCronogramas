@@ -6,6 +6,7 @@ import {
   ObterCapacidadeConfig,
   SalvarCapacidadeConfig,
 } from '../../electron/modulos/avs/aplicacao/casos-de-uso/configurar-capacidade';
+import { SalvarEmbalagens } from '../../electron/modulos/avs/aplicacao/casos-de-uso/salvar-embalagens';
 import { SalvarSecaoProduto } from '../../electron/modulos/avs/aplicacao/casos-de-uso/salvar-secao-produto';
 import { ObterSecaoProduto } from '../../electron/modulos/avs/aplicacao/casos-de-uso/obter-secao-produto';
 import { AutorizacaoAv } from '../../electron/modulos/avs/aplicacao/autorizacao';
@@ -30,6 +31,7 @@ describe('PCP e complexidade', () => {
   let salvarPcp: SalvarSecaoPcp;
   let obterPcp: ObterSecaoPcp;
   let salvarProduto: SalvarSecaoProduto;
+  let salvarEmbalagens: SalvarEmbalagens;
   let obterProduto: ObterSecaoProduto;
 
   beforeEach(async () => {
@@ -54,6 +56,7 @@ describe('PCP e complexidade', () => {
     obterPcp = new ObterSecaoPcp(pcp);
     const produto = new RepositorioSecaoProdutoSqlite(db);
     salvarProduto = new SalvarSecaoProduto(avs, produto, autorizacao, relogio, ids);
+    salvarEmbalagens = new SalvarEmbalagens(avs, produto, autorizacao, ids);
     obterProduto = new ObterSecaoProduto(produto);
   });
 
@@ -156,9 +159,11 @@ describe('PCP e complexidade', () => {
         { chave: 'i', paiChave: 'b', tipo: 'materia_prima', descricao: 'Aço SAE 1020', quantidade: 0.4, unidade: 'kg' },
         { chave: 's', paiChave: null, tipo: 'conjunto', descricao: 'Subconjunto soldado' },
         { chave: 'c', paiChave: 's', tipo: 'componente', descricao: 'Bucha' },
-        { chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa retornável' },
+        // Embalagem enviada pela aba é ignorada: ela tem bloco e gravação próprios (0.13.0).
+        { chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa ignorada' },
       ],
     });
+    await salvarEmbalagens.executar({ avId, embalagens: [{ chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa retornável' }] });
 
     const { estrutura } = await obterProduto.executar(avId);
     expect(estrutura.map((no) => [no.tipo, no.descricao])).toEqual([
@@ -176,8 +181,8 @@ describe('PCP e complexidade', () => {
 
     const salvar = (estruturaInvalida: Parameters<typeof salvarProduto.executar>[0]['estrutura']) =>
       salvarProduto.executar({ avId, investimentos: [], estrutura: estruturaInvalida });
-    // Matéria-prima, insumo e embalagem são folhas.
-    for (const folha of ['materia_prima', 'insumo', 'embalagem'] as const) {
+    // Matéria-prima e insumo são folhas (a embalagem também, mas fica no bloco Embalagem).
+    for (const folha of ['materia_prima', 'insumo'] as const) {
       await expect(
         salvar([
           { chave: 'i', paiChave: null, tipo: folha, descricao: 'I' },
@@ -188,16 +193,15 @@ describe('PCP e complexidade', () => {
     await expect(salvar([{ chave: 'c', paiChave: 'inexistente', tipo: 'componente', descricao: 'C' }])).rejects.toThrow(/pai que não existe/);
     await expect(salvar([{ chave: 'c', paiChave: null, tipo: 'componente', descricao: ' ' }])).rejects.toThrow(/descrição/i);
 
-    // Salvar de novo substitui a árvore inteira.
+    // Salvar de novo substitui os materiais; a embalagem continua (vai para a raiz se o pai sumiu).
     await salvar([]);
-    expect((await obterProduto.executar(avId)).estrutura).toEqual([]);
+    expect((await obterProduto.executar(avId)).estrutura.map((no) => no.descricao)).toEqual(['Caixa retornável']);
   });
 
   it('embalagem com peças por embalagem grava a quantidade 1/peças calculada no servidor', async () => {
-    await salvarProduto.executar({
+    await salvarEmbalagens.executar({
       avId,
-      investimentos: [],
-      estrutura: [
+      embalagens: [
         // A tela manda uma quantidade qualquer: o servidor recalcula a partir das peças.
         { chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa KLT', quantidade: 9, unidade: 'cx', pecasPorEmbalagem: 50 },
         { chave: 'l', paiChave: null, tipo: 'embalagem', descricao: 'Saco antigo', quantidade: 0.5, unidade: 'un' },
@@ -208,10 +212,9 @@ describe('PCP e complexidade', () => {
     expect(saco).toMatchObject({ pecasPorEmbalagem: null, quantidade: 0.5 });
 
     // 2 caixas para 100 peças → 0,02 cx por peça.
-    await salvarProduto.executar({
+    await salvarEmbalagens.executar({
       avId,
-      investimentos: [],
-      estrutura: [{ chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa', unidade: 'cx', pecasPorEmbalagem: 100, qtdEmbalagens: 2 }],
+      embalagens: [{ chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa', unidade: 'cx', pecasPorEmbalagem: 100, qtdEmbalagens: 2 }],
     });
     expect((await obterProduto.executar(avId)).estrutura[0]).toMatchObject({ qtdEmbalagens: 2, pecasPorEmbalagem: 100, quantidade: 0.02 });
 
@@ -221,7 +224,7 @@ describe('PCP e complexidade', () => {
       salvar([{ chave: 'c', paiChave: null, tipo: 'componente', descricao: 'C', pecasPorEmbalagem: 10 }]),
     ).rejects.toThrow(/só valem para itens do tipo embalagem/);
     await expect(
-      salvar([{ chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'E', pecasPorEmbalagem: 2.5 }]),
+      salvarEmbalagens.executar({ avId, embalagens: [{ chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'E', pecasPorEmbalagem: 2.5 }] }),
     ).rejects.toThrow(/inteiro maior que zero/);
   });
 

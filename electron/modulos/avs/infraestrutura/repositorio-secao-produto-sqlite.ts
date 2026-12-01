@@ -180,27 +180,40 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
     };
   }
 
+  async salvarEstrutura(avId: string, estrutura: NoEstrutura[]): Promise<void> {
+    this.db.transaction(() => {
+      // Embalagem gravada antes da primeira gravação da aba: cria a seção vazia, senão a leitura não a vê.
+      this.db.prepare('INSERT OR IGNORE INTO av_secao_produto (av_id) VALUES (?)').run(avId);
+      this.gravarEstrutura(avId, estrutura);
+    })();
+  }
+
+  /** Troca a estrutura da AV (dentro de uma transação aberta por quem chama). */
+  private gravarEstrutura(avId: string, estrutura: NoEstrutura[]): void {
+    this.sql.excluirEstrutura.run(avId);
+    // A lista vem com o pai antes dos filhos, então a chave estrangeira do pai já existe ao inserir.
+    for (const no of estrutura) {
+      this.sql.inserirNoEstrutura.run({
+        id: no.id,
+        av_id: avId,
+        pai_id: no.paiId,
+        ordem: no.ordem,
+        tipo: no.tipo,
+        codigo: no.codigo,
+        descricao: no.descricao,
+        quantidade: no.quantidade,
+        unidade: no.unidade,
+        pecas_por_embalagem: no.pecasPorEmbalagem,
+        qtd_embalagens: no.qtdEmbalagens ?? null,
+      });
+    }
+  }
+
   async salvar(dados: DadosSecaoProduto): Promise<void> {
     const avId = dados.secao.avId;
     this.db.transaction(() => {
       this.sql.salvarSecao.run(paraSecaoLinha(dados.secao));
-      this.sql.excluirEstrutura.run(avId);
-      // A lista vem com o pai antes dos filhos, então a chave estrangeira do pai já existe ao inserir.
-      for (const no of dados.estrutura) {
-        this.sql.inserirNoEstrutura.run({
-          id: no.id,
-          av_id: avId,
-          pai_id: no.paiId,
-          ordem: no.ordem,
-          tipo: no.tipo,
-          codigo: no.codigo,
-          descricao: no.descricao,
-          quantidade: no.quantidade,
-          unidade: no.unidade,
-          pecas_por_embalagem: no.pecasPorEmbalagem,
-          qtd_embalagens: no.qtdEmbalagens ?? null,
-        });
-      }
+      this.gravarEstrutura(avId, dados.estrutura);
       this.sql.excluirInvestimentos.run(avId, AREA);
       for (const item of dados.investimentos) {
         this.sql.inserirInvestimento.run(paraInvestimentoLinha(avId, item));

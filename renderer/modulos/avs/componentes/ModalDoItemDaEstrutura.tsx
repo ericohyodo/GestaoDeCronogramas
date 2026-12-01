@@ -64,6 +64,7 @@ export function ModalDoItemDaEstrutura({
   nos,
   paiInicial,
   edicao,
+  tipos,
   aoConfirmar,
   aoFechar,
 }: {
@@ -73,6 +74,8 @@ export function ModalDoItemDaEstrutura({
   paiInicial: string | null;
   /** Quando informado, edita este item (tipo e posição não mudam). */
   edicao: NoEditavel | null;
+  /** Tipos que podem ser incluídos (padrão: todos). */
+  tipos?: readonly TipoNoEstruturaDTO[];
   aoConfirmar: (dados: DadosDoItem) => void;
   aoFechar: () => void;
 }) {
@@ -88,7 +91,7 @@ export function ModalDoItemDaEstrutura({
       }
       largura="sm"
     >
-      <Conteudo nos={nos} paiInicial={paiInicial} edicao={edicao} aoConfirmar={aoConfirmar} aoFechar={aoFechar} />
+      <Conteudo nos={nos} paiInicial={paiInicial} edicao={edicao} tipos={tipos} aoConfirmar={aoConfirmar} aoFechar={aoFechar} />
     </Modal>
   );
 }
@@ -97,12 +100,15 @@ function Conteudo({
   nos,
   paiInicial,
   edicao,
+  tipos = TIPOS_NO_ESTRUTURA,
   aoConfirmar,
   aoFechar,
 }: {
   nos: NoEditavel[];
   paiInicial: string | null;
   edicao: NoEditavel | null;
+  /** Tipos que podem ser incluídos (o bloco Materiais não inclui embalagens). */
+  tipos?: readonly TipoNoEstruturaDTO[];
   aoConfirmar: (dados: DadosDoItem) => void;
   aoFechar: () => void;
 }) {
@@ -181,7 +187,7 @@ function Conteudo({
             ajuda="Conjunto: subconjunto montado. Componente: peça ou item fabricado/comprado. Matéria-prima: material bruto (barra, chapa, granulado). Componentes e matérias-primas vão para as matérias-primas do Mapa de Custo. Embalagem: embalagem do produto. Insumo: material consumido na fabricação."
             value={tipo}
             onChange={(e) => mudarTipo(e.target.value as TipoNoEstruturaDTO)}
-            opcoes={TIPOS_NO_ESTRUTURA.map((valor) => ({ valor, rotulo: ROTULO_DO_TIPO[valor] }))}
+            opcoes={tipos.map((valor) => ({ valor, rotulo: ROTULO_DO_TIPO[valor] }))}
           />
           <div className="flex items-center gap-2 rounded-lg border border-borda/60 px-3 py-2 text-sm">
             <IconeDeEstrutura tipo={tipo} />

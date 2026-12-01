@@ -266,7 +266,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       className="flex flex-col gap-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ProgressoDaAba estados={estadosBlocos} />
+        <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Prazo']} />
         <ClonarDeAv
           avAtualId={av.id}
           aba="Processo"

@@ -1,3 +1,4 @@
+import type { PadraoDaArea } from './equipe-padrao';
 import type { PerfilDTO } from '@contratos/sessao.contrato';
 import type { SdDTO } from '@contratos/sds.contrato';
 
@@ -12,6 +13,13 @@ export interface ConsultaDeUsuarios {
   usuarioAtual(): UsuarioAtualAv | null;
   listarAtivos(): Promise<{ id: string; nome: string }[]>;
   obterPerfilGlobal(id: string): Promise<PerfilDTO | null>;
+}
+
+/** Padrões de responsável por área (Configurações das AVs). */
+export interface RepositorioEquipePadrao {
+  listar(): Promise<PadraoDaArea[]>;
+  /** Troca todos os padrões de uma vez. */
+  substituir(padroes: PadraoDaArea[]): Promise<void>;
 }
 
 /** Fornecida pelo módulo `sds`: cria a SD de uma AV sem expor o domínio de SDs. */

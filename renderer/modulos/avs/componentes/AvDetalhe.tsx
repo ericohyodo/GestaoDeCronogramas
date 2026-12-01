@@ -115,6 +115,11 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
     setErroAvanco(null);
     try {
       if (!(await salvar())) return;
+      const pendencias = abaRegistrada.current?.pendenciasParaLiberar?.() ?? [];
+      if (pendencias.length > 0) {
+        setErroAvanco(`Antes de liberar, falta: ${pendencias.join('; ')}.`);
+        return;
+      }
       // Comercial de uma AV em grupo: oferece levar os dados para as demais antes de liberar.
       if (abaAtiva === 'comercial' && av.grupo) {
         const grupoId = av.grupo.id;

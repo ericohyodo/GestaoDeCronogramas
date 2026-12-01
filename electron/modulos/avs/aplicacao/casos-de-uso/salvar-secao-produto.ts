@@ -4,7 +4,7 @@ import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
 import { normalizarTextoOpcional } from '../../../../nucleo/dominio/texto';
-import { montarEstrutura } from '../estrutura-produto';
+import { juntarMateriaisEEmbalagens, montarEstrutura, paraEntradas } from '../estrutura-produto';
 import { validarDescricaoDoInvestimento, type Investimento } from '../../dominio/investimento';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type {
@@ -45,6 +45,8 @@ export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrad
 
     const usuario = await this.autorizacao.exigirEdicaoDaArea(av, 'produto');
     const agora = this.relogio.agora();
+    // As embalagens são do bloco Embalagem (outro responsável): ficam como estão no banco.
+    const embalagensGravadas = paraEntradas((await this.repositorio.obter(av.id))?.estrutura ?? []);
 
     const investimentos: Investimento[] = entrada.investimentos.map((item, indice) => ({
       id: this.geradorDeId.gerar(),
@@ -100,7 +102,12 @@ export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrad
         atualizadoEm: agora,
         atualizadoPor: usuario.id,
       },
-      estrutura: montarEstrutura(entrada.estrutura, av.id, () => this.geradorDeId.gerar()),
+      estrutura: montarEstrutura(
+        juntarMateriaisEEmbalagens(entrada.estrutura, embalagensGravadas),
+        av.id,
+        () => this.geradorDeId.gerar(),
+        new Set(embalagensGravadas.map((item) => item.chave)),
+      ),
       investimentos,
     };
 

@@ -176,7 +176,7 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5"
     >
-      <ProgressoDaAba estados={estadosBlocos} />
+      <ProgressoDaAba estados={estadosBlocos} rotulos={['Carga de máquina', 'Layout', 'Custos', 'Observações']} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="p-5">
         <TabelaDeCargas
           linhas={cargas}

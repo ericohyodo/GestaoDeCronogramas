@@ -1,6 +1,6 @@
 import { ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
 import { exigirTexto, normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
-import { AREAS_AV, type Area } from './area';
+import { AREAS_EQUIPE, type AreaEquipe } from './area';
 import { ETAPA_INICIAL } from './etapa-av';
 
 const TAMANHO_MAXIMO_DESCRICAO = 200;
@@ -45,7 +45,7 @@ export interface PropsAv extends CamposComerciaisAv {
   sequencial: number;
   ano: number;
   etapaAtual: number;
-  membros: Partial<Record<Area, string>>;
+  membros: Partial<Record<AreaEquipe, string>>;
   propostaEnviada: boolean;
   dataProposta: Date | null;
   cronogramaId: string | null;
@@ -74,7 +74,7 @@ export interface DadosNovaAv {
   complexidade?: string | null;
   solicitante?: string | null;
   prazoCliente?: string | null;
-  membros?: Partial<Record<Area, string | null>>;
+  membros?: Partial<Record<AreaEquipe, string | null>>;
   criadoPor: string | null;
   agora: Date;
   /** Padrão: completa. */
@@ -244,7 +244,7 @@ export class Av {
   get etapaAtual(): number {
     return this.props.etapaAtual;
   }
-  get membros(): Partial<Record<Area, string>> {
+  get membros(): Partial<Record<AreaEquipe, string>> {
     return { ...this.props.membros };
   }
   get propostaEnviada(): boolean {
@@ -365,8 +365,8 @@ export class Av {
     }
   }
 
-  atualizarEquipe(membros: Partial<Record<Area, string | null>>): void {
-    for (const area of AREAS_AV) {
+  atualizarEquipe(membros: Partial<Record<AreaEquipe, string | null>>): void {
+    for (const area of AREAS_EQUIPE) {
       if (membros[area] === undefined) continue;
       const valor = membros[area];
       if (valor) this.props.membros[area] = valor;
@@ -391,11 +391,11 @@ export class Av {
 }
 
 function normalizarMembros(
-  membros?: Partial<Record<Area, string | null>>,
-): Partial<Record<Area, string>> {
-  const resultado: Partial<Record<Area, string>> = {};
+  membros?: Partial<Record<AreaEquipe, string | null>>,
+): Partial<Record<AreaEquipe, string>> {
+  const resultado: Partial<Record<AreaEquipe, string>> = {};
   if (!membros) return resultado;
-  for (const area of AREAS_AV) {
+  for (const area of AREAS_EQUIPE) {
     const valor = membros[area];
     if (valor) resultado[area] = valor;
   }

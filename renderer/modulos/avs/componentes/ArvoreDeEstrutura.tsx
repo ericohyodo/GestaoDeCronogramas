@@ -3,7 +3,7 @@
 import clsx from 'clsx';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import type { NoEstruturaDTO, NoEstruturaEntrada } from '@contratos/avs.contrato';
+import type { NoEstruturaDTO, NoEstruturaEntrada, TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
@@ -107,8 +107,11 @@ export function ArvoreDeEstrutura({
   aoMudar,
   aoRemover,
   aoLimpar,
+  tipos,
 }: {
   nos: NoEditavel[];
+  /** Tipos que podem ser incluídos pelo "Inserir item" (padrão: todos). */
+  tipos?: readonly TipoNoEstruturaDTO[];
   /** Nome automático do conjunto principal (número do desenho do cliente). */
   nomeDoConjunto: string;
   aoAdicionar: (dados: DadosDoItem) => void;
@@ -297,6 +300,7 @@ export function ArvoreDeEstrutura({
         nos={nos}
         paiInicial={selecionada === RAIZ ? null : selecionada}
         edicao={null}
+        tipos={tipos}
         aoConfirmar={aoAdicionar}
         aoFechar={() => setInserindo(false)}
       />

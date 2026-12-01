@@ -5,7 +5,8 @@ import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
 import { construirMapaDeNomes, paraAvDetalheDTO } from '../mapeador-dto';
 import type { ConsultaDeUsuarios } from '../portas';
-import { validarMembros } from '../validar-membros';
+import { validarCompetencias, validarMembros } from '../validar-membros';
+import type { RepositorioPerfisAv } from '../../dominio/repositorio-perfis-av';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
 import { chaveDaSecao } from '../versoes';
 import { type Notificador, semNotificacao } from '../../../../nucleo/aplicacao/portas/notificador';
@@ -19,6 +20,7 @@ export class AtualizarEquipe implements CasoDeUso<AtualizarEquipeEntrada, AvDeta
     private readonly usuarios: ConsultaDeUsuarios,
     private readonly versoes: ControleDeVersao = versaoSemControle,
     private readonly notificador: Notificador = semNotificacao,
+    private readonly perfis: Pick<RepositorioPerfisAv, 'obterPerfil'> | null = null,
   ) {}
 
   async executar(entrada: AtualizarEquipeEntrada): Promise<AvDetalheDTO> {
@@ -28,6 +30,7 @@ export class AtualizarEquipe implements CasoDeUso<AtualizarEquipeEntrada, AvDeta
     const autor = await this.autorizacao.exigirEdicaoDaArea(av, 'comercial');
     const ativos = await this.usuarios.listarAtivos();
     validarMembros(entrada.membros, ativos);
+    if (this.perfis) await validarCompetencias(entrada.membros, av.membros, ativos, this.perfis);
 
     const antes = { ...av.membros };
     av.atualizarEquipe(entrada.membros);

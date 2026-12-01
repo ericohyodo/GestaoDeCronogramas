@@ -10,8 +10,9 @@ import { ErroDeDominio } from '../../../../nucleo/dominio/erro-de-dominio';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
 import { construirMapaDeNomes, paraAvDetalheDTO } from '../mapeador-dto';
-import type { ConsultaDeUsuarios } from '../portas';
-import { validarMembros } from '../validar-membros';
+import type { ConsultaDeUsuarios, RepositorioEquipePadrao } from '../portas';
+import { validarCompetencias, validarMembros } from '../validar-membros';
+import type { RepositorioPerfisAv } from '../../dominio/repositorio-perfis-av';
 import { completarComPadrao, equipePadrao } from '../equipe-padrao';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
 import { chaveDaSecao } from '../versoes';
@@ -32,12 +33,20 @@ export class CriarAv implements CasoDeUso<CriarAvEntrada, AvDetalheDTO> {
     private readonly portfolio: Pick<RepositorioPortfolio, 'obter'> | null = null,
     /** Pasta da AV no Windows: criada junto com a AV quando a raiz estiver configurada. */
     private readonly pastas: Pick<DependenciasPastaDaAv, 'avs' | 'config' | 'pastas'> | null = null,
+    /** Padrões por área (Configurações das AVs); sem repositório, só o Comercial é preenchido. */
+    private readonly padroes: Pick<RepositorioEquipePadrao, 'listar'> | null = null,
+    /** Perfis AV: confere a competência de quem foi escolhido na tela. */
+    private readonly perfis: Pick<RepositorioPerfisAv, 'obterPerfil'> | null = null,
   ) {}
 
   async executar(entrada: CriarAvEntrada): Promise<AvDetalheDTO> {
     const usuarioAtual = await this.autorizacao.exigirCompetencia('comercial');
     const ativos = await this.usuarios.listarAtivos();
     validarMembros(entrada.membros, ativos);
+    // Na tela o Comercial é sempre quem abre a AV (campo travado); sem indicação, o padrão faz o mesmo.
+    const escolhidos = entrada.membros;
+    if (this.perfis) await validarCompetencias(escolhidos, {}, ativos, this.perfis);
+    const padroes = this.padroes ? await this.padroes.listar() : [];
 
     // AV de portfólio: descrição, código, cliente, linha, família e programa vêm do item (ativo).
     const tipo = entrada.tipo ?? 'completa';
@@ -70,8 +79,8 @@ export class CriarAv implements CasoDeUso<CriarAvEntrada, AvDetalheDTO> {
       complexidade: entrada.complexidade,
       solicitante: entrada.solicitante,
       prazoCliente: entrada.prazoCliente,
-      // Áreas deixadas em branco recebem a equipe padrão (Comercial = quem abriu; Produto pela linha; PCP; Custo).
-      membros: completarComPadrao(entrada.membros, equipePadrao(usuarioAtual?.id ?? null, herdado?.linha ?? null, ativos)),
+      // Áreas deixadas em branco recebem a equipe padrão (Comercial = quem abriu; as demais pela configuração).
+      membros: completarComPadrao(escolhidos, equipePadrao(usuarioAtual?.id ?? null, herdado?.linha ?? null, ativos, padroes)),
       criadoPor: usuarioAtual?.id ?? null,
       agora,
     });

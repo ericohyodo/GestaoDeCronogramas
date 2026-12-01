@@ -330,7 +330,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         void salvar();
       }}
       className="flex flex-col gap-5">
-      <ProgressoDaAba estados={estadosBlocos} />
+      <ProgressoDaAba estados={estadosBlocos} rotulos={['Condições', 'Matéria-prima', 'Outros insumos', 'Embalagem', 'Processo']} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao
           titulo="Condições"

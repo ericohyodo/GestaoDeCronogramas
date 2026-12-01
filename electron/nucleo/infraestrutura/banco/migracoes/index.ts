@@ -59,6 +59,7 @@ import { migracao0057 } from './0057-croqui-por-operacao';
 import { migracao0058 } from './0058-estrutura-qtd-embalagens';
 import { migracao0059 } from './0059-email';
 import { migracao0060 } from './0060-codigos-de-redefinicao';
+import { migracao0061 } from './0061-equipe-padrao-e-embalagem';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -121,4 +122,5 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0058,
   migracao0059,
   migracao0060,
+  migracao0061,
 ];

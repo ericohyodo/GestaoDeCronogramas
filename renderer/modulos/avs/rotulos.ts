@@ -1,18 +1,19 @@
 import type { ResultadoChecagemDTO } from '@contratos/portfolio.contrato';
 import type {
-  AreaAvDTO,
+  AreaEquipeAvDTO,
   ClassificacaoInvestimentoDTO,
   EtapaDeDeclinioDTO,
   SecaoCustoMaterialDTO,
 } from '@contratos/avs.contrato';
 import type { Tom } from '@/compartilhado/ui/Etiqueta';
 
-export const ROTULO_AREA: Record<AreaAvDTO, string> = {
+export const ROTULO_AREA: Record<AreaEquipeAvDTO, string> = {
   comercial: 'Comercial',
   produto: 'Eng. Produto',
   processo: 'Eng. Processo',
   pcp: 'PCP',
   custo: 'Mapa de Custo',
+  embalagem: 'Embalagem',
 };
 
 export const ROTULO_SECAO_CUSTO_MATERIAL: Record<SecaoCustoMaterialDTO, string> = {

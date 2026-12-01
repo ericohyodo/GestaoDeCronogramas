@@ -36,6 +36,12 @@ import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { estadosDosBlocos, investimentosCompletos, preenchido, todosPreenchidos } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, ProgressoDaAba } from './SecaoAv';
+import { BlocoEmbalagem, embalagemCompleta } from './BlocoEmbalagem';
+import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
+import { TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
+
+/** O bloco de estrutura inclui tudo menos embalagem (que tem bloco próprio). */
+const TIPOS_DOS_MATERIAIS = TIPOS_NO_ESTRUTURA.filter((tipo) => tipo !== 'embalagem');
 
 let contador = 0;
 const chaveLocal = () => `local-${Date.now()}-${contador++}`;
@@ -123,6 +129,14 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [itensSimilares, setItensSimilares] = useState<string[]>([]);
   const [investimentos, setInvestimentos] = useState<LinhaInvestimentoEditavel[]>([]);
   const [estrutura, setEstrutura] = useState<NoEditavel[]>([]);
+  // Bloco Embalagem: parte da estrutura, com responsável e gravação próprios.
+  const [embalagens, setEmbalagens] = useState<NoEditavel[]>([]);
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
+  const responsavelEmbalagem = av.membros.embalagem ?? av.membros.produto ?? null;
+  const podeEditarEmbalagem =
+    !!meuPerfil &&
+    meuPerfil.papelAv !== 'visualizador' &&
+    (meuPerfil.administrador || meuPerfil.usuarioId === responsavelEmbalagem?.id);
 
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Anexos já gravados na seção (o bloco de anexos conta como completo com ao menos um).
@@ -145,7 +159,9 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         setItemSimilar(secao.itemSimilar === true);
         setItensSimilares(secao.itensSimilares);
         setInvestimentos(linhasIniciais(secao));
-        setEstrutura(estruturaDeDto(secao.estrutura));
+        const nos = estruturaDeDto(secao.estrutura);
+        setEstrutura(nos.filter((no) => no.tipo !== 'embalagem'));
+        setEmbalagens(nos.filter((no) => no.tipo === 'embalagem'));
   };
 
   // Recarrega a galeria de anexos depois de copiar os desenhos de outra AV.
@@ -210,7 +226,12 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
     }
   };
 
-  useRegistrarAba({ sujo, salvar });
+  // A embalagem é obrigatória para liberar o Produto (outro responsável pode estar devendo só ela).
+  const pendenciasParaLiberar = () =>
+    embalagens.length > 0 && embalagens.every(embalagemCompleta)
+      ? []
+      : [`a embalagem (responsável: ${responsavelEmbalagem?.nome ?? 'ninguém designado'})`];
+  useRegistrarAba({ sujo, salvar, pendenciasParaLiberar });
 
   const procurarArquivo = async (chave: ChaveChecklist) => {
     setErroLink(null);
@@ -235,7 +256,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
-  // Liberação fracionada: Dados de entrada → Anexos → Estrutura → Riscos e premissas → Investimentos.
+  // Liberação fracionada: Dados de entrada → Anexos → Estrutura → Embalagem → Riscos e premissas → Investimentos.
   // Dados de entrada: cada item precisa ser "visto" (Existente, Disponível ou N/A); Disponível pede o link.
   const pendenciasDadosDeEntrada = [
     ...ITENS_CHECKLIST_PRODUTO.flatMap(({ chave, rotulo }) => {
@@ -250,6 +271,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
     pendenciasDadosDeEntrada.length === 0,
     qtdAnexos > 0,
     estrutura.length > 0,
+    embalagens.length > 0 && embalagens.every(embalagemCompleta),
     todosPreenchidos(riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, prazoPrototipoDias, complexidade),
     investimentosCompletos(investimentos),
   ]);
@@ -262,7 +284,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ProgressoDaAba estados={estadosBlocos} />
+        <ProgressoDaAba estados={estadosBlocos} rotulos={['Dados de entrada', 'Desenhos', 'Estrutura', 'Embalagem', 'Riscos e premissas', 'Investimentos']} />
         <ClonarDeAv
           avAtualId={av.id}
           aba="Produto"
@@ -402,6 +424,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           nos={estrutura}
           // O conjunto principal se chama pelo número do desenho do cliente (o código do cliente da aba Comercial).
           nomeDoConjunto={av.codigo?.trim() || av.descricao}
+          // Embalagens ficam no bloco Embalagem, logo abaixo.
+          tipos={TIPOS_DOS_MATERIAIS}
           aoLimpar={() => setEstrutura([])}
           aoAdicionar={(dados) => setEstrutura((atual) => [...atual, { chave: chaveLocal(), ...dados }])}
           aoRemover={(chave) =>
@@ -416,7 +440,19 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[3]} tom="ambar" className="flex flex-col gap-4 p-5">
+      <SecaoAv estado={estadosBlocos[3]} tom="ciano" className="p-5">
+        <BlocoEmbalagem
+          avId={av.id}
+          materiais={estrutura}
+          embalagens={embalagens}
+          aoMudar={setEmbalagens}
+          podeEditar={podeEditarEmbalagem}
+          responsavel={responsavelEmbalagem?.nome ?? null}
+          nomeDoConjunto={av.codigo?.trim() || av.descricao}
+        />
+      </SecaoAv>
+
+      <SecaoAv estado={estadosBlocos[4]} tom="ambar" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao
           titulo="Riscos, premissas e restrições"
           ajuda="Registro do raciocínio da Engenharia por trás da cotação: o que pode dar errado, o que foi assumido e o que limita a solução."
@@ -488,7 +524,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         </div>
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[4]} tom="lilas" className="p-5">
+      <SecaoAv estado={estadosBlocos[5]} tom="lilas" className="p-5">
         <TabelaDeInvestimentos
           aoLimpar={() => setInvestimentos([])}
           aoRemoverNaoUtilizados={() => setInvestimentos((atual) => atual.filter((linha) => !semValor(linha)))}

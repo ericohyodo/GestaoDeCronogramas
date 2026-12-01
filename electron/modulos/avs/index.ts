@@ -50,6 +50,9 @@ import { ListarAnexos } from './aplicacao/casos-de-uso/listar-anexos';
 import { ListarAvs } from './aplicacao/casos-de-uso/listar-avs';
 import { ListarHistoricoAv } from './aplicacao/casos-de-uso/listar-historico';
 import { ListarMembros } from './aplicacao/casos-de-uso/listar-membros';
+import { SalvarEmbalagens } from './aplicacao/casos-de-uso/salvar-embalagens';
+import { ListarCandidatosDaEquipe, ObterEquipePadrao, SalvarEquipePadrao } from './aplicacao/casos-de-uso/equipe-padrao-config';
+import { RepositorioEquipePadraoSqlite } from './infraestrutura/repositorio-equipe-padrao-sqlite';
 import { ObterAv } from './aplicacao/casos-de-uso/obter-av';
 import { ObterCatalogoCusto } from './aplicacao/casos-de-uso/obter-catalogo-custo';
 import { ObterConteudoAnexo } from './aplicacao/casos-de-uso/obter-conteudo-anexo';
@@ -225,6 +228,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     relogio: deps.relogio,
     versoes,
   };
+  const repositorioEquipePadrao = new RepositorioEquipePadraoSqlite(deps.db);
   const criarAv = new CriarAv(
     repositorio,
     deps.relogio,
@@ -235,6 +239,8 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     notificador,
     repositorioPortfolio,
     depsPasta,
+    repositorioEquipePadrao,
+    repositorioPerfis,
   );
   const depsPortfolio: DependenciasPortfolio = {
     repositorio: repositorioPortfolio,
@@ -269,7 +275,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
       notificador,
     ),
   });
-  const atualizarComercial = new AtualizarComercial(repositorio, autorizacao, deps.consultaDeUsuarios, versoes);
+  const atualizarComercial = new AtualizarComercial(repositorio, autorizacao, deps.consultaDeUsuarios, versoes, repositorioEquipePadrao);
   const salvarSecaoCusto = new SalvarSecaoCusto(
     repositorio,
     repositorioSecaoCusto,
@@ -382,8 +388,11 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     obter: new ObterAv(repositorio, deps.consultaDeUsuarios, versoes),
     criar: criarAv,
     atualizarComercial: atualizarComercial,
-    atualizarEquipe: new AtualizarEquipe(repositorio, autorizacao, deps.consultaDeUsuarios, versoes, notificador),
+    atualizarEquipe: new AtualizarEquipe(repositorio, autorizacao, deps.consultaDeUsuarios, versoes, notificador, repositorioPerfis),
     listarMembros: new ListarMembros(deps.consultaDeUsuarios),
+    listarCandidatosDaEquipe: new ListarCandidatosDaEquipe(deps.consultaDeUsuarios, repositorioPerfis),
+    obterEquipePadrao: new ObterEquipePadrao(repositorioEquipePadrao, autorizacao),
+    salvarEquipePadrao: new SalvarEquipePadrao(repositorioEquipePadrao, autorizacao, deps.consultaDeUsuarios, repositorioPerfis),
     obterDashboard: new ObterDashboard(repositorio, repositorioPrazos, deps.relogio),
     obterPrazosConfig: new ObterPrazosConfig(repositorioConfigPrazos),
     entregasNoPrazo: new ObterEntregasNoPrazo(repositorioPrazos, repositorio, deps.relogio),
@@ -404,6 +413,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     salvarSecaoCusto: salvarSecaoCusto,
     obterSecaoProduto: new ObterSecaoProduto(repositorioSecaoProduto, versoes),
     salvarSecaoProduto: salvarSecaoProduto,
+    salvarEmbalagens: new SalvarEmbalagens(repositorio, repositorioSecaoProduto, autorizacao, deps.geradorDeId),
     obterSecaoProcesso: new ObterSecaoProcesso(repositorioSecaoProcesso, versoes),
     salvarSecaoProcesso: salvarSecaoProcesso,
     obterSaferConfig: new ObterSaferConfig(depsSafer),
