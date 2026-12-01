@@ -47,6 +47,12 @@ export interface ModelosDeEmailDTO {
   resumo_diario: boolean;
 }
 
+/** Modelo do e-mail de teste: só a conexão, ou um exemplo com dados fictícios de cada modelo de aviso. */
+export const MODELOS_DE_TESTE = ['conexao', 'atribuicao', 'atraso', 'workflow'] as const;
+export type ModeloDeTesteDTO = (typeof MODELOS_DE_TESTE)[number];
+
 export interface EnviarEmailDeTesteEntrada {
   para: string;
+  /** Padrão: `conexao`. */
+  modelo?: ModeloDeTesteDTO;
 }

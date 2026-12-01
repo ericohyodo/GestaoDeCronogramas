@@ -104,6 +104,20 @@ describe('Motor de e-mail', () => {
     expect(transporte.enviados[0]!.config.senha).toBe('segredo-de-teste');
   });
 
+  it('envia exemplos dos modelos com dados fictícios e assunto [TESTE]', async () => {
+    await new SalvarConfiguracaoEmail(configuracao, fila).executar(ENTRADA);
+    const teste = new EnviarEmailDeTeste(configuracao, transporte, relogio);
+    for (const modelo of ['atribuicao', 'atraso', 'workflow'] as const) {
+      await teste.executar({ para: 'eu@exemplo.com', modelo });
+    }
+    const [atribuicao, atraso, workflow] = transporte.enviados.map((e) => e.mensagem);
+    expect(atribuicao!.assunto).toBe('[TESTE] 2 avisos — Gestão de Novos Desenvolvimentos');
+    expect(atribuicao!.html).toContain('AV 9999 designada a você');
+    expect(atraso!.html).toContain('Prazo em atraso');
+    expect(workflow!.html).toContain('Suas pendências do dia');
+    expect(workflow!.texto).toContain('Cliente Exemplo');
+  });
+
   it('cada e-mail é reservado por um só PC', async () => {
     const enfileirar = new EnfileirarEmail(fila, relogio, new GeradorDeIdSequencial());
     await enfileirar.executar({ tipo: 'teste', mensagem: mensagem(['a@exemplo.com']) });

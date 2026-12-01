@@ -3,6 +3,7 @@
 import {
   type EnviarEmailDeTesteEntrada,
   type EstadoEmailDTO,
+  type ModeloDeTesteDTO,
   type SalvarConfiguracaoEmailEntrada,
   SEGURANCAS_SMTP,
 } from '@contratos/email.contrato';
@@ -18,6 +19,7 @@ import {
   type RepositorioConfiguracaoEmail,
   type TransporteDeEmail,
 } from './portas';
+import { emailDeAvisos, emailResumoDiario, type EmailMontado } from './modelos';
 
 // ─── Regras e validação ───────────────────────────────────────────────────────────────────────
 
@@ -146,16 +148,72 @@ export class EnviarEmailDeTeste implements CasoDeUso<EnviarEmailDeTesteEntrada, 
     const config = await this.configuracao.obter();
     if (!config) throw new ErroDeValidacao('Salve a configuração do servidor antes de testar.');
 
-    const quando = this.relogio.agora().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-    await this.transporte.enviar(config, {
-      para: [para],
-      copia: [],
-      assunto: 'Teste de e-mail — Gestão de Novos Desenvolvimentos',
-      texto: `Este é um e-mail de teste enviado pelo aplicativo em ${quando}.\nSe você recebeu, a configuração de e-mail está funcionando.`,
-      html: `<p>Este é um e-mail de teste enviado pelo aplicativo em <strong>${quando}</strong>.</p><p>Se você recebeu, a configuração de e-mail está funcionando.</p>`,
-    });
+    const agora = this.relogio.agora();
+    const modelo = entrada.modelo ?? 'conexao';
+    if (modelo === 'conexao') {
+      const quando = agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      await this.transporte.enviar(config, {
+        para: [para],
+        copia: [],
+        assunto: 'Teste de e-mail — Gestão de Novos Desenvolvimentos',
+        texto: `Este é um e-mail de teste enviado pelo aplicativo em ${quando}.\nSe você recebeu, a configuração de e-mail está funcionando.`,
+        html: `<p>Este é um e-mail de teste enviado pelo aplicativo em <strong>${quando}</strong>.</p><p>Se você recebeu, a configuração de e-mail está funcionando.</p>`,
+      });
+      return null;
+    }
+    const exemplo = exemploDoModelo(modelo, agora);
+    await this.transporte.enviar(config, { para: [para], copia: [], ...exemplo, assunto: `[TESTE] ${exemplo.assunto}` });
     return null;
   }
+}
+
+/** Soma dias a uma data e devolve AAAA-MM-DD (exemplos dos e-mails de teste). */
+function diaRelativo(hoje: Date, dias: number): string {
+  const data = new Date(hoje.getTime() + dias * 86_400_000);
+  return data.toISOString().slice(0, 10);
+}
+
+/**
+ * Monta um exemplo do modelo com dados fictícios (AV 9999, cliente "Cliente Exemplo"), para conferir o layout
+ * na caixa de entrada sem depender de dados reais nem dos modelos estarem ligados.
+ */
+export function exemploDoModelo(modelo: Exclude<ModeloDeTesteDTO, 'conexao'>, hoje: Date): EmailMontado {
+  const nome = 'Teste';
+  if (modelo === 'atribuicao') {
+    return emailDeAvisos(
+      nome,
+      [
+        { categoria: 'atribuicao', titulo: 'AV 9999 designada a você', mensagem: 'Você é o responsável de Eng. Produto na AV 9999 (Cliente Exemplo).' },
+        { categoria: 'aprovacao', titulo: 'AV 9999 aguarda sua aprovação', mensagem: 'A proposta Ferkoda de design aguarda a aprovação do Comercial.' },
+      ],
+      hoje,
+    );
+  }
+  if (modelo === 'atraso') {
+    return emailDeAvisos(
+      nome,
+      [
+        { categoria: 'prazo', titulo: 'AV 9999: prazo da área atrasado', mensagem: 'A etapa Eng. Processo da AV 9999 está 3 dias atrasada.', situacao: 'atrasada' },
+        { categoria: 'prazo', titulo: 'AV 9998: prazo vencendo', mensagem: 'A etapa Custo da AV 9998 vence em 2 dias.', situacao: 'vencendo' },
+      ],
+      hoje,
+    );
+  }
+  return emailResumoDiario(
+    nome,
+    {
+      aprovacoes: [{ numero: '9999', texto: 'Proposta Ferkoda de design aguardando sua aprovação.' }],
+      avs: [
+        { numero: '9999', cliente: 'Cliente Exemplo', etapa: 'Eng. Processo', prazo: diaRelativo(hoje, -3), situacao: 'atrasada', dias: 3 },
+        { numero: '9998', cliente: 'Cliente Exemplo', etapa: 'Custo', prazo: diaRelativo(hoje, 2), situacao: 'vencendo', dias: 2 },
+        { numero: '9997', cliente: null, etapa: 'PCP', prazo: diaRelativo(hoje, 10), situacao: 'no_prazo', dias: 10 },
+      ],
+      tarefas: [
+        { projeto: 'Projeto Exemplo', titulo: 'Validar ferramental', fim: diaRelativo(hoje, 1), percentual: 60, situacao: 'vencendo', dias: 1 },
+      ],
+    },
+    hoje,
+  );
 }
 
 // ─── Fila de saída ────────────────────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import { CANAIS } from '@contratos/canais';
-import { SEGURANCAS_SMTP } from '@contratos/email.contrato';
+import { MODELOS_DE_TESTE, SEGURANCAS_SMTP } from '@contratos/email.contrato';
 import { z } from 'zod';
 import { esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
@@ -24,7 +24,7 @@ const esquemaSalvar = z.object({
   senha: z.string().max(512).optional(),
 });
 
-const esquemaTeste = z.object({ para: z.string().max(254) });
+const esquemaTeste = z.object({ para: z.string().max(254), modelo: z.enum(MODELOS_DE_TESTE).optional() });
 
 /** Configuração de e-mail: só administrador (contém credenciais do servidor). */
 export function registrarIpcEmail(ipc: RegistradorIpc, casos: CasosDeUsoEmail): void {

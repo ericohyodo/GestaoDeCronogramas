@@ -2,7 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, Mail, Send } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import type { EstadoEmailDTO, SegurancaSmtpDTO } from '@contratos/email.contrato';
+import type { EstadoEmailDTO, ModeloDeTesteDTO, SegurancaSmtpDTO } from '@contratos/email.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
@@ -11,6 +11,13 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 
 // ─── Opções ───────────────────────────────────────────────────────────────────────────────────
+
+const OPCOES_MODELO_TESTE: { valor: ModeloDeTesteDTO; rotulo: string }[] = [
+  { valor: 'conexao', rotulo: 'Só a conexão (mensagem simples)' },
+  { valor: 'atribuicao', rotulo: 'Atribuição e aprovação' },
+  { valor: 'atraso', rotulo: 'Prazos (atraso)' },
+  { valor: 'workflow', rotulo: 'Workflow diário (resumo das 7h00)' },
+];
 
 const OPCOES_SEGURANCA: { valor: SegurancaSmtpDTO; rotulo: string }[] = [
   { valor: 'starttls', rotulo: 'STARTTLS (porta 587) — recomendado' },
@@ -55,6 +62,7 @@ export function ConfiguracaoEmail() {
   const [estado, setEstado] = useState<EstadoEmailDTO | null>(null);
   const [form, setForm] = useState<Formulario | null>(null);
   const [destinoTeste, setDestinoTeste] = useState('');
+  const [modeloTeste, setModeloTeste] = useState<ModeloDeTesteDTO>('conexao');
   const [salvando, setSalvando] = useState(false);
   const [testando, setTestando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -109,7 +117,7 @@ export function ConfiguracaoEmail() {
     setErro(null);
     setSucesso(null);
     try {
-      await clienteDesktop.email.enviarTeste({ para: destinoTeste });
+      await clienteDesktop.email.enviarTeste({ para: destinoTeste, modelo: modeloTeste });
       setSucesso(`E-mail de teste enviado para ${destinoTeste.trim()}. Confira a caixa de entrada (e o spam).`);
     } catch (falha) {
       setErro(mensagemDeErro(falha));
@@ -251,13 +259,19 @@ export function ConfiguracaoEmail() {
           </div>
 
           {estado?.configurado && (
-            <div className="grid gap-2 border-t border-borda-vidro pt-4 sm:grid-cols-[1fr_auto] sm:items-end">
+            <div className="grid gap-2 border-t border-borda-vidro pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <CampoTexto
                 rotulo="Enviar e-mail de teste para"
                 type="email"
                 value={destinoTeste}
                 onChange={(e) => setDestinoTeste(e.target.value)}
                 placeholder="seu.email@empresa.com"
+              />
+              <Selecao
+                rotulo="Modelo"
+                value={modeloTeste}
+                onChange={(e) => setModeloTeste(e.target.value as ModeloDeTesteDTO)}
+                opcoes={OPCOES_MODELO_TESTE}
               />
               <Botao icone={Send} onClick={testar} disabled={ocupado || !destinoTeste.trim()}>
                 {testando ? 'Enviando…' : 'Enviar teste'}

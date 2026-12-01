@@ -6,6 +6,10 @@
 - **Mapa de Custo → mão de obra por processo:** nova coluna "Pç/h OEE" ao lado de "Peças/hora", com as peças por
   hora × a eficiência (OEE) informada na Eng. Processo (a mesma conta da Eng. Processo). A eficiência vem com
   "Trazer operações"; linhas antigas mostram "—" até as operações serem trazidas de novo (migração 0064).
+- **Configurações → E-mail → teste por modelo:** ao lado do destinatário, um seletor escolhe o que enviar: só a
+  conexão, ou um exemplo de Atribuição e aprovação, Prazos (atraso) ou Workflow diário, com dados fictícios
+  (AV 9999, "Cliente Exemplo") e assunto iniciado por "[TESTE]". Envia na hora, mesmo com os avisos
+  automáticos desligados.
 
 ## 0.13.0 — em desenvolvimento
 
