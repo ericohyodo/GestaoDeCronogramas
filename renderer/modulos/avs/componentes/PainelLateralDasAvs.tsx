@@ -29,7 +29,13 @@ function gravarRecolhido(recolhido: boolean): void {
  * Painel das AVs (indicadores, prazos das áreas e AVs por etapa) à direita da lista. Recolhido, some para a
  * direita e deixa só um trilho com o botão para reabrir, como o menu lateral recolhido.
  */
-export function PainelLateralDasAvs() {
+export function PainelLateralDasAvs({
+  etapaSelecionada,
+  aoFiltrarEtapa,
+}: {
+  etapaSelecionada?: string | null;
+  aoFiltrarEtapa?: (chave: string) => void;
+}) {
   const [recolhido, setRecolhido] = useState(lerRecolhido);
 
   const alternar = () => {
@@ -56,7 +62,7 @@ export function PainelLateralDasAvs() {
         <TituloSecao>Painel</TituloSecao>
         <BotaoIcone icone={PanelRightClose} rotulo="Recolher painel" onClick={alternar} />
       </div>
-      <DashboardAvPanel compacto />
+      <DashboardAvPanel compacto etapaSelecionada={etapaSelecionada} aoFiltrarEtapa={aoFiltrarEtapa} />
     </aside>
   );
 }

@@ -1,5 +1,12 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.13.2 — em desenvolvimento
+
+### Novidades
+- **Lista de AVs → filtro por etapa:** clicar numa etapa do card "AVs por etapa" mostra só as AVs paradas nela
+  (em qualquer aba). A etapa fica destacada; clicar nela de novo, ou no "×" do chip acima da lista, volta a
+  mostrar todas.
+
 ## 0.13.1 — em desenvolvimento
 
 ### Novidades

@@ -20,6 +20,8 @@ export function PaginaAvs({ acoesExtras }: { acoesExtras?: ReactNode }) {
   const { itens, erro, carregar, limparErro } = useAvsStore();
   const [criando, setCriando] = useState(false);
   const [gerenciandoGrupos, setGerenciandoGrupos] = useState(false);
+  /** Etapa escolhida no card "AVs por etapa"; `null` = sem filtro. */
+  const [etapaFiltro, setEtapaFiltro] = useState<string | null>(null);
 
   useEffect(() => {
     void carregar();
@@ -49,11 +51,18 @@ export function PaginaAvs({ acoesExtras }: { acoesExtras?: ReactNode }) {
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
         <div className="min-w-0 flex-1">
           {/* A AV de portfólio tem lista própria (módulo AV de Portfólio). */}
-          <ListaAvs itens={itens.filter((av) => av.tipo !== 'portfolio')} />
+          <ListaAvs
+            itens={itens.filter((av) => av.tipo !== 'portfolio')}
+            etapa={etapaFiltro}
+            aoLimparEtapa={() => setEtapaFiltro(null)}
+          />
         </div>
         {/* `self-stretch`: a coluna ocupa a altura da lista, para o painel acompanhar a rolagem (sticky). */}
         <div className="order-first xl:order-none xl:self-stretch">
-          <PainelLateralDasAvs />
+          <PainelLateralDasAvs
+            etapaSelecionada={etapaFiltro}
+            aoFiltrarEtapa={(chave) => setEtapaFiltro((atual) => (atual === chave ? null : chave))}
+          />
         </div>
       </div>
 

@@ -9,8 +9,11 @@ import { useAvsStore } from '../store/use-avs-store';
 
 export function DashboardAvPanel({
   aoFiltrarEtapa,
+  etapaSelecionada = null,
   compacto = false,
 }: {
+  /** Etapa filtrada na lista (fica destacada; clicar nela de novo limpa o filtro). */
+  etapaSelecionada?: string | null;
   /** Clique numa barra filtra a lista por aquela etapa; passe `undefined` pra desativar o clique. */
   aoFiltrarEtapa?: (chave: string) => void;
   /** Versão estreita, para a coluna à direita da lista de AVs. */
@@ -71,13 +74,27 @@ export function DashboardAvPanel({
             <li key={etapa.numero}>
               <button
                 type="button"
-                disabled={quantidade === 0 || !aoFiltrarEtapa}
+                disabled={(quantidade === 0 && etapaSelecionada !== etapa.chave) || !aoFiltrarEtapa}
                 onClick={() => aoFiltrarEtapa?.(etapa.chave)}
-                className="flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left transition-colors enabled:hover:bg-texto/5 disabled:cursor-default"
+                aria-pressed={aoFiltrarEtapa ? etapaSelecionada === etapa.chave : undefined}
+                title={
+                  aoFiltrarEtapa && quantidade > 0
+                    ? etapaSelecionada === etapa.chave
+                      ? 'Clique para mostrar todas as AVs'
+                      : `Mostrar só as AVs em ${etapa.nome}`
+                    : etapa.nome
+                }
+                className={clsx(
+                  'flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left transition-colors enabled:hover:bg-texto/5 disabled:cursor-default',
+                  etapaSelecionada === etapa.chave && 'bg-primaria/10 ring-1 ring-primaria/40',
+                )}
               >
                 <span
-                  className={clsx('shrink-0 truncate text-xs text-texto-secundario', compacto ? 'w-28' : 'w-36')}
-                  title={etapa.nome}
+                  className={clsx(
+                    'shrink-0 truncate text-xs',
+                    etapaSelecionada === etapa.chave ? 'font-medium text-primaria' : 'text-texto-secundario',
+                    compacto ? 'w-28' : 'w-36',
+                  )}
                 >
                   {etapa.nome}
                 </span>
