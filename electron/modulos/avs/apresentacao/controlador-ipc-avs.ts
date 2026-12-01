@@ -43,6 +43,12 @@ import type { ListarAnexos } from '../aplicacao/casos-de-uso/listar-anexos';
 import type { ListarAvs } from '../aplicacao/casos-de-uso/listar-avs';
 import type { ListarHistoricoAv } from '../aplicacao/casos-de-uso/listar-historico';
 import type { SalvarEmbalagens } from '../aplicacao/casos-de-uso/salvar-embalagens';
+import type {
+  DecidirPropostaDesign,
+  EnviarPropostaDesign,
+  ObterPropostaDesign,
+  SalvarPropostaDesign,
+} from '../aplicacao/casos-de-uso/proposta-design';
 import type { ListarMembros } from '../aplicacao/casos-de-uso/listar-membros';
 import type { ListarCandidatosDaEquipe, ObterEquipePadrao, SalvarEquipePadrao } from '../aplicacao/casos-de-uso/equipe-padrao-config';
 import type { ObterAv } from '../aplicacao/casos-de-uso/obter-av';
@@ -54,6 +60,8 @@ import type { ObterPrazosConfig, SalvarPrazosConfig } from '../aplicacao/casos-d
 import type { ObterCapacidadeConfig, SalvarCapacidadeConfig } from '../aplicacao/casos-de-uso/configurar-capacidade';
 import type {
   AbrirDaPasta,
+  AnexarDocumentosDoCliente,
+  ListarDocumentosDoCliente,
   CriarPastaDaAv,
   ListarArquivosDaPasta,
   ObterPastaConfig,
@@ -102,6 +110,12 @@ export interface CasosDeUsoAvs {
   criarPasta: CriarPastaDaAv;
   listarArquivosDaPasta: ListarArquivosDaPasta;
   abrirDaPasta: AbrirDaPasta;
+  listarDocumentosDoCliente: ListarDocumentosDoCliente;
+  obterPropostaDesign: ObterPropostaDesign;
+  salvarPropostaDesign: SalvarPropostaDesign;
+  enviarPropostaDesign: EnviarPropostaDesign;
+  decidirPropostaDesign: DecidirPropostaDesign;
+  anexarDocumentosDoCliente: AnexarDocumentosDoCliente;
   avancarEtapa: Pick<AvancarEtapa, 'executar'>;
   declinar: DeclinarAv;
   listarHistorico: ListarHistoricoAv;
@@ -417,6 +431,33 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
     casos.selecionarPastaRaiz.executar(),
   );
   ipc.registrar(CANAIS.avs.criarPasta, 'tarefas', esquemaId, (avId) => casos.criarPasta.executar(avId));
+  ipc.registrar(CANAIS.avs.obterPropostaDesign, 'leitura', esquemaId, (avId) => casos.obterPropostaDesign.executar(avId));
+  ipc.registrar(
+    CANAIS.avs.salvarPropostaDesign,
+    'tarefas',
+    z.object({ avId: esquemaId, haProposta: z.boolean(), justificativa: z.string().max(4000).nullish() }),
+    (entrada) => casos.salvarPropostaDesign.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.enviarPropostaDesign, 'tarefas', esquemaId, (avId) => casos.enviarPropostaDesign.executar(avId));
+  ipc.registrar(
+    CANAIS.avs.decidirPropostaDesign,
+    'tarefas',
+    z.object({ avId: esquemaId, aprovar: z.boolean(), motivo: z.string().max(1000).nullish() }),
+    (entrada) => casos.decidirPropostaDesign.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.listarDocumentosDoCliente, 'leitura', esquemaId, (avId) =>
+    casos.listarDocumentosDoCliente.executar(avId),
+  );
+  ipc.registrar(
+    CANAIS.avs.anexarDocumentosDoCliente,
+    'tarefas',
+    z.object({
+      avId: esquemaId,
+      // 25 MB em base64 ≈ 35 milhões de caracteres; até 20 arquivos por vez.
+      arquivos: z.array(z.object({ nome: z.string().min(1).max(260), base64: z.string().max(36_000_000) })).max(20).optional(),
+    }),
+    (entrada) => casos.anexarDocumentosDoCliente.executar(entrada),
+  );
   ipc.registrar(CANAIS.avs.listarArquivosDaPasta, 'leitura', esquemaId, (avId) =>
     casos.listarArquivosDaPasta.executar(avId),
   );

@@ -1,4 +1,4 @@
-import { mkdir, readdir, stat } from 'node:fs/promises';
+import { copyFile, constants, mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { shell } from 'electron';
 import { ErroDeDominio } from '../../../nucleo/dominio/erro-de-dominio';
@@ -64,6 +64,26 @@ export class GerenciadorDePastasFs implements GerenciadorDePastas {
     };
     await visitar(caminho, '', 0);
     return { itens, limitado };
+  }
+
+  async gravarArquivo(pasta: string, nome: string, conteudo: Uint8Array | { copiarDe: string }): Promise<string> {
+    await mkdir(pasta, { recursive: true });
+    const seguro = path.basename(nome);
+    const extensao = path.extname(seguro);
+    const radical = seguro.slice(0, seguro.length - extensao.length);
+    for (let tentativa = 1; tentativa <= 100; tentativa++) {
+      const final = tentativa === 1 ? seguro : `${radical} (${tentativa})${extensao}`;
+      const destino = path.join(pasta, final);
+      try {
+        // COPYFILE_EXCL / flag 'wx': falha se já existir (nunca sobrescreve um documento do cliente).
+        if (conteudo instanceof Uint8Array) await writeFile(destino, conteudo, { flag: 'wx' });
+        else await copyFile(conteudo.copiarDe, destino, constants.COPYFILE_EXCL);
+        return final;
+      } catch (erro) {
+        if ((erro as NodeJS.ErrnoException).code !== 'EEXIST') throw erro;
+      }
+    }
+    throw new ErroDeDominio('NOME_EM_USO', `Já existem muitos arquivos chamados ${seguro} nesta pasta.`);
   }
 
   async abrir(base: string, relativo: string | null): Promise<void> {

@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs';
+import { EXTENSOES_DOCUMENTOS_DO_CLIENTE } from '../dominio/pasta-da-av';
 import path from 'node:path';
 import { BrowserWindow, dialog } from 'electron';
 import type { ArquivoSelecionado, OpcoesSeletorDeArquivos, SeletorDeArquivos } from '../aplicacao/portas';
@@ -10,6 +11,12 @@ export class SeletorDeArquivosElectron implements SeletorDeArquivos {
     const anexos = modo === 'anexos';
     const configuracao: Electron.OpenDialogOptions = modo === 'pasta'
       ? { title: 'Escolher a pasta das AVs', properties: ['openDirectory', 'createDirectory'] }
+      : modo === 'documentos'
+      ? {
+          title: 'Anexar documentos do cliente',
+          properties: ['openFile', 'multiSelections'],
+          filters: [{ name: 'E-mails, PDFs, planilhas e imagens', extensions: [...EXTENSOES_DOCUMENTOS_DO_CLIENTE] }],
+        }
       : anexos
       ? {
           title: 'Selecionar desenhos e evidências',

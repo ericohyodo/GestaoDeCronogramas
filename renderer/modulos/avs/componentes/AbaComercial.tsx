@@ -8,6 +8,8 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { useAvsStore } from '../store/use-avs-store';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { AnexosGaleria } from './AnexosGaleria';
+import { DocumentosDoCliente } from './DocumentosDoCliente';
+import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta, todosPreenchidos } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, TituloSecao, ProgressoDaAba } from './SecaoAv';
 import { novaLinhaContato, TabelaDeContatos, type LinhaContatoEditavel } from './TabelaDeContatos';
@@ -71,6 +73,7 @@ type CampoDoProduto = 'descricao' | 'codigo' | 'volumeAnual' | 'linha' | 'progra
 /** O estado inicial só é recalculado ao montar: depende de `AvDetalhe` estar montado com
  * `key={av.id}` lá em cima (ver `pagina-detalhe-av.tsx`) pra reiniciar o formulário ao trocar de AV. */
 export function AbaComercial({ av }: { av: AvDetalheDTO }) {
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
   const atualizarComercial = useAvsStore((estado) => estado.atualizarComercial);
   const [campos, setCampos] = useState(() => paraFormulario(av));
   // `null` enquanto carrega; os contatos vêm de uma chamada própria.
@@ -290,6 +293,9 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
           titulo="Desenho do item"
           ajuda="Anexe o desenho do item recebido do cliente na cotação (PDF ou imagem). Obrigatório para liberar a aba Comercial. Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
         />
+        <div className="mt-5">
+          <DocumentosDoCliente avId={av.id} podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.comercial?.id, 'comercial')} />
+        </div>
       </SecaoAv>
 
       <SecaoAv estado={estadosBlocos[2]} tom="verde" className="flex flex-col gap-4 p-5">

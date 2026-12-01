@@ -1,4 +1,10 @@
-import type { AvDetalheDTO, ConteudoDaPastaDTO, PastaConfigDTO } from '@contratos/avs.contrato';
+import type {
+  AnexarDocumentosEntrada,
+  AvDetalheDTO,
+  ConteudoDaPastaDTO,
+  DocumentoDoClienteDTO,
+  PastaConfigDTO,
+} from '@contratos/avs.contrato';
 import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
@@ -7,8 +13,11 @@ import type { Av } from '../../dominio/av';
 import {
   nomeDaPastaDaAv,
   type RepositorioConfigPastaDasAvs,
+  SUBPASTA_DOCUMENTOS_DO_CLIENTE,
   validarCaminhoRelativo,
+  validarNomeDeDocumento,
   validarPastaRaiz,
+  validarTamanhoDeDocumento,
 } from '../../dominio/pasta-da-av';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
@@ -24,6 +33,8 @@ export interface DependenciasPastaDaAv {
   avs: RepositorioAvs;
   config: RepositorioConfigPastaDasAvs;
   pastas: GerenciadorDePastas;
+  /** Diálogo de arquivos (anexar documentos pelo botão). */
+  seletor?: SeletorDeArquivos;
   autorizacao: AutorizacaoAv;
   usuarios: ConsultaDeUsuarios;
   relogio: Relogio;
@@ -129,5 +140,74 @@ export class AbrirDaPasta {
     const relativo = entrada.caminhoRelativo ? validarCaminhoRelativo(entrada.caminhoRelativo) : null;
     await this.deps.pastas.abrir(av.pasta, relativo);
     return null;
+  }
+}
+
+// ── Documentos do cliente (aba Comercial) ─────────────────────────────────────────────────────────
+
+/** Caminho da subpasta Comercial da AV (`null` sem pasta). */
+function pastaDosDocumentos(av: Av): string | null {
+  return av.pasta ? `${av.pasta}\\${SUBPASTA_DOCUMENTOS_DO_CLIENTE}` : null;
+}
+
+/** Documentos do cliente: os arquivos da subpasta Comercial (inclui o que alguém salvou direto na pasta). */
+export class ListarDocumentosDoCliente {
+  constructor(private readonly deps: DependenciasPastaDaAv) {}
+
+  async executar(avId: string): Promise<DocumentoDoClienteDTO[]> {
+    const av = await this.deps.avs.obterPorId(avId);
+    if (!av) throw new ErroNaoEncontrado('AV');
+    const pasta = pastaDosDocumentos(av);
+    if (!pasta || !(await this.deps.pastas.existe(pasta))) return [];
+    const { itens } = await this.deps.pastas.listar(pasta);
+    return itens
+      .filter((item) => !item.ehPasta && item.profundidade === 0)
+      .map((item) => ({
+        nome: item.nome,
+        caminhoRelativo: `${SUBPASTA_DOCUMENTOS_DO_CLIENTE}\\${item.caminhoRelativo}`,
+        tamanhoBytes: item.tamanhoBytes ?? 0,
+        modificadoEm: item.modificadoEm.toISOString(),
+      }))
+      .sort((a, b) => b.modificadoEm.localeCompare(a.modificadoEm));
+  }
+}
+
+/**
+ * Grava documentos na subpasta Comercial da AV: arrastados para a tela (conteúdo) ou escolhidos no diálogo
+ * (sem `arquivos`). Cria a pasta da AV se ela ainda não existir. Quem edita o Comercial pode anexar.
+ * @returns a lista atualizada
+ */
+export class AnexarDocumentosDoCliente {
+  constructor(private readonly deps: DependenciasPastaDaAv) {}
+
+  async executar(entrada: AnexarDocumentosEntrada): Promise<DocumentoDoClienteDTO[]> {
+    const av = await this.deps.avs.obterPorId(entrada.avId);
+    if (!av) throw new ErroNaoEncontrado('AV');
+    await this.deps.autorizacao.exigirEdicaoDaArea(av, 'comercial');
+    if (!av.pasta && !(await criarPastaDaAv(this.deps, av))) {
+      throw new ErroDeDominio('PASTA_NAO_CONFIGURADA', 'O administrador ainda não definiu a pasta das AVs em Configurações.');
+    }
+    const pasta = pastaDosDocumentos(av);
+    if (!pasta) throw new ErroDeDominio('AV_SEM_PASTA', 'Esta AV ainda não tem pasta.');
+
+    if (entrada.arquivos) {
+      // Valida todos antes de gravar o primeiro (um arquivo recusado não deixa a metade gravada).
+      const validados = entrada.arquivos.map((arquivo) => {
+        const nome = validarNomeDeDocumento(arquivo.nome);
+        const bytes = Buffer.from(arquivo.base64, 'base64');
+        validarTamanhoDeDocumento(nome, bytes.length);
+        return { nome, bytes };
+      });
+      for (const arquivo of validados) await this.deps.pastas.gravarArquivo(pasta, arquivo.nome, arquivo.bytes);
+    } else {
+      const escolhidos = await this.deps.seletor?.escolher({ modo: 'documentos' });
+      const validados = (escolhidos ?? []).map((arquivo) => {
+        const nome = validarNomeDeDocumento(arquivo.nomeArquivo);
+        validarTamanhoDeDocumento(nome, arquivo.tamanhoBytes);
+        return { nome, origem: arquivo.caminhoOriginal };
+      });
+      for (const arquivo of validados) await this.deps.pastas.gravarArquivo(pasta, arquivo.nome, { copiarDe: arquivo.origem });
+    }
+    return new ListarDocumentosDoCliente(this.deps).executar(av.id);
   }
 }

@@ -68,7 +68,12 @@ import type {
   GrupoAvDTO,
   HistoricoAvItemDTO,
   LinhaRelatorioAvDTO,
+  AnexarDocumentosEntrada,
   CandidatoDaEquipeDTO,
+  DecidirPropostaDesignEntrada,
+  PropostaDesignDTO,
+  SalvarPropostaDesignEntrada,
+  DocumentoDoClienteDTO,
   NoEstruturaDTO,
   SalvarEmbalagensEntrada,
   MembroAreaDTO,
@@ -288,6 +293,12 @@ export interface ApiDesktop {
     listarArquivosDaPasta(avId: string): Promise<Resultado<ConteudoDaPastaDTO>>;
     /** Abre a pasta no Explorer (sem caminho) ou um arquivo dela no programa padrão. */
     abrirDaPasta(entrada: { avId: string; caminhoRelativo?: string | null }): Promise<Resultado<null>>;
+    listarDocumentosDoCliente(avId: string): Promise<Resultado<DocumentoDoClienteDTO[]>>;
+    obterPropostaDesign(avId: string): Promise<Resultado<PropostaDesignDTO>>;
+    salvarPropostaDesign(entrada: SalvarPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
+    enviarPropostaDesign(avId: string): Promise<Resultado<PropostaDesignDTO>>;
+    decidirPropostaDesign(entrada: DecidirPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
+    anexarDocumentosDoCliente(entrada: AnexarDocumentosEntrada): Promise<Resultado<DocumentoDoClienteDTO[]>>;
     avancarEtapa(entrada: AvancarEtapaEntrada): Promise<Resultado<AvDetalheDTO>>;
     declinar(entrada: DeclinarAvEntrada): Promise<Resultado<AvDetalheDTO>>;
     listarHistorico(avId: string): Promise<Resultado<HistoricoAvItemDTO[]>>;

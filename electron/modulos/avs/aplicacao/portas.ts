@@ -42,7 +42,7 @@ export interface ArquivoSelecionado {
 
 export interface OpcoesSeletorDeArquivos {
   /** Padrão: seleção múltipla dos tipos de desenho/imagem aceitos como anexo. `pasta`: escolhe uma pasta. */
-  modo?: 'anexos' | 'qualquer-arquivo' | 'pasta';
+  modo?: 'anexos' | 'qualquer-arquivo' | 'pasta' | 'documentos';
 }
 
 /** Abre o diálogo nativo de seleção de arquivos do SO. */
@@ -88,6 +88,12 @@ export interface GerenciadorDePastas {
   listar(caminho: string): Promise<{ itens: ItemDaPasta[]; limitado: boolean }>;
   /** Abre a pasta (relativo nulo) ou um item dela; recusa caminhos fora da pasta. */
   abrir(base: string, relativo: string | null): Promise<void>;
+  /**
+   * Grava um arquivo em `<pasta>` (cria a pasta se faltar). Nunca sobrescreve: acrescenta " (2)", " (3)"...
+   * @param conteudo bytes do arquivo, ou o caminho de um arquivo do computador a copiar
+   * @returns o nome gravado
+   */
+  gravarArquivo(pasta: string, nome: string, conteudo: Uint8Array | { copiarDe: string }): Promise<string>;
 }
 
 /** Valor aceito como parâmetro de consulta (nunca concatenado ao SQL). */

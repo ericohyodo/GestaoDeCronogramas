@@ -879,6 +879,49 @@ export interface ItemDaPastaDTO {
   profundidade: number;
 }
 
+/** Proposta Ferkoda de design (aba Produto): alteração do desenho do cliente, com aprovação do Comercial. */
+export type StatusPropostaDesignDTO = 'rascunho' | 'pendente' | 'aprovada' | 'reprovada';
+
+export interface PropostaDesignDTO {
+  /** O desenho do cliente foi alterado (há proposta Ferkoda)? */
+  haProposta: boolean;
+  justificativa: string | null;
+  status: StatusPropostaDesignDTO;
+  enviadaEm: string | null;
+  enviadaPorNome: string | null;
+  decididaEm: string | null;
+  decididaPorNome: string | null;
+  motivoReprovacao: string | null;
+}
+
+export interface SalvarPropostaDesignEntrada {
+  avId: string;
+  haProposta: boolean;
+  justificativa?: string | null;
+}
+
+export interface DecidirPropostaDesignEntrada {
+  avId: string;
+  aprovar: boolean;
+  /** Obrigatório para reprovar. */
+  motivo?: string | null;
+}
+
+/** Documento recebido do cliente, na subpasta Comercial da pasta da AV. */
+export interface DocumentoDoClienteDTO {
+  nome: string;
+  /** Relativo à pasta da AV (para abrir com `abrirDaPasta`). */
+  caminhoRelativo: string;
+  tamanhoBytes: number;
+  modificadoEm: string;
+}
+
+/** Sem `arquivos`, abre o diálogo de arquivos; com eles, grava o conteúdo arrastado para a tela. */
+export interface AnexarDocumentosEntrada {
+  avId: string;
+  arquivos?: { nome: string; base64: string }[];
+}
+
 /** Conteúdo da pasta da AV para o visualizador. */
 export interface ConteudoDaPastaDTO {
   pasta: string | null;

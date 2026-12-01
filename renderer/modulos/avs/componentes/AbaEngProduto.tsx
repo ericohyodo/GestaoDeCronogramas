@@ -7,6 +7,7 @@ import type {
   AvResumoDTO,
   ClassificacaoInvestimentoDTO,
   InvestimentoEntrada,
+  PropostaDesignDTO,
   SecaoProdutoDTO,
 } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
@@ -37,6 +38,8 @@ import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { estadosDosBlocos, investimentosCompletos, preenchido, todosPreenchidos } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, ProgressoDaAba } from './SecaoAv';
 import { BlocoEmbalagem, embalagemCompleta } from './BlocoEmbalagem';
+import { PropostaDeDesign, propostaLiberada } from './PropostaDeDesign';
+import { podeEditarAreaDaAv } from '../store/use-meu-perfil-av';
 import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
 
@@ -141,6 +144,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Anexos já gravados na seção (o bloco de anexos conta como completo com ao menos um).
   const [qtdAnexos, setQtdAnexos] = useState(0);
+  // Proposta Ferkoda de design (gravação própria; a liberação depende da aprovação do Comercial).
+  const [proposta, setProposta] = useState<PropostaDesignDTO | null>(null);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
 
@@ -177,6 +182,22 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
 
   useEffect(() => {
     clienteDesktop.avs
+      .obterPropostaDesign(av.id)
+      .then(setProposta)
+      // Sem a proposta (falha de leitura), a aba segue como "sem proposta"; o servidor confere ao liberar.
+      .catch(() =>
+        setProposta({
+          haProposta: false,
+          justificativa: null,
+          status: 'rascunho',
+          enviadaEm: null,
+          enviadaPorNome: null,
+          decididaEm: null,
+          decididaPorNome: null,
+          motivoReprovacao: null,
+        }),
+      );
+    clienteDesktop.avs
       .obterSecaoProduto(av.id)
       .then((secao) => {
         setVersao(secao.versao);
@@ -186,7 +207,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       .finally(() => setCarregando(false));
   }, [av.id]);
 
-  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, itemSimilar, itensSimilares, investimentos, estrutura }, !carregando);
+  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '' } }, !carregando && proposta !== null);
 
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
@@ -218,6 +239,15 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         estrutura: estruturaParaEnvio(estrutura),
       });
       setVersao(salva.versao);
+      if (proposta && proposta.status !== 'pendente') {
+        setProposta(
+          await clienteDesktop.avs.salvarPropostaDesign({
+            avId: av.id,
+            haProposta: proposta.haProposta,
+            justificativa: proposta.justificativa,
+          }),
+        );
+      }
       marcarLimpo();
       return true;
     } catch (falha) {
@@ -227,10 +257,12 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   };
 
   // A embalagem é obrigatória para liberar o Produto (outro responsável pode estar devendo só ela).
-  const pendenciasParaLiberar = () =>
-    embalagens.length > 0 && embalagens.every(embalagemCompleta)
+  const pendenciasParaLiberar = () => [
+    ...(embalagens.length > 0 && embalagens.every(embalagemCompleta)
       ? []
-      : [`a embalagem (responsável: ${responsavelEmbalagem?.nome ?? 'ninguém designado'})`];
+      : [`a embalagem (responsável: ${responsavelEmbalagem?.nome ?? 'ninguém designado'})`]),
+    ...(propostaLiberada(proposta) ? [] : ['a aprovação da proposta Ferkoda de design pelo Comercial']),
+  ];
   useRegistrarAba({ sujo, salvar, pendenciasParaLiberar });
 
   const procurarArquivo = async (chave: ChaveChecklist) => {
@@ -256,7 +288,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
-  // Liberação fracionada: Dados de entrada → Anexos → Estrutura → Embalagem → Riscos e premissas → Investimentos.
+  // Liberação fracionada: Dados de entrada → Desenhos (cliente, Ferkoda e proposta) → Estrutura → Embalagem → Riscos e premissas → Investimentos.
   // Dados de entrada: cada item precisa ser "visto" (Existente, Disponível ou N/A); Disponível pede o link.
   const pendenciasDadosDeEntrada = [
     ...ITENS_CHECKLIST_PRODUTO.flatMap(({ chave, rotulo }) => {
@@ -269,7 +301,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   ];
   const estadosBlocos = estadosDosBlocos([
     pendenciasDadosDeEntrada.length === 0,
-    qtdAnexos > 0,
+    qtdAnexos > 0 && propostaLiberada(proposta),
     estrutura.length > 0,
     embalagens.length > 0 && embalagens.every(embalagemCompleta),
     todosPreenchidos(riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, prazoPrototipoDias, complexidade),
@@ -401,14 +433,34 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="p-5">
+      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-5 p-5">
+        {/* Em cima o desenho que o cliente mandou (aba Comercial), embaixo a versão Ferkoda e a justificativa. */}
+        <AnexosGaleria
+          avId={av.id}
+          secao="comercial"
+          titulo="Desenho do cliente (aba Comercial)"
+          somenteLeitura
+          textoVazio="O Comercial ainda não anexou o desenho do cliente."
+          ajuda="Desenho recebido do cliente, anexado na aba Comercial. Só para consulta aqui."
+        />
         <AnexosGaleria
           key={versaoDaGaleria}
           aoMudarQuantidade={setQtdAnexos}
           avId={av.id}
           secao="produto"
-          ajuda="Anexe aqui os desenhos, fotos e PDFs que ajudam a entender o produto (aceita PDF, JPG, JPEG, TIFF, PNG e BMP). Clique no olho para visualizar em tela cheia."
+          titulo="Desenho Ferkoda"
+          ajuda="A versão Ferkoda do desenho (e fotos ou PDFs que ajudam a entender o produto). Se ela altera o desenho do cliente, marque abaixo e justifique: a AV só segue com a aprovação do Comercial. Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
         />
+        {proposta && (
+          <PropostaDeDesign
+            avId={av.id}
+            proposta={proposta}
+            aoMudar={setProposta}
+            podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.produto?.id, 'produto')}
+            podeDecidir={podeEditarAreaDaAv(meuPerfil, av.membros.comercial?.id, 'comercial')}
+            qtdDesenhosFerkoda={qtdAnexos}
+          />
+        )}
         <ItensSimilares
           marcado={itemSimilar}
           itens={itensSimilares}

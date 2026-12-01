@@ -39,6 +39,16 @@
 - **Farol lateral** em todas as abas da AV: uma luz por bloco, cinza até o bloco ser preenchido e verde depois;
   passar o mouse mostra o nome e clicar leva ao bloco.
 
+### Fase C — documentos do cliente e proposta Ferkoda de design
+- **Documentos do cliente** (aba Comercial, abaixo do desenho do item): e-mails, cotações e outros documentos
+  gravados na subpasta `Comercial` da pasta da AV. Arraste os arquivos para o bloco, use "Anexar" ou salve direto
+  na pasta pelo ícone da pasta — a lista é lida da própria pasta. Aceita MSG, EML, PDF, Excel, Word, TXT e
+  imagens, até 25 MB cada; nunca sobrescreve (acrescenta " (2)"). Cria a pasta da AV se ela ainda não existir.
+- **Proposta Ferkoda de design** (aba Produto): em cima o desenho do cliente (aba Comercial, só leitura), depois
+  o "Desenho Ferkoda" e a marcação "O desenho do cliente foi alterado" com as alterações e a justificativa. O
+  Eng. Produto envia ao Comercial, que é avisado e aprova ou reprova com motivo (o Eng. Produto é avisado da
+  decisão). Com proposta sem aprovação, a AV não sai do Eng. Produto — conferido no servidor (migração 0062).
+
 ## 0.12.0 — 30/11/2026
 
 ### Novidades

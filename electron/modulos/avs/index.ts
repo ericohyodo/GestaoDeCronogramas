@@ -51,6 +51,14 @@ import { ListarAvs } from './aplicacao/casos-de-uso/listar-avs';
 import { ListarHistoricoAv } from './aplicacao/casos-de-uso/listar-historico';
 import { ListarMembros } from './aplicacao/casos-de-uso/listar-membros';
 import { SalvarEmbalagens } from './aplicacao/casos-de-uso/salvar-embalagens';
+import {
+  DecidirPropostaDesign,
+  type DependenciasPropostaDesign,
+  EnviarPropostaDesign,
+  ObterPropostaDesign,
+  SalvarPropostaDesign,
+} from './aplicacao/casos-de-uso/proposta-design';
+import { RepositorioPropostaDesignSqlite } from './infraestrutura/repositorio-proposta-design-sqlite';
 import { ListarCandidatosDaEquipe, ObterEquipePadrao, SalvarEquipePadrao } from './aplicacao/casos-de-uso/equipe-padrao-config';
 import { RepositorioEquipePadraoSqlite } from './infraestrutura/repositorio-equipe-padrao-sqlite';
 import { ObterAv } from './aplicacao/casos-de-uso/obter-av';
@@ -72,6 +80,8 @@ import { ObterPrazosConfig, SalvarPrazosConfig } from './aplicacao/casos-de-uso/
 import { ObterCapacidadeConfig, SalvarCapacidadeConfig } from './aplicacao/casos-de-uso/configurar-capacidade';
 import {
   AbrirDaPasta,
+  AnexarDocumentosDoCliente,
+  ListarDocumentosDoCliente,
   CriarPastaDaAv,
   type DependenciasPastaDaAv,
   ListarArquivosDaPasta,
@@ -223,6 +233,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     avs: repositorio,
     config: new RepositorioConfigPastaDasAvsSqlite(deps.db),
     pastas: new GerenciadorDePastasFs(),
+    seletor: seletorDeArquivos,
     autorizacao,
     usuarios: deps.consultaDeUsuarios,
     relogio: deps.relogio,
@@ -300,6 +311,16 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     deps.geradorDeId,
     versoes,
   );
+  const repositorioPropostaDesign = new RepositorioPropostaDesignSqlite(deps.db);
+  const depsProposta: DependenciasPropostaDesign = {
+    avs: repositorio,
+    propostas: repositorioPropostaDesign,
+    anexos: repositorioAnexos,
+    autorizacao,
+    usuarios: deps.consultaDeUsuarios,
+    relogio: deps.relogio,
+    notificador,
+  };
   const avancarEtapa = new AvancarEtapa(
     repositorio,
     repositorioHistorico,
@@ -310,6 +331,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     versoes,
     notificador,
     repositorioPrazos,
+    repositorioPropostaDesign,
   );
   const declinarAv = new DeclinarAv(
     repositorio,
@@ -405,6 +427,12 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     criarPasta: new CriarPastaDaAv(depsPasta),
     listarArquivosDaPasta: new ListarArquivosDaPasta(depsPasta),
     abrirDaPasta: new AbrirDaPasta(depsPasta),
+    listarDocumentosDoCliente: new ListarDocumentosDoCliente(depsPasta),
+    obterPropostaDesign: new ObterPropostaDesign(depsProposta),
+    salvarPropostaDesign: new SalvarPropostaDesign(depsProposta),
+    enviarPropostaDesign: new EnviarPropostaDesign(depsProposta),
+    decidirPropostaDesign: new DecidirPropostaDesign(depsProposta),
+    anexarDocumentosDoCliente: new AnexarDocumentosDoCliente(depsPasta),
     avancarEtapa: transacional(avancarEtapa, transacao),
     declinar: declinarAv,
     listarHistorico: new ListarHistoricoAv(repositorioHistorico, deps.consultaDeUsuarios),

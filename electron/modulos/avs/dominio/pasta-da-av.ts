@@ -65,3 +65,38 @@ export function validarCaminhoRelativo(relativo: string): string {
   }
   return partes.join('\\');
 }
+
+// ── Documentos do cliente (aba Comercial) ─────────────────────────────────────────────────────────
+
+/** Subpasta da pasta da AV com os documentos recebidos do cliente (e-mails, cotações, desenhos). */
+export const SUBPASTA_DOCUMENTOS_DO_CLIENTE = 'Comercial';
+
+/** Tipos aceitos: e-mails do Outlook, PDFs, planilhas, textos e imagens. */
+export const EXTENSOES_DOCUMENTOS_DO_CLIENTE = [
+  'msg', 'eml', 'pdf', 'xlsx', 'xlsm', 'xls', 'csv', 'docx', 'doc', 'txt', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp',
+] as const;
+
+export const TAMANHO_MAXIMO_DOCUMENTO_EM_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Nome de arquivo seguro para gravar na pasta (sem caminho nem caracteres proibidos no Windows) e de tipo aceito.
+ * @throws ErroDeValidacao para tipo não aceito ou nome vazio
+ */
+export function validarNomeDeDocumento(nome: string): string {
+  const base = nome.split(/[\\/]/).pop() ?? '';
+  const limpo = base.replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim().slice(0, 150);
+  const extensao = limpo.includes('.') ? limpo.split('.').pop()!.toLowerCase() : '';
+  if (!limpo || !(EXTENSOES_DOCUMENTOS_DO_CLIENTE as readonly string[]).includes(extensao)) {
+    throw new ErroDeValidacao(
+      `Tipo de arquivo não aceito: ${base || '(sem nome)'}. Aceitos: ${EXTENSOES_DOCUMENTOS_DO_CLIENTE.join(', ')}.`,
+    );
+  }
+  return limpo;
+}
+
+/** @throws ErroDeValidacao acima de 25 MB */
+export function validarTamanhoDeDocumento(nome: string, bytes: number): void {
+  if (bytes > TAMANHO_MAXIMO_DOCUMENTO_EM_BYTES) {
+    throw new ErroDeValidacao(`${nome} passa de 25 MB. Salve-o direto na pasta da AV pelo ícone da pasta.`);
+  }
+}
