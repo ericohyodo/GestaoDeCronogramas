@@ -4,11 +4,13 @@ import { z } from 'zod';
 import { esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
 import type { EnviarEmailDeTeste, ObterEstadoEmail, SalvarConfiguracaoEmail } from '../aplicacao/casos-de-uso';
+import type { ModelosAtivos } from '../aplicacao/notificacoes-por-email';
 
 export interface CasosDeUsoEmail {
   obterEstado: ObterEstadoEmail;
   salvar: SalvarConfiguracaoEmail;
   enviarTeste: EnviarEmailDeTeste;
+  modelos: ModelosAtivos;
 }
 
 const esquemaSalvar = z.object({
@@ -30,5 +32,15 @@ export function registrarIpcEmail(ipc: RegistradorIpc, casos: CasosDeUsoEmail): 
   ipc.registrar(CANAIS.email.salvar, 'administracao', esquemaSalvar, (entrada) => casos.salvar.executar(entrada));
   ipc.registrar(CANAIS.email.enviarTeste, 'administracao', esquemaTeste, (entrada) =>
     casos.enviarTeste.executar(entrada),
+  );
+  ipc.registrar(CANAIS.email.obterModelos, 'administracao', esquemaSemEntrada, () => casos.modelos.obter());
+  ipc.registrar(
+    CANAIS.email.salvarModelos,
+    'administracao',
+    z.object({ atribuicao: z.boolean(), prazos: z.boolean(), resumo_diario: z.boolean() }),
+    async (modelos) => {
+      await casos.modelos.salvar(modelos);
+      return casos.modelos.obter();
+    },
   );
 }

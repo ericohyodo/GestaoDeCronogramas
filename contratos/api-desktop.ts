@@ -6,7 +6,7 @@ import type {
   SolicitarFechamentoEntrada,
 } from './atualizacao.contrato';
 import type { CaixaDeNotificacoesDTO } from './notificacoes.contrato';
-import type {
+import type { ModelosDeEmailDTO,
   EnviarEmailDeTesteEntrada,
   EstadoEmailDTO,
   SalvarConfiguracaoEmailEntrada,
@@ -177,6 +177,8 @@ export interface ApiDesktop {
     estado(): Promise<Resultado<EstadoEmailDTO>>;
     salvar(entrada: SalvarConfiguracaoEmailEntrada): Promise<Resultado<EstadoEmailDTO>>;
     enviarTeste(entrada: EnviarEmailDeTesteEntrada): Promise<Resultado<null>>;
+    obterModelos(): Promise<Resultado<ModelosDeEmailDTO>>;
+    salvarModelos(modelos: ModelosDeEmailDTO): Promise<Resultado<ModelosDeEmailDTO>>;
   };
   /** Sino da barra superior: só as notificações do usuário logado. */
   notificacoes: {

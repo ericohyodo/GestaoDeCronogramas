@@ -11,6 +11,8 @@ import { montarModuloAvs } from './modulos/avs';
 import { montarModuloCronogramas } from './modulos/cronogramas';
 import { montarModuloIa } from './modulos/ia';
 import { montarModuloImpressao } from './modulos/impressao';
+import type { FonteDePendencias, PendenciasDoUsuario } from './modulos/email';
+import type { Notificador } from './nucleo/aplicacao/portas/notificador';
 import { montarModuloEmail } from './modulos/email';
 import { montarModuloNotificacoes } from './modulos/notificacoes';
 import { montarModuloPreferencias } from './modulos/preferencias';
@@ -116,8 +118,29 @@ ${pasta}`,
     geradorDeId,
     logado: { usuarioAtualId: () => usuarios.consultas.usuarioAtual()?.id ?? null },
   });
-  const { notificador } = notificacoes;
-  const email = montarModuloEmail({ db, ipc, relogio, geradorDeId });
+  // Pendências do resumo diário: AVs e tarefas são montadas depois do e-mail (ligadas mais abaixo).
+  let fonteDePendencias: FonteDePendencias | null = null;
+  const email = montarModuloEmail({
+    db,
+    ipc,
+    relogio,
+    geradorDeId,
+    contatos: { contato: (id) => usuarios.consultas.contato(id) },
+    fonteDePendencias: () => fonteDePendencias,
+  });
+  // Toda notificação vai para o sino; as de atribuição, prazo e aprovação também viram e-mail (agrupado em
+  // 30 min por pessoa). Uma falha no e-mail nunca impede a notificação nem a ação de quem a causou.
+  const notificador: Notificador = {
+    async notificar(nova) {
+      await notificacoes.notificador.notificar(nova);
+      const destinatarios = [...new Set(nova.usuarioIds.filter((id): id is string => !!id))].filter(
+        (id) => id !== nova.excetoUsuarioId,
+      );
+      await email.comandos.registrarEvento(nova, destinatarios).catch((erro: unknown) => {
+        console.error('[email] falha ao registrar aviso por e-mail:', erro);
+      });
+    },
+  };
   // "Esqueci minha senha": o código sai na hora pelo SMTP configurado (sem passar pela fila).
   usuarios.conectarEnvioDeCodigo({
     enviar: (para, nome, codigo) =>
@@ -335,6 +358,18 @@ O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é
       console.error('[prazos] falha na verificação de prazos:', erro);
     }
   };
+  // Resumo diário: pendências de AV e de tarefas de cada pessoa, juntas.
+  fonteDePendencias = {
+    async doDia(dia) {
+      const [deAvs, deTarefas] = await Promise.all([avs.consultas.pendenciasDoDia(dia), tarefas.consultas.pendenciasDoDia(dia)]);
+      const resultado = new Map<string, PendenciasDoUsuario>();
+      for (const id of new Set([...deAvs.keys(), ...deTarefas.keys()])) {
+        resultado.set(id, { avs: deAvs.get(id)?.avs ?? [], aprovacoes: deAvs.get(id)?.aprovacoes ?? [], tarefas: deTarefas.get(id) ?? [] });
+      }
+      return resultado;
+    },
+  };
+
   const primeiraVerificacao = setTimeout(() => void verificarPrazos(), 15_000);
   const rotinaDePrazos = setInterval(() => void verificarPrazos(), 60 * 60 * 1000);
 
@@ -345,6 +380,10 @@ O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é
     if (despachando) return;
     despachando = true;
     try {
+      // Monta os e-mails (avisos de 30 min e resumo das 7h00) e depois despacha a fila.
+      const avisos = await email.rotinas.processarAvisos();
+      const resumos = await email.rotinas.resumoDiario();
+      if (avisos + resumos > 0) console.info(`[email] na fila: ${avisos} aviso(s), ${resumos} resumo(s) diário(s)`);
       const enviados = await email.rotinas.despachar();
       if (enviados > 0) console.info(`[email] e-mails enviados: ${enviados}`);
     } catch (erro) {

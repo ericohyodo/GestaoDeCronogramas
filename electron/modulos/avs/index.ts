@@ -51,6 +51,7 @@ import { ListarAvs } from './aplicacao/casos-de-uso/listar-avs';
 import { ListarHistoricoAv } from './aplicacao/casos-de-uso/listar-historico';
 import { ListarMembros } from './aplicacao/casos-de-uso/listar-membros';
 import { SalvarEmbalagens } from './aplicacao/casos-de-uso/salvar-embalagens';
+import { type PendenciasDeAv, pendenciasDeAvsNoDia } from './aplicacao/pendencias-do-dia';
 import {
   DecidirPropostaDesign,
   type DependenciasPropostaDesign,
@@ -187,6 +188,8 @@ export interface ModuloAvs {
     listarIdsAtivos(): Promise<string[]>;
     /** Uma linha por AV (etapa, prazo, valores consolidados): o módulo de IA usa isto para analisar as AVs. */
     relatorio(): Promise<LinhasDoRelatorio>;
+    /** Pendências de AV de cada usuário no dia (resumo diário por e-mail). */
+    pendenciasDoDia(hoje: string): Promise<Map<string, PendenciasDeAv>>;
   };
 }
 
@@ -553,6 +556,8 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
         return (await repositorio.listar()).map((av) => av.id);
       },
       relatorio: () => relatorio.executar(),
+      pendenciasDoDia: (hoje) =>
+        pendenciasDeAvsNoDia({ avs: repositorio, prazos: repositorioPrazos, propostas: repositorioPropostaDesign }, hoje),
     },
   };
 }

@@ -65,6 +65,8 @@ export interface ModuloUsuarios {
     usuarioAtual(): { id: string; nome: string; perfil: Perfil; departamento: string | null } | null;
     listarAtivos(): Promise<{ id: string; nome: string }[]>;
     obterPerfilGlobal(id: string): Promise<Perfil | null>;
+    /** Nome, e-mail e situação de um usuário (destinatário dos e-mails). */
+    contato(id: string): Promise<{ nome: string; email: string | null; ativo: boolean } | null>;
   };
 }
 
@@ -147,6 +149,10 @@ export function montarModuloUsuarios(deps: DependenciasModuloUsuarios): ModuloUs
           .filter((usuario) => usuario.ativo)
           .map((usuario) => ({ id: usuario.id, nome: usuario.nome })),
       obterPerfilGlobal: async (id) => (await repositorio.obterPorId(id))?.perfil ?? null,
+      contato: async (id) => {
+        const usuario = await repositorio.obterPorId(id);
+        return usuario ? { nome: usuario.nome, email: usuario.email, ativo: usuario.ativo } : null;
+      },
     },
   };
 }

@@ -49,6 +49,18 @@
   Eng. Produto envia ao Comercial, que é avisado e aprova ou reprova com motivo (o Eng. Produto é avisado da
   decisão). Com proposta sem aprovação, a AV não sai do Eng. Produto — conferido no servidor (migração 0062).
 
+### Fase D — notificações por e-mail
+- **Avisos por e-mail**, no layout aprovado (HTML em tabelas para o Outlook clássico + versão em texto puro, sem
+  links para o app): atribuições (AV designada, etapa que chegou à área, tarefa atribuída), propostas Ferkoda
+  aguardando aprovação e prazos (área vencendo/atrasada, prazo do cliente, tarefas vencendo/atrasadas). Os
+  avisos de uma pessoa saem juntos num e-mail 30 minutos depois do primeiro; prazo atrasado deixa o cabeçalho
+  vermelho. Avisos de rotina repetidos entram uma vez só (migração 0063).
+- **Resumo diário** de segunda a sexta a partir das 7h00 (até o meio-dia, se nenhum app estiver aberto antes):
+  contadores, aprovações pendentes, AVs na etapa da pessoa com o prazo da área e atividades de projeto abertas.
+  Só recebe quem tem pendência; um único PC gera o resumo do dia.
+- **Configurações → E-mail → Avisos automáticos:** liga ou desliga cada modelo (administrador). Nada sai com os
+  envios automáticos desligados ou para quem não tem e-mail cadastrado.
+
 ## 0.12.0 — 30/11/2026
 
 ### Novidades

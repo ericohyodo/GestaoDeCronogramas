@@ -54,6 +54,8 @@ export interface ModuloTarefas {
   /** Consultas que o módulo oferece aos demais módulos. */
   consultas: {
     obterEstrutura(cronogramaId: string): ReturnType<ObterEstrutura['executar']>;
+    /** Tarefas abertas de cada usuário no dia (resumo diário por e-mail). */
+    pendenciasDoDia(hoje: string): ReturnType<AvisosDeTarefas['pendenciasPorUsuario']>;
   };
   apresentacao: {
     /** Preenche um projeto com fases e tarefas fictícias (modo apresentação). */
@@ -150,7 +152,14 @@ export function montarModuloTarefas(deps: DependenciasModuloTarefas): ModuloTare
 
   return {
     comandos: { aplicarAlteracoes: (entrada) => aplicarAlteracoes.executar(entrada) },
-    consultas: { obterEstrutura: (cronogramaId) => obterEstrutura.executar(cronogramaId) },
+    consultas: {
+      obterEstrutura: (cronogramaId) => obterEstrutura.executar(cronogramaId),
+      async pendenciasDoDia(hoje) {
+        const ativos = (await deps.consultaDeCronogramas.listar()).filter((cronograma) => !cronograma.arquivado);
+        const tarefas = (await Promise.all(ativos.map((c) => repositorio.listarPorCronograma(c.id)))).flat();
+        return avisos.pendenciasPorUsuario(tarefas, hoje, new Map(ativos.map((c) => [c.id, c.nome])));
+      },
+    },
     apresentacao: {
       semearProjeto: (cronogramaId, responsavelIds, inicioIso) =>
         semearProjetoDeExemplo(repositorio, repositorioFases, deps.geradorDeId, deps.relogio, {

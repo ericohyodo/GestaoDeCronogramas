@@ -37,6 +37,16 @@ export interface SalvarConfiguracaoEmailEntrada {
   senha?: string;
 }
 
+/** Modelos de e-mail automáticos que o administrador liga ou desliga. */
+export interface ModelosDeEmailDTO {
+  /** Atribuições (AV designada, etapa liberada, tarefa) e propostas aguardando aprovação. */
+  atribuicao: boolean;
+  /** Prazos vencendo e atrasados (áreas da AV, prazo do cliente e tarefas). */
+  prazos: boolean;
+  /** Resumo diário das pendências, de segunda a sexta às 7h00. */
+  resumo_diario: boolean;
+}
+
 export interface EnviarEmailDeTesteEntrada {
   para: string;
 }

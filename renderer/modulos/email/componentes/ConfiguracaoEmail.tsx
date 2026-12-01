@@ -6,6 +6,7 @@ import type { EstadoEmailDTO, SegurancaSmtpDTO } from '@contratos/email.contrato
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
+import { ModelosDeEmail } from './ModelosDeEmail';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 
@@ -265,6 +266,8 @@ export function ConfiguracaoEmail() {
           )}
         </form>
       )}
+
+      <ModelosDeEmail />
 
       <div className="mt-6 max-w-xl rounded-xl border border-borda-vidro bg-texto/3 px-4 py-3 text-xs leading-relaxed text-texto-secundario">
         <p className="font-medium text-texto">Segurança</p>

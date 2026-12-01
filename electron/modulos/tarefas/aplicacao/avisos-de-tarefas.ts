@@ -145,4 +145,37 @@ export class AvisosDeTarefas {
     }
     return enviadas;
   }
+
+  /**
+   * Tarefas abertas de cada usuário para o resumo diário: atrasadas, vencendo (até 2 dias) e em andamento
+   * (já começaram). Tarefas que ainda não começaram ficam de fora.
+   */
+  async pendenciasPorUsuario(
+    tarefas: readonly Tarefa[],
+    hoje: string,
+    nomesDosProjetos: Map<string, string>,
+  ): Promise<Map<string, { projeto: string; titulo: string; fim: string; percentual: number; situacao: 'atrasada' | 'vencendo' | 'no_prazo'; dias: number }[]>> {
+    const abertas = tarefas.filter((tarefa) => !estaConcluida(tarefa) && tarefa.responsavelId && tarefa.periodo.inicio <= hoje);
+    const usuarios = await this.usuariosDas(abertas);
+    const resultado = new Map<string, { projeto: string; titulo: string; fim: string; percentual: number; situacao: 'atrasada' | 'vencendo' | 'no_prazo'; dias: number }[]>();
+    const dias = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+    for (const tarefa of abertas) {
+      const usuarioId = usuarios.get(tarefa.responsavelId!);
+      if (!usuarioId) continue;
+      const faltam = dias(hoje, tarefa.periodo.fim);
+      const situacao = faltam < 0 ? 'atrasada' : faltam <= DIAS_PARA_AVISAR_VENCIMENTO ? 'vencendo' : 'no_prazo';
+      const lista = resultado.get(usuarioId) ?? [];
+      lista.push({
+        projeto: nomesDosProjetos.get(tarefa.cronogramaId) ?? 'Projeto',
+        titulo: tarefa.titulo,
+        fim: tarefa.periodo.fim,
+        percentual: tarefa.percentualConcluido,
+        situacao,
+        dias: Math.abs(faltam),
+      });
+      resultado.set(usuarioId, lista);
+    }
+    for (const lista of resultado.values()) lista.sort((a, b) => a.fim.localeCompare(b.fim));
+    return resultado;
+  }
 }

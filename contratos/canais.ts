@@ -16,6 +16,8 @@ export const CANAIS = {
     estado: 'email:estado',
     salvar: 'email:salvar',
     enviarTeste: 'email:enviar-teste',
+    obterModelos: 'email:obter-modelos',
+    salvarModelos: 'email:salvar-modelos',
   },
   notificacoes: {
     obterCaixa: 'notificacoes:obter-caixa',
