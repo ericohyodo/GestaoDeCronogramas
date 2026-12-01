@@ -51,6 +51,7 @@ interface LinhaNo {
   quantidade: number | null;
   unidade: string | null;
   pecas_por_embalagem: number | null;
+  qtd_embalagens: number | null;
 }
 
 interface LinhaOperacao {
@@ -106,8 +107,8 @@ export class RepositorioPortfolioSqlite implements RepositorioPortfolio {
       listarEstrutura: db.prepare<[string], LinhaNo>('SELECT * FROM portfolio_estrutura WHERE item_id = ? ORDER BY ordem'),
       excluirEstrutura: db.prepare<[string]>('DELETE FROM portfolio_estrutura WHERE item_id = ?'),
       inserirNo: db.prepare<[LinhaNo]>(`
-        INSERT INTO portfolio_estrutura (id, item_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem)
-        VALUES (@id, @item_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem)
+        INSERT INTO portfolio_estrutura (id, item_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem, qtd_embalagens)
+        VALUES (@id, @item_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem, @qtd_embalagens)
       `),
       listarOperacoes: db.prepare<[string], LinhaOperacao>('SELECT * FROM portfolio_operacoes WHERE item_id = ? ORDER BY ordem'),
       excluirOperacoes: db.prepare<[string]>('DELETE FROM portfolio_operacoes WHERE item_id = ?'),
@@ -181,6 +182,7 @@ export class RepositorioPortfolioSqlite implements RepositorioPortfolio {
           quantidade: no.quantidade,
           unidade: no.unidade,
           pecas_por_embalagem: no.pecasPorEmbalagem,
+          qtd_embalagens: no.qtdEmbalagens ?? null,
         });
       }
       this.sql.excluirOperacoes.run(item.id);
@@ -260,6 +262,7 @@ function paraNo(linha: LinhaNo): NoEstruturaPortfolio {
     quantidade: linha.quantidade,
     unidade: linha.unidade,
     pecasPorEmbalagem: linha.pecas_por_embalagem,
+    qtdEmbalagens: linha.qtd_embalagens ?? null,
   };
 }
 

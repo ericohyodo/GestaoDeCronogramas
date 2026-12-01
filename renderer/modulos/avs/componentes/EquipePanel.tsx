@@ -31,6 +31,17 @@ export function EquipePanel({ av }: { av: AvDetalheDTO }) {
     void carregarMembros();
   }, [carregarMembros]);
 
+  // Quando o servidor muda a equipe (ex.: Eng. Produto designado ao salvar a linha na aba Comercial),
+  // o painel acompanha. Só sobrescreve se a pessoa não tiver mexido na seleção ainda sem salvar.
+  const equipeDoServidor = JSON.stringify(AREAS_AV.map((area) => av.membros[area]?.id ?? ''));
+  const [ultimaDoServidor, setUltimaDoServidor] = useState(equipeDoServidor);
+  if (equipeDoServidor !== ultimaDoServidor) {
+    const anterior = JSON.parse(ultimaDoServidor) as string[];
+    const semEdicaoLocal = AREAS_AV.every((area, i) => (equipe[area] ?? '') === anterior[i]);
+    setUltimaDoServidor(equipeDoServidor);
+    if (semEdicaoLocal) setEquipe(Object.fromEntries(AREAS_AV.map((area) => [area, av.membros[area]?.id ?? ''])));
+  }
+
   const opcoes = [
     { valor: '', rotulo: '— ninguém designado —' },
     ...membros.map((membro) => ({ valor: membro.id, rotulo: membro.nome })),

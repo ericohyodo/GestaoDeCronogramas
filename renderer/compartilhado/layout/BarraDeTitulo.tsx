@@ -16,6 +16,12 @@ export function BarraDeTitulo({ acoes }: { acoes?: ReactNode }) {
       <span className="text-xs font-semibold tracking-wide text-texto-secundario">
         Gestão de Novos Desenvolvimentos (AV-SD-PRO)
       </span>
+      <span
+        className="rounded-md bg-superficie-solida/70 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-texto-sutil"
+        title="Versão do aplicativo"
+      >
+        v{process.env.NEXT_PUBLIC_VERSAO_DO_APP}
+      </span>
       <div className="flex-1" />
       {acoes && <div className="sem-arrasto flex items-center gap-2">{acoes}</div>}
     </header>

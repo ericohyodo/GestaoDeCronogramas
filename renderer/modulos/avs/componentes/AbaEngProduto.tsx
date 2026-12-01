@@ -4,6 +4,7 @@ import { FolderOpen, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type {
   AvDetalheDTO,
+  AvResumoDTO,
   ClassificacaoInvestimentoDTO,
   InvestimentoEntrada,
   SecaoProdutoDTO,
@@ -15,6 +16,8 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { ITENS_CHECKLIST_PRODUTO } from '../rotulos';
 import { AnexosGaleria } from './AnexosGaleria';
+import { ItensSimilares } from './ItensSimilares';
+import { ClonarDeAv } from './ClonarDeAv';
 import {
   ArvoreDeEstrutura,
   chavesDoRamo,
@@ -24,6 +27,7 @@ import {
 } from './ArvoreDeEstrutura';
 import {
   novaLinhaInvestimento,
+  semValor,
   TabelaDeInvestimentos,
   type LinhaInvestimentoEditavel,
 } from './TabelaDeInvestimentos';
@@ -115,6 +119,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [infoComplementar, setInfoComplementar] = useState('');
   const [prazoPrototipoDias, setPrazoPrototipoDias] = useState('');
   const [complexidade, setComplexidade] = useState('');
+  const [itemSimilar, setItemSimilar] = useState(false);
+  const [itensSimilares, setItensSimilares] = useState<string[]>([]);
   const [investimentos, setInvestimentos] = useState<LinhaInvestimentoEditavel[]>([]);
   const [estrutura, setEstrutura] = useState<NoEditavel[]>([]);
 
@@ -124,11 +130,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
 
-  useEffect(() => {
-    clienteDesktop.avs
-      .obterSecaoProduto(av.id)
-      .then((secao) => {
-        setVersao(secao.versao);
+  /** Preenche o formulário com uma seção (a desta AV ao abrir, ou a de outra AV ao clonar). */
+  const aplicarSecao = (secao: SecaoProdutoDTO) => {
         setChecklist(checklistInicial(secao));
         setLinks(linksIniciais(secao));
         setEscopoTecnico(secao.escopoTecnico ?? '');
@@ -139,14 +142,35 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         setInfoComplementar(secao.infoComplementar ?? '');
         setPrazoPrototipoDias(secao.prazoPrototipoDias != null ? String(secao.prazoPrototipoDias) : '');
         setComplexidade(secao.complexidade ?? '');
+        setItemSimilar(secao.itemSimilar === true);
+        setItensSimilares(secao.itensSimilares);
         setInvestimentos(linhasIniciais(secao));
         setEstrutura(estruturaDeDto(secao.estrutura));
+  };
+
+  // Recarrega a galeria de anexos depois de copiar os desenhos de outra AV.
+  const [versaoDaGaleria, setVersaoDaGaleria] = useState(0);
+
+  /** Clonar de AV anterior: substitui o formulário e copia os desenhos (anexos) da AV escolhida. */
+  const clonarDe = async (origem: AvResumoDTO) => {
+    const secao = await clienteDesktop.avs.obterSecaoProduto(origem.id);
+    aplicarSecao(secao);
+    await clienteDesktop.avs.copiarAnexosDeOutraAv({ avIdDestino: av.id, avIdOrigem: origem.id, secao: 'produto' });
+    setVersaoDaGaleria((atual) => atual + 1);
+  };
+
+  useEffect(() => {
+    clienteDesktop.avs
+      .obterSecaoProduto(av.id)
+      .then((secao) => {
+        setVersao(secao.versao);
+        aplicarSecao(secao);
       })
       .catch((falha: unknown) => setErroCarregamento(mensagemDeErro(falha)))
       .finally(() => setCarregando(false));
   }, [av.id]);
 
-  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, investimentos, estrutura }, !carregando);
+  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, itemSimilar, itensSimilares, investimentos, estrutura }, !carregando);
 
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
@@ -172,6 +196,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         infoComplementar: infoComplementar || null,
         prazoPrototipoDias: paraNumeroOuNull(prazoPrototipoDias),
         complexidade: complexidade || null,
+        itemSimilar,
+        itensSimilares: itemSimilar ? itensSimilares.map((item) => item.trim()).filter(Boolean) : [],
         investimentos: itensInvestimento,
         estrutura: estruturaParaEnvio(estrutura),
       });
@@ -235,7 +261,15 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         void salvar();
       }}
       className="flex flex-col gap-5">
-      <ProgressoDaAba estados={estadosBlocos} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ProgressoDaAba estados={estadosBlocos} />
+        <ClonarDeAv
+          avAtualId={av.id}
+          aba="Produto"
+          oQueCopia="Copia a estrutura do produto, os textos e o checklist, os investimentos e os desenhos anexados. Os desenhos são copiados na hora (os que esta AV já tem continuam)."
+          aoClonar={clonarDe}
+        />
+      </div>
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao
           titulo="Dados de Entrada Técnica"
@@ -347,10 +381,19 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
 
       <SecaoAv estado={estadosBlocos[1]} tom="verde" className="p-5">
         <AnexosGaleria
+          key={versaoDaGaleria}
           aoMudarQuantidade={setQtdAnexos}
           avId={av.id}
           secao="produto"
           ajuda="Anexe aqui os desenhos, fotos e PDFs que ajudam a entender o produto (aceita PDF, JPG, JPEG, TIFF, PNG e BMP). Clique no olho para visualizar em tela cheia."
+        />
+        <ItensSimilares
+          marcado={itemSimilar}
+          itens={itensSimilares}
+          aoMudar={(marcado, itens) => {
+            setItemSimilar(marcado);
+            setItensSimilares(itens);
+          }}
         />
       </SecaoAv>
 
@@ -448,6 +491,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       <SecaoAv estado={estadosBlocos[4]} tom="lilas" className="p-5">
         <TabelaDeInvestimentos
           aoLimpar={() => setInvestimentos([])}
+          aoRemoverNaoUtilizados={() => setInvestimentos((atual) => atual.filter((linha) => !semValor(linha)))}
           linhas={investimentos}
           aoAdicionar={() => setInvestimentos((atual) => [...atual, novaLinhaInvestimento(chaveLocal())])}
           aoRemover={(chave) => setInvestimentos((atual) => atual.filter((linha) => linha.chave !== chave))}

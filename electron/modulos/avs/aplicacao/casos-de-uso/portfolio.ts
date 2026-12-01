@@ -115,6 +115,7 @@ async function detalharItem(deps: DependenciasPortfolio, dados: ItemPortfolioCom
       quantidade: no.quantidade,
       unidade: no.unidade,
       pecasPorEmbalagem: no.pecasPorEmbalagem,
+      qtdEmbalagens: no.qtdEmbalagens ?? null,
     })),
     operacoes: dados.operacoes.map((operacao) => ({
       id: operacao.id,

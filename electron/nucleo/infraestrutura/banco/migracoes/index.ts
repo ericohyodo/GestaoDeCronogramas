@@ -52,7 +52,13 @@ import { migracao0050 } from './0050-av-portfolio';
 import { migracao0051 } from './0051-templates-de-operacoes';
 import { migracao0052 } from './0052-perfil-dos-usuarios';
 import { migracao0053 } from './0053-pasta-das-avs';
+import { migracao0054 } from './0054-eng-processo-por-blocos';
+import { migracao0055 } from './0055-produto-itens-similares';
+import { migracao0056 } from './0056-familia-base-de-queimador';
+import { migracao0057 } from './0057-croqui-por-operacao';
+import { migracao0058 } from './0058-estrutura-qtd-embalagens';
 import { migracao0059 } from './0059-email';
+import { migracao0060 } from './0060-codigos-de-redefinicao';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -108,5 +114,11 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0051,
   migracao0052,
   migracao0053,
+  migracao0054,
+  migracao0055,
+  migracao0056,
+  migracao0057,
+  migracao0058,
   migracao0059,
+  migracao0060,
 ];

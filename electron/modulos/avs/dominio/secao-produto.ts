@@ -35,6 +35,10 @@ export interface SecaoProduto {
   restricoesProjeto: string | null;
   infoComplementar: string | null;
   prazoPrototipoDias: number | null;
+  /** A peça é parecida com itens já existentes (referência para a Eng. de Processo). */
+  itemSimilar: boolean | null;
+  /** Códigos/descrições dos itens similares, um por linha. */
+  itensSimilares: string[];
   complexidade: string | null;
   atualizadoEm: Date | null;
   atualizadoPor: string | null;

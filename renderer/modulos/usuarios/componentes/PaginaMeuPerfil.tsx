@@ -203,7 +203,7 @@ function TrocaDeSenha({ usuarioId }: { usuarioId: string }) {
   const [aviso, setAviso] = useState<string | null>(null);
 
   const confere = nova === confirmacao;
-  const valido = atual.length > 0 && nova.length >= 8 && confere;
+  const valido = atual.length > 0 && /^\d{4}$/.test(nova) && confere;
 
   const trocar = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -216,7 +216,7 @@ function TrocaDeSenha({ usuarioId }: { usuarioId: string }) {
       setAtual('');
       setNova('');
       setConfirmacao('');
-      setAviso('Senha alterada. Use a nova senha no próximo login.');
+      setAviso('PIN alterado. Use o novo PIN no próximo login.');
     } catch (falha) {
       setErro(mensagemDeErro(falha));
     } finally {
@@ -229,29 +229,31 @@ function TrocaDeSenha({ usuarioId }: { usuarioId: string }) {
       <form onSubmit={(evento) => void trocar(evento)} className="flex flex-col gap-3">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <KeyRound aria-hidden className="size-4 text-primaria" />
-          Redefinir senha
+          Trocar PIN
         </h2>
-        <CampoTexto rotulo="Senha atual" type="password" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} />
+        <CampoTexto rotulo="PIN atual" type="password" autoComplete="current-password" value={atual} onChange={(e) => setAtual(e.target.value)} />
         <CampoTexto
-          rotulo="Nova senha"
-          dica="Mínimo de 8 caracteres."
+          rotulo="Novo PIN"
+          dica="4 dígitos numéricos."
           type="password"
+          inputMode="numeric" pattern="[0-9]{4}" maxLength={4}
           autoComplete="new-password"
           value={nova}
-          onChange={(e) => setNova(e.target.value)}
+          onChange={(e) => setNova(e.target.value.replace(/\D/g, ''))}
         />
         <CampoTexto
-          rotulo="Confirme a nova senha"
+          rotulo="Confirme o novo PIN"
           type="password"
+          inputMode="numeric" pattern="[0-9]{4}" maxLength={4}
           autoComplete="new-password"
-          erro={confirmacao && !confere ? 'As senhas não conferem.' : undefined}
+          erro={confirmacao && !confere ? 'Os PINs não conferem.' : undefined}
           value={confirmacao}
-          onChange={(e) => setConfirmacao(e.target.value)}
+          onChange={(e) => setConfirmacao(e.target.value.replace(/\D/g, ''))}
         />
         {erro && <MensagemErro mensagem={erro} aoFechar={() => setErro(null)} />}
         {aviso && <p className="text-sm text-texto-secundario">{aviso}</p>}
         <Botao type="submit" variante="primario" disabled={salvando || !valido} className="self-end">
-          {salvando ? 'Alterando…' : 'Alterar senha'}
+          {salvando ? 'Alterando…' : 'Alterar PIN'}
         </Botao>
       </form>
     </PainelVidro>

@@ -207,6 +207,14 @@ describe('PCP e complexidade', () => {
     expect(caixa).toMatchObject({ pecasPorEmbalagem: 50, quantidade: 0.02 });
     expect(saco).toMatchObject({ pecasPorEmbalagem: null, quantidade: 0.5 });
 
+    // 2 caixas para 100 peças → 0,02 cx por peça.
+    await salvarProduto.executar({
+      avId,
+      investimentos: [],
+      estrutura: [{ chave: 'e', paiChave: null, tipo: 'embalagem', descricao: 'Caixa', unidade: 'cx', pecasPorEmbalagem: 100, qtdEmbalagens: 2 }],
+    });
+    expect((await obterProduto.executar(avId)).estrutura[0]).toMatchObject({ qtdEmbalagens: 2, pecasPorEmbalagem: 100, quantidade: 0.02 });
+
     const salvar = (estrutura: Parameters<typeof salvarProduto.executar>[0]['estrutura']) =>
       salvarProduto.executar({ avId, investimentos: [], estrutura });
     await expect(

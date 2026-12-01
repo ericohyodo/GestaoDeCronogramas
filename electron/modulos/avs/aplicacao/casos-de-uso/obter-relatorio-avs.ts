@@ -9,6 +9,7 @@ import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { RepositorioSecaoCusto } from '../../dominio/repositorio-secao-custo';
 import type { RepositorioSecaoProcesso } from '../../dominio/repositorio-secao-processo';
 import type { RepositorioSecaoProduto } from '../../dominio/repositorio-secao-produto';
+import { totalDosInvestimentos } from '../../dominio/operacao';
 import { construirMapaDeNomes } from '../mapeador-dto';
 import { ROTULO_DA_AREA } from '../notificacoes-av';
 import type { ConsultaDeUsuarios } from '../portas';
@@ -90,6 +91,7 @@ export class ObterRelatorioAvs implements CasoDeUso<void, LinhaRelatorioAvDTO[]>
         investimentoTotal: soma([
           ...(dadosProduto?.investimentos ?? []).map((item) => item.valor),
           ...(dadosProcesso?.investimentos ?? []).map((item) => item.valor),
+          ...(dadosProcesso?.operacoes ?? []).map((operacao) => totalDosInvestimentos(operacao.investimentos)),
         ]),
         custoPorPeca: soma([
           ...(dadosCusto?.materiais ?? []).map((item) => item.custoTotal),

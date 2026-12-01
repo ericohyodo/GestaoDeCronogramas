@@ -25,6 +25,7 @@ export function paraAvResumoDTO(av: Av, nomesPorId: Map<string, string>): AvResu
     numero: av.numero,
     cliente: av.cliente,
     descricao: av.descricao,
+    codigo: av.codigo,
     complexidade: av.complexidade,
     prazoCliente: av.prazoCliente,
     etapaAtual: obterEtapaAv(av.etapaAtual),

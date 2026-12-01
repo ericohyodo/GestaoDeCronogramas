@@ -11,13 +11,15 @@ export function pecasValidas(texto: string): number | null {
 }
 
 /**
- * Quantidade da embalagem na estrutura (1/peças) como texto do formulário.
+ * Quantidade da embalagem na estrutura (embalagens/peças) como texto do formulário.
  * @param pecasPorEmbalagem texto digitado (ex.: "50")
- * @returns "0.02" para 50 peças; "" se as peças forem inválidas
+ * @param qtdEmbalagens embalagens que levam essas peças (texto; vazio = 1)
+ * @returns "0.02" para 1 embalagem/50 peças; "" se algum valor for inválido
  */
-export function quantidadeDasPecas(pecasPorEmbalagem: string): string {
+export function quantidadeDasPecas(pecasPorEmbalagem: string, qtdEmbalagens = ''): string {
   const pecas = pecasValidas(pecasPorEmbalagem);
-  return pecas === null ? '' : String(1 / pecas);
+  const embalagens = qtdEmbalagens.trim() === '' ? 1 : pecasValidas(qtdEmbalagens);
+  return pecas === null || embalagens === null ? '' : String(embalagens / pecas);
 }
 
 /**

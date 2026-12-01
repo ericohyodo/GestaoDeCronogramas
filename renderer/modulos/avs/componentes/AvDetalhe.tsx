@@ -84,7 +84,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const ehAbaDeArea = abaAtiva !== 'resumo';
   // Mesma regra do servidor: só o responsável pela área (ou o administrador) grava a aba.
   const responsavelDaAba = ehAbaDeArea ? av.membros[abaAtiva] : undefined;
-  const somenteLeitura = ehAbaDeArea && meuPerfil !== null && !podeEditarAreaDaAv(meuPerfil, responsavelDaAba?.id);
+  const somenteLeitura = ehAbaDeArea && meuPerfil !== null && !podeEditarAreaDaAv(meuPerfil, responsavelDaAba?.id, ehAbaDeArea ? abaAtiva : undefined);
   const podeLiberar =
     !etapa.terminal &&
     etapa.area === abaAtiva &&

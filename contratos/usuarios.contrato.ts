@@ -18,6 +18,8 @@ export interface AtualizarUsuarioEntrada {
   departamento?: string | null;
   /** true: a pessoa refaz o primeiro acesso (e-mail e senha nova). */
   exigirPrimeiroAcesso?: boolean;
+  /** true: reset de senha; a pessoa cria uma senha nova no próximo login (o e-mail é mantido). */
+  exigirNovaSenha?: boolean;
   perfil?: PerfilDTO;
   ativo?: boolean;
 }

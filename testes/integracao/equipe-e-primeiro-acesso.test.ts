@@ -1,6 +1,7 @@
 /** Migração 0040 (equipe FERKODA) e primeiro acesso: o usuário cadastra e-mail e cria a senha. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ConcluirPrimeiroAcesso } from '../../electron/modulos/usuarios/aplicacao/casos-de-uso/concluir-primeiro-acesso';
+import { AtualizarUsuario } from '../../electron/modulos/usuarios/aplicacao/casos-de-uso/gerenciar-usuarios';
 import { Entrar } from '../../electron/modulos/usuarios/aplicacao/casos-de-uso/entrar';
 import { Sessao } from '../../electron/modulos/usuarios/aplicacao/sessao';
 import { HashDeSenhaScrypt } from '../../electron/modulos/usuarios/infraestrutura/hash-de-senha-scrypt';
@@ -67,14 +68,36 @@ describe('equipe e primeiro acesso', () => {
     await expect(entrar.executar({ login: 'luciana', senha: '' })).rejects.toMatchObject({ codigo: 'PRIMEIRO_ACESSO' });
 
     const concluir = new ConcluirPrimeiroAcesso(repositorio, hash, new Sessao(), relogio);
-    await expect(concluir.executar({ login: 'luciana', email: 'x', senha: 'senha-forte-1' })).rejects.toThrow(/E-mail/);
-    const sessao = await concluir.executar({ login: 'luciana', email: 'Luciana@Ferkoda.com.br', senha: 'senha-forte-1' });
+    await expect(concluir.executar({ login: 'luciana', email: 'x', senha: '1234' })).rejects.toThrow(/E-mail/);
+    const sessao = await concluir.executar({ login: 'luciana', email: 'Luciana@Ferkoda.com.br', senha: '1234' });
     expect(sessao.usuario).toMatchObject({ login: 'luciana', email: 'luciana@ferkoda.com.br', precisaDefinirSenha: false });
 
-    await expect(concluir.executar({ login: 'luciana', email: 'a@b.com', senha: 'outra-senha-1' })).rejects.toThrow(
+    await expect(concluir.executar({ login: 'luciana', email: 'a@b.com', senha: '4321' })).rejects.toThrow(
       /não está aguardando/,
     );
-    await expect(entrar.executar({ login: 'luciana', senha: 'errada-123' })).rejects.toThrow();
-    expect((await entrar.executar({ login: 'luciana', senha: 'senha-forte-1' })).usuario?.nome).toBe('Luciana');
+    await expect(entrar.executar({ login: 'luciana', senha: '0000' })).rejects.toThrow();
+    expect((await entrar.executar({ login: 'luciana', senha: '1234' })).usuario?.nome).toBe('Luciana');
+  });
+
+  it('reset de senha: invalida a atual, mantém o e-mail e pede só a senha nova no próximo login', async () => {
+    const repositorio = new RepositorioUsuariosSqlite(db);
+    const hash = new HashDeSenhaScrypt();
+    const relogio = new RelogioFixo();
+    const concluir = new ConcluirPrimeiroAcesso(repositorio, hash, new Sessao(), relogio);
+    await concluir.executar({ login: 'luciana', email: 'luciana@ferkoda.com.br', senha: '1234' });
+
+    const admin = new Sessao();
+    admin.abrir((await repositorio.obterPorLogin('erico'))!);
+    const atualizar = new AtualizarUsuario(repositorio, relogio, admin);
+    const luciana = (await repositorio.obterPorLogin('luciana'))!;
+    await atualizar.executar({ id: luciana.id, exigirNovaSenha: true });
+    await expect(atualizar.executar({ id: 'u-erico', exigirNovaSenha: true })).rejects.toMatchObject({ codigo: 'USUARIO_EM_USO' });
+
+    const entrar = new Entrar(repositorio, hash, new Sessao(), relogio);
+    await expect(entrar.executar({ login: 'luciana', senha: '1234' })).rejects.toMatchObject({ codigo: 'REDEFINIR_SENHA' });
+
+    const sessao = await concluir.executar({ login: 'luciana', senha: '2468' });
+    expect(sessao.usuario).toMatchObject({ email: 'luciana@ferkoda.com.br', precisaDefinirSenha: false });
+    expect((await entrar.executar({ login: 'luciana', senha: '2468' })).usuario?.login).toBe('luciana');
   });
 });

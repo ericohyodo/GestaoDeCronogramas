@@ -28,7 +28,7 @@ const ORIGENS_DO_PROJETO = [
   'Oportunidade de Negócio',
   'Outros',
 ];
-const FAMILIAS = ['Venturi', 'Base', 'Capa', 'Mufla', 'Cartucho', 'Porta Sinal', 'Outros'];
+const FAMILIAS = ['Venturi', 'Base de Queimador', 'Capa', 'Mufla', 'Cartucho', 'Espalhador', 'Tubo Sede', 'Porta Sinal', 'Outros'];
 const RESPONSAVEIS_PELA_EMBALAGEM = ['Ferkoda', 'Cliente'];
 
 /** Opções fixas do dropdown; um valor antigo (digitado livremente antes) continua selecionável. */
@@ -253,7 +253,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
           />
           <Selecao
             rotulo="Família"
-            ajuda="Família do produto na fábrica (Venturi, Base, Capa, Mufla, Cartucho, Porta Sinal…). Agrupa itens parecidos para comparar custos e processos."
+            ajuda="Família do produto na fábrica (Venturi, Base de Queimador, Capa, Mufla, Cartucho, Espalhador, Tubo Sede, Porta Sinal…). Agrupa itens parecidos para comparar custos e processos."
             opcoes={opcoesDe(FAMILIAS, campos.familia)}
             {...defSelecao('familia')}
           />

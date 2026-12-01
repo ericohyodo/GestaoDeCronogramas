@@ -4,14 +4,22 @@
 
 .DESCRIPTION
   1. Confere que o .exe da versão do package.json existe em dist\.
-  2. Recusa se ainda houver apps abertos (lidos do quadro de atualização) ou se o .exe estiver travado.
-  3. Move o executável em uso para "Versões anteriores" (só a última versão anterior fica guardada lá).
-  4. Copia o novo com o nome fixo "APP Gestao Novos Desenvolvimentos.exe" (os atalhos continuam valendo) e
-     confere o hash. Se algo falhar, devolve o executável anterior ao lugar.
+  2. Apps abertos: a partir da 0.13.0 o app roda de uma cópia local e não prende o .exe da rede, então
+     apps 0.13.0+ abertos só geram aviso (eles fecham sozinhos 5 min depois da publicação). Apps mais
+     antigos rodando pela rede ainda bloqueiam, salvo com -IgnorarAppsAbertos.
+  3. Move os executáveis anteriores para "Versões anteriores", com a versão no nome. NADA é apagado lá.
+     Um executável ainda preso fica onde está (aviso) e é movido na próxima publicação.
+  4. Copia o novo como "APP Gestao Novos Desenvolvimentos - X.Y.Z.exe" (a versão faz parte do nome),
+     confere o hash e grava controle-de-atualizacaoersao-publicada.json, que avisa os apps abertos.
+  5. Cria (ou atualiza) o atalho "Gestão de Novos Desenvolvimentos.lnk" na pasta acima da produção
+     (ex.: E:\COMERCIAL - AV), apontando para a versão recém-publicada.
   O banco e os backups não são tocados: a nova versão aplica as migrações (com backup) na primeira abertura.
 
 .PARAMETER Destino
   Pasta de produção.
+
+.PARAMETER PastaDoAtalho
+  Pasta onde o atalho é criado. Padrão: a pasta acima da produção (ex.: E:\COMERCIAL - AV).
 
 .PARAMETER Forcar
   Publica mesmo que a mesma versão já esteja na pasta.
@@ -22,7 +30,11 @@
 [CmdletBinding()]
 param(
   [string]$Destino = 'E:\COMERCIAL - AV\APP - Gestão de Novos Desenvolvimentos - AV-SD-PRO',
-  [switch]$Forcar
+  [string]$PastaDoAtalho = (Split-Path -Parent $Destino),
+  [switch]$Forcar,
+  # Publica mesmo com apps aparecendo como abertos (ex.: instância presa na tela de login). Só com autorização
+  # explícita: quem estiver com o app aberto precisa fechá-lo antes de entrar de novo.
+  [switch]$IgnorarAppsAbertos
 )
 
 Set-StrictMode -Version Latest
@@ -31,7 +43,7 @@ $ErrorActionPreference = 'Stop'
 # ---------------------------------------------------------------------------------------------------------
 # Configuração
 # ---------------------------------------------------------------------------------------------------------
-$NomeDoExe = 'APP Gestao Novos Desenvolvimentos.exe'
+$PrefixoDoExe = 'APP Gestao Novos Desenvolvimentos'
 $PastaAnteriores = Join-Path $Destino 'Versões anteriores'
 $Repositorio = Split-Path -Parent $PSScriptRoot
 $ValidadeDoSinalEmSegundos = 90
@@ -77,41 +89,62 @@ $novo = Join-Path $Repositorio "dist\GestaoNovosDesenvolvimentos-$versao-portati
 if (-not (Test-Path -LiteralPath $novo)) { Parar "não encontrei $novo. Rode 'npm run dist' antes." }
 if (-not (Test-Path -LiteralPath $Destino)) { Parar "a pasta de produção não existe ou está fora do ar: $Destino" }
 
-$alvo = Join-Path $Destino $NomeDoExe
-$versaoEmUso = $null
-if (Test-Path -LiteralPath $alvo) {
-  $versaoEmUso = (Get-Item -LiteralPath $alvo).VersionInfo.ProductVersion
-  if ($versaoEmUso -eq $versao -and -not $Forcar) {
-    Parar "a versão $versao já está publicada. Use -Forcar para copiar de novo."
-  }
+$alvo = Join-Path $Destino "$PrefixoDoExe - $versao.exe"
+# Executáveis já na pasta (inclusive o antigo de nome fixo, sem versão): serão guardados em "Versões anteriores".
+$emUso = @(Get-ChildItem -LiteralPath $Destino -File -Filter "$PrefixoDoExe*.exe" -ErrorAction SilentlyContinue)
+$versaoEmUso = if ($emUso.Count -gt 0) { ($emUso | ForEach-Object { $_.VersionInfo.ProductVersion }) -join ', ' } else { $null }
+if ((Test-Path -LiteralPath $alvo) -and -not $Forcar) {
+  Parar "a versão $versao já está publicada. Use -Forcar para copiar de novo."
 }
 Write-Host "Publicando a versão $versao (em uso: $(if ($versaoEmUso) { $versaoEmUso } else { 'nenhuma' }))."
 
 # ---------------------------------------------------------------------------------------------------------
 # 2. Ninguém pode estar com o app aberto
 # ---------------------------------------------------------------------------------------------------------
+<#
+  O app desta versão roda de uma cópia local (não prende o .exe da rede)?
+  @param Versao versão no formato X.Y.Z
+#>
+function Roda-DaCopiaLocal([string]$Versao) {
+  try { return ([version]$Versao) -ge ([version]'0.13.0') } catch { return $false }
+}
+
 $abertos = @(Obter-AppsAbertos)
-if ($abertos.Count -gt 0) {
+$abertosPelaRede = @($abertos | Where-Object { -not (Roda-DaCopiaLocal $_.versao) })
+if ($abertos.Count -gt 0 -and $abertosPelaRede.Count -eq 0) {
+  Write-Host "Há $($abertos.Count) app(s) aberto(s) em versão com cópia local: eles fecham sozinhos 5 min depois da publicação." -ForegroundColor Yellow
+} elseif ($abertos.Count -gt 0) {
   Write-Host 'Apps ainda abertos:' -ForegroundColor Yellow
   foreach ($app in $abertos) {
     $quem = if ($app.usuario) { $app.usuario } else { 'tela de login' }
     Write-Host ("  - {0} no {1} (Windows: {2}, modo {3})" -f $quem, $app.computador, $app.usuarioDoWindows, $app.modo)
   }
+  if ($IgnorarAppsAbertos) {
+    Write-Host 'Seguindo mesmo assim (-IgnorarAppsAbertos).' -ForegroundColor Yellow
+  } else {
   Parar "peça o fechamento pelo painel inicial do app (Atualização do sistema) e rode de novo quando todos fecharem."
+  }
 }
 
 # ---------------------------------------------------------------------------------------------------------
-# 3. Executável em uso -> Versões anteriores (só a última fica)
+# 3. Executáveis em uso -> Versões anteriores (com a versão no nome; nada é apagado)
 # ---------------------------------------------------------------------------------------------------------
-$guardado = $null
-if ($versaoEmUso) {
-  New-Item -ItemType Directory -Force -Path $PastaAnteriores | Out-Null
-  $guardado = Join-Path $PastaAnteriores "APP Gestao Novos Desenvolvimentos $versaoEmUso.exe"
-  if (Test-Path -LiteralPath $guardado) { Remove-Item -LiteralPath $guardado -Force }
+$guardados = @()   # pares origem/destino, para desfazer se a cópia falhar
+$aGuardar = @($emUso | Where-Object { $_.FullName -ne $alvo })
+if ($aGuardar.Count -gt 0) { New-Item -ItemType Directory -Force -Path $PastaAnteriores | Out-Null }
+foreach ($arquivo in $aGuardar) {
+  $versaoDoArquivo = $arquivo.VersionInfo.ProductVersion
+  $destinoGuardado = Join-Path $PastaAnteriores "$PrefixoDoExe - $versaoDoArquivo.exe"
+  if (Test-Path -LiteralPath $destinoGuardado) {
+    # Já existe uma cópia dessa versão: preserva as duas, sem sobrescrever.
+    $destinoGuardado = Join-Path $PastaAnteriores ("$PrefixoDoExe - $versaoDoArquivo ({0}).exe" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+  }
   try {
-    Move-Item -LiteralPath $alvo -Destination $guardado
+    Move-Item -LiteralPath $arquivo.FullName -Destination $destinoGuardado
+    $guardados += [pscustomobject]@{ Origem = $arquivo.FullName; Destino = $destinoGuardado }
   } catch {
-    Parar "o executável em uso está travado (alguém abriu o app pela rede sem aparecer na lista, ou o app acabou de fechar). Tente de novo em instantes. Detalhe: $($_.Exception.Message)"
+    # Preso por alguém abrindo o app agora: fica na pasta (o atalho já aponta para o novo) e sai na próxima.
+    Write-Host "Aviso: $($arquivo.Name) está em uso e ficou na pasta; será movido na próxima publicação." -ForegroundColor Yellow
   }
 }
 
@@ -119,24 +152,44 @@ if ($versaoEmUso) {
 # 4. Copia o novo e confere
 # ---------------------------------------------------------------------------------------------------------
 try {
-  Copy-Item -LiteralPath $novo -Destination $alvo
+  Copy-Item -LiteralPath $novo -Destination $alvo -Force
   if ((Get-FileHash -LiteralPath $alvo).Hash -ne (Get-FileHash -LiteralPath $novo).Hash) {
     throw 'o hash da cópia não confere com o executável gerado.'
   }
 } catch {
   Remove-Item -LiteralPath $alvo -Force -ErrorAction SilentlyContinue
-  if ($guardado) { Move-Item -LiteralPath $guardado -Destination $alvo }
+  foreach ($g in $guardados) { Move-Item -LiteralPath $g.Destino -Destination $g.Origem }
   Parar "falha ao copiar a versão nova; a anterior foi devolvida ao lugar. Detalhe: $($_.Exception.Message)"
 }
 
-# Só a última versão anterior fica guardada.
-if ($guardado) {
-  Get-ChildItem -LiteralPath $PastaAnteriores -File |
-    Where-Object { $_.FullName -ne $guardado } |
-    Remove-Item -Force
+# Avisa os apps abertos (lido pela vigia de cada app). Gravação atômica: temporário + troca.
+$pastaDeControle = Join-Path $Destino 'controle-de-atualizacao'
+New-Item -ItemType Directory -Force -Path $pastaDeControle | Out-Null
+$arquivoDaVersao = Join-Path $pastaDeControle 'versao-publicada.json'
+$temporario = "$arquivoDaVersao.tmp"
+$conteudo = @{ versao = $versao; publicadaEm = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ') } | ConvertTo-Json
+[IO.File]::WriteAllText($temporario, $conteudo, (New-Object Text.UTF8Encoding($false)))
+Move-Item -LiteralPath $temporario -Destination $arquivoDaVersao -Force
+
+# ---------------------------------------------------------------------------------------------------------
+# 5. Atalho para a versão publicada (falha aqui não desfaz a publicação, só avisa)
+# ---------------------------------------------------------------------------------------------------------
+$atalho = Join-Path $PastaDoAtalho 'Gestão de Novos Desenvolvimentos.lnk'
+try {
+  $shell = New-Object -ComObject WScript.Shell
+  $link = $shell.CreateShortcut($atalho)
+  $link.TargetPath = $alvo
+  $link.WorkingDirectory = $Destino
+  $link.IconLocation = "$alvo,0"
+  $link.Description = "Gestão de Novos Desenvolvimentos (AV-SD-PRO) - versão $versao"
+  $link.Save()
+} catch {
+  $atalho = $null
+  Write-Host "Aviso: não consegui criar o atalho em '$PastaDoAtalho'. A publicação foi concluída. Detalhe: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 
 Write-Host ''
 Write-Host "Versão $versao publicada em: $alvo" -ForegroundColor Green
-if ($guardado) { Write-Host "Versão anterior guardada em: $guardado" }
+foreach ($g in $guardados) { Write-Host "Versão anterior guardada em: $($g.Destino)" }
+if ($atalho) { Write-Host "Atalho atualizado em: $atalho" }
 Write-Host 'Na primeira abertura, a nova versão faz backup do banco, aplica as migrações e libera o aviso de atualização.'

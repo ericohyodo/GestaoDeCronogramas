@@ -283,6 +283,8 @@ export class GerarAvsExemplo implements CasoDeUso<void, GerarAvsExemploSaida> {
       restricoesProjeto: 'Janela de protótipo limitada pelo calendário do cliente.',
       infoComplementar: 'Dados gerados como exemplo.',
       prazoPrototipoDias: 20 + (indice % 5) * 5,
+      itemSimilar: null,
+      itensSimilares: [],
       estrutura: [
         { chave: 'a', paiChave: null, tipo: 'componente', codigo: `SP-${indice + 1}`, descricao: 'Suporte estampado', quantidade: 1, unidade: 'un' },
         { chave: 'b', paiChave: 'a', tipo: 'componente', descricao: 'Reforço interno', quantidade: 2, unidade: 'un' },

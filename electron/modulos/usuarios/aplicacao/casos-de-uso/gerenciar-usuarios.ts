@@ -9,7 +9,7 @@ import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
 import { ErroDeDominio, ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
-import { ErroCredenciaisInvalidas, normalizarLogin, validarSenha } from '../../dominio/credenciais';
+import { ErroCredenciaisInvalidas, normalizarLogin, validarPin } from '../../dominio/credenciais';
 import type { RepositorioUsuarios } from '../../dominio/repositorio-usuarios';
 import { Usuario } from '../../dominio/usuario';
 import { paraUsuarioDTO } from '../mapeador-dto';
@@ -58,7 +58,7 @@ export class CriarUsuario implements CasoDeUso<CriarUsuarioEntrada, UsuarioDTO> 
       login,
       email: entrada.email,
       // Sem senha: a própria pessoa cria no primeiro acesso.
-      senhaHash: entrada.senha ? await this.hashDeSenha.gerar(validarSenha(entrada.senha)) : '!primeiro-acesso',
+      senhaHash: entrada.senha ? await this.hashDeSenha.gerar(validarPin(entrada.senha)) : '!primeiro-acesso',
       precisaDefinirSenha: !entrada.senha,
       departamento: entrada.departamento,
       perfil: entrada.perfil,
@@ -73,6 +73,7 @@ export class AtualizarUsuario implements CasoDeUso<AtualizarUsuarioEntrada, Usua
   constructor(
     private readonly repositorio: RepositorioUsuarios,
     private readonly relogio: Relogio,
+    private readonly sessao?: Sessao,
   ) {}
 
   async executar(entrada: AtualizarUsuarioEntrada): Promise<UsuarioDTO> {
@@ -88,6 +89,12 @@ export class AtualizarUsuario implements CasoDeUso<AtualizarUsuarioEntrada, Usua
     if (entrada.email !== undefined) usuario.alterarEmail(entrada.email, agora);
     if (entrada.departamento !== undefined) usuario.alterarDepartamento(entrada.departamento, agora);
     if (entrada.exigirPrimeiroAcesso) usuario.exigirPrimeiroAcesso(agora);
+    if (entrada.exigirNovaSenha) {
+      if (this.sessao?.usuarioAtual?.id === usuario.id) {
+        throw new ErroDeDominio('USUARIO_EM_USO', 'Para a sua própria senha, use "Trocar minha senha".');
+      }
+      usuario.exigirNovaSenha(agora);
+    }
     if (entrada.perfil !== undefined) usuario.alterarPerfil(entrada.perfil, agora);
     if (entrada.ativo !== undefined) usuario.definirAtivo(entrada.ativo, agora);
 
@@ -120,7 +127,7 @@ export class AlterarSenha implements CasoDeUso<AlterarSenhaEntrada, null> {
     }
 
     usuario.definirSenhaHash(
-      await this.hashDeSenha.gerar(validarSenha(entrada.novaSenha)),
+      await this.hashDeSenha.gerar(validarPin(entrada.novaSenha)),
       this.relogio.agora(),
     );
     await this.repositorio.salvar(usuario);

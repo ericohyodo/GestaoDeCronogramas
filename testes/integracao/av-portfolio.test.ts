@@ -93,6 +93,7 @@ describe('AV de Item de Portfólio', () => {
         lerConteudoBase64: async () => '',
         excluirArquivo: async () => undefined,
         abrirNoProgramaPadrao: async () => undefined,
+        caminhoDoArquivo: () => 'x',
       },
       seletor: { escolher: async () => null },
       relogio,

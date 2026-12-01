@@ -15,6 +15,14 @@ export interface QuadroDaAtualizacao {
   listarApps(): Promise<AppAberto[]>;
   /** Apaga registros de apps que pararam de dar sinal (queda de energia, app encerrado à força). */
   apagarAppsSemSinalDesde(limite: Date): Promise<void>;
+  /** Versão publicada na pasta de produção pelo script de publicação (`null` se ainda não houver). */
+  lerVersaoPublicada(): Promise<VersaoPublicada | null>;
+}
+
+/** Gravada pelo `publicar-producao.ps1` depois de copiar o .exe novo. */
+export interface VersaoPublicada {
+  versao: string;
+  publicadaEm: Date;
 }
 
 /** Identidade deste app aberto. */
@@ -29,4 +37,6 @@ export interface EsteApp {
 
 export interface QuemEstaLogado {
   nomeDoUsuarioAtual(): string | null;
+  /** Quem está logado é administrador (pode cancelar a atualização mesmo depois do prazo). */
+  ehAdministrador(): boolean;
 }

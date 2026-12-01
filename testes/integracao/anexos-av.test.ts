@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AutorizacaoAv } from '../../electron/modulos/avs/aplicacao/autorizacao';
 import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
 import { SelecionarEAnexar } from '../../electron/modulos/avs/aplicacao/casos-de-uso/selecionar-e-anexar';
+import { CopiarAnexosDeOutraAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/copiar-anexos-de-outra-av';
 import type {
   ArmazenamentoDeArquivos,
   ArquivoArmazenado,
@@ -44,6 +45,9 @@ class ArmazenamentoFalso implements ArmazenamentoDeArquivos {
     this.apagados.push(nomeArmazenado);
   }
   async abrirNoProgramaPadrao(): Promise<void> {}
+  caminhoDoArquivo(avId: string, nomeArmazenado: string): string {
+    return 'C:\\anexos\\' + avId + '\\' + nomeArmazenado;
+  }
 }
 
 const arquivo = (nomeArquivo: string, tamanhoBytes = 1000): ArquivoSelecionado => ({
@@ -80,6 +84,8 @@ describe('SelecionarEAnexar', () => {
   let seletor: SeletorFalso;
   let armazenamento: ArmazenamentoFalso;
   let anexar: SelecionarEAnexar;
+  let copiar: CopiarAnexosDeOutraAv;
+  let outraAvId: string;
 
   beforeEach(async () => {
     db = abrirConexao(':memory:');
@@ -109,6 +115,21 @@ describe('SelecionarEAnexar', () => {
       ids,
       consulta,
     );
+    outraAvId = (await new CriarAv(avs, relogio, ids, consulta, autorizacao).executar({ descricao: 'Item novo' })).id;
+    copiar = new CopiarAnexosDeOutraAv(avs, new RepositorioAnexosSqlite(db), autorizacao, armazenamento, relogio, ids, consulta);
+  });
+
+  it('clonar de AV anterior copia só os anexos da seção e mantém os do destino', async () => {
+    seletor.arquivos = [arquivo('Peca.pdf')];
+    await anexar.executar({ avId, secao: 'produto' });
+    seletor.arquivos = [arquivo('Comercial.pdf')];
+    await anexar.executar({ avId, secao: 'comercial' });
+    seletor.arquivos = [arquivo('JaTinha.png')];
+    await anexar.executar({ avId: outraAvId, secao: 'produto' });
+
+    const anexos = await copiar.executar({ avIdDestino: outraAvId, avIdOrigem: avId, secao: 'produto' });
+    expect(anexos.map((a) => a.nomeArquivo).sort()).toEqual(['JaTinha.png', 'Peca.pdf']);
+    await expect(copiar.executar({ avIdDestino: avId, avIdOrigem: avId, secao: 'produto' })).rejects.toThrow(/diferente/);
   });
 
   afterEach(() => db.close());

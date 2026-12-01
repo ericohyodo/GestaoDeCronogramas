@@ -77,8 +77,10 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
     dados.historico.find((item) => item.etapaDe?.chave === ETAPA_DA_AREA[area]) ?? null;
 
   const investimentoProduto = somarInvestimentos(dados.produto.investimentos);
-  const investimentoProcesso = somarInvestimentos(dados.processo.investimentos);
-  const investimentos = [...dados.produto.investimentos, ...dados.processo.investimentos];
+  // Eng. Processo: investimentos lançados nas operações + os do formato anterior ainda não descartados.
+  const investimentosDoProcesso = [...dados.processo.investimentosPorOperacao, ...dados.processo.investimentos];
+  const investimentoProcesso = somarInvestimentos(investimentosDoProcesso);
+  const investimentos = [...dados.produto.investimentos, ...investimentosDoProcesso];
 
   const custoPorSecao = (secao: 'materia_prima' | 'outros_insumos' | 'embalagem') =>
     somar(dados.custo.materiais.filter((item) => item.secao === secao).map((item) => item.custoTotal));

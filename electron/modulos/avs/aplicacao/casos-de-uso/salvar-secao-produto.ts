@@ -16,6 +16,19 @@ import { paraSecaoProdutoDTO } from '../mapeador-produto-processo-dto';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
 import { chaveDaSecao } from '../versoes';
 
+const MAX_ITENS_SIMILARES = 50;
+const MAX_TAMANHO_ITEM_SIMILAR = 200;
+
+/** Limpa a lista vinda da tela: tira linhas vazias e repetidas, corta textos e quantidade excessivos. */
+function normalizarItensSimilares(itens: unknown): string[] {
+  if (!Array.isArray(itens)) return [];
+  const limpos = itens
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim().slice(0, MAX_TAMANHO_ITEM_SIMILAR))
+    .filter((item) => item.length > 0);
+  return [...new Set(limpos)].slice(0, MAX_ITENS_SIMILARES);
+}
+
 export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrada, SecaoProdutoDTO> {
   constructor(
     private readonly repositorioAvs: RepositorioAvs,
@@ -81,6 +94,8 @@ export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrad
         restricoesProjeto: entrada.restricoesProjeto ?? null,
         infoComplementar: entrada.infoComplementar ?? null,
         prazoPrototipoDias: entrada.prazoPrototipoDias ?? null,
+        itemSimilar: entrada.itemSimilar ?? null,
+        itensSimilares: entrada.itemSimilar ? normalizarItensSimilares(entrada.itensSimilares) : [],
         complexidade: normalizarTextoOpcional(entrada.complexidade),
         atualizadoEm: agora,
         atualizadoPor: usuario.id,

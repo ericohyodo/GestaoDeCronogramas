@@ -27,7 +27,7 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Primeiro acesso',
         texto:
-          'Digite o seu usuário (ex.: luciana ou andre.pinto) e clique em Entrar sem senha. O app pede o seu e-mail e que você crie uma senha de no mínimo 8 caracteres. Depois disso, entre sempre com usuário e senha.',
+          'Digite o seu usuário (ex.: luciana ou andre.pinto) e clique em Entrar sem PIN. O app pede o seu e-mail e que você crie um PIN de 4 dígitos. Depois disso, entre sempre com usuário e PIN.',
       },
       {
         titulo: 'Os três módulos',
@@ -100,7 +100,17 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Templates de operações',
         texto:
-          'Na aba Eng. Processo, a barra de templates traz sequências prontas por família com "(referência)" no nome: bases forjadas, venturi e estamparia, tiradas das folhas de processo. Aplique o mais parecido com o item, apague as etapas que não se aplicam e ajuste máquina e peças por hora.',
+          'Na aba Eng. Processo, "Usar modelo da família" traz sequências prontas com "(referência)" no nome: bases forjadas, venturi e estamparia, tiradas das folhas de processo. Escolha antes a peça de destino, aplique o modelo mais parecido, apague as etapas que não se aplicam e ajuste máquina e peças por hora.',
+      },
+      {
+        titulo: 'Eng. Processo por peça',
+        texto:
+          'A aba Eng. Processo tem um bloco por peça: os componentes vêm da Estrutura de Produto (Eng. Produto) e a montagem final fica por último. Em cada bloco, monte a sequência e cole o print do desenho no croqui de cada operação (clique na área à esquerda da operação e Ctrl+V). Cada operação traz máquina, setor, operadores, pç/h a 100%, eficiência e a pç/h OEE; a menor do bloco aparece como gargalo. Em "Investimentos", lance acessórios/layout (inclui embalagens e adequação de fábrica), ferramental, máquina e dispositivo de controle, dizendo se paga a Ferkoda ou o cliente.',
+      },
+      {
+        titulo: 'Item similar e eficiências do SAFER',
+        texto:
+          '"Copiar de item existente" busca pelo código Ferkoda ou do cliente a folha de processo no SAFER e as AVs anteriores do app; escolha o item, confira as operações e carregue na peça de destino. "Atualizar eficiências" busca no SAFER a eficiência de custo vigente de cada máquina (selo SAFER). O app só lê o SAFER; o caminho dos bancos fica em Configurações das AVs.',
       },
       {
         titulo: 'Carga de máquina (PCP)',

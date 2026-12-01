@@ -19,6 +19,8 @@ export interface NoEditavel {
   unidade: string;
   /** Só embalagens: peças por embalagem (texto da tela). Vazio = quantidade digitada à mão. */
   pecasPorEmbalagem: string;
+  /** Só embalagens: quantas embalagens levam essas peças (texto da tela). Vazio = 1. */
+  qtdEmbalagens: string;
 }
 
 export type DadosDoItem = Omit<NoEditavel, 'chave'>;
@@ -117,6 +119,8 @@ function Conteudo({
   const [quantidade, setQuantidade] = useState(edicao?.quantidade ?? '1');
   const [unidade, setUnidade] = useState(edicao?.unidade ?? 'un');
   const [pecasPorEmbalagem, setPecasPorEmbalagem] = useState(edicao?.pecasPorEmbalagem ?? '');
+  const [qtdEmbalagens, setQtdEmbalagens] = useState(edicao?.qtdEmbalagens || '1');
+  const embalagensOk = pecasValidas(qtdEmbalagens) !== null;
   const ehEmbalagem = tipo === 'embalagem';
   // Embalagem nova exige as peças; uma antiga (só com quantidade) pode continuar sem, até alguém preencher.
   const embalagemLegada = ehEmbalagem && !!edicao && edicao.pecasPorEmbalagem.trim() === '';
@@ -140,7 +144,7 @@ function Conteudo({
     setPaiChave(null);
   };
 
-  const podeInserir = !!descricao.trim() && pecasOk && (!!edicao || nivel === 1 || !!paiEscolhido);
+  const podeInserir = !!descricao.trim() && pecasOk && (!ehEmbalagem || embalagensOk) && (!!edicao || nivel === 1 || !!paiEscolhido);
   const pecasInformadas = ehEmbalagem ? pecasValidas(pecasPorEmbalagem) : null;
 
   const enviar = () => {
@@ -150,9 +154,10 @@ function Conteudo({
       tipo,
       codigo: codigo.trim(),
       descricao: descricao.trim(),
-      quantidade: pecasInformadas !== null ? quantidadeDasPecas(pecasPorEmbalagem) : quantidade,
+      quantidade: pecasInformadas !== null ? quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens) : quantidade,
       unidade: unidade.trim(),
       pecasPorEmbalagem: pecasInformadas !== null ? String(pecasInformadas) : '',
+      qtdEmbalagens: pecasInformadas !== null ? String(pecasValidas(qtdEmbalagens) ?? 1) : '',
     });
     aoFechar();
   };
@@ -204,19 +209,39 @@ function Conteudo({
       )}
       {ehEmbalagem && (
         <div className="flex flex-col gap-1">
-          <CampoTexto
-            rotulo="Peças por embalagem"
-            ajuda="Quantas peças do produto cabem nesta embalagem. A estrutura recebe a fração por peça: 50 peças por caixa = 0,02 caixa por peça."
-            type="number"
-            min={1}
-            step={1}
-            required={!embalagemLegada}
-            value={pecasPorEmbalagem}
-            onChange={(e) => setPecasPorEmbalagem(e.target.value)}
-          />
+          <div className="grid grid-cols-3 gap-3">
+            <CampoTexto
+              rotulo="Qtde. de embalagens"
+              ajuda="Quantas embalagens levam as peças ao lado. Ex.: 2 caixas para 100 peças."
+              type="number"
+              min={1}
+              step={1}
+              required
+              value={qtdEmbalagens}
+              onChange={(e) => setQtdEmbalagens(e.target.value)}
+            />
+            <CampoTexto
+              rotulo="Qtde. de peças"
+              ajuda="Quantas peças do produto vão nessas embalagens. A estrutura recebe a fração por peça: 1 caixa para 50 peças = 0,02 caixa por peça."
+              type="number"
+              min={1}
+              step={1}
+              required={!embalagemLegada}
+              value={pecasPorEmbalagem}
+              onChange={(e) => setPecasPorEmbalagem(e.target.value)}
+            />
+            <CampoTexto
+              rotulo="Unidade da embalagem"
+              value={unidade}
+              onChange={(e) => setUnidade(e.target.value)}
+              placeholder="cx, sc, pallet…"
+            />
+          </div>
           <p className="text-xs text-texto-secundario">
             {pecasInformadas !== null
-              ? `Quantidade na estrutura: 1/${pecasInformadas} = ${formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem))} ${unidade.trim() || 'un'} por peça.`
+              ? !embalagensOk
+                ? 'A quantidade de embalagens deve ser um número inteiro maior que zero.'
+                : `Quantidade na estrutura: ${qtdEmbalagens}/${pecasInformadas} = ${formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens))} ${unidade.trim() || 'un'} por peça.`
               : embalagemLegada
                 ? 'Embalagem antiga, com quantidade digitada. Informe as peças para calcular automaticamente.'
                 : 'Informe um número inteiro maior que zero.'}
@@ -225,11 +250,13 @@ function Conteudo({
       )}
       <div className="grid grid-cols-3 gap-3">
         {pecasInformadas !== null ? (
-          <CampoTexto rotulo="Quantidade" value={formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem))} readOnly disabled />
+          <CampoTexto rotulo="Quantidade" value={formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens))} readOnly disabled />
         ) : (
           <CampoTexto rotulo="Quantidade" type="number" min={0} step="any" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
         )}
-        <CampoTexto rotulo="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, kg, m…" />
+        {!ehEmbalagem && (
+          <CampoTexto rotulo="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, kg, m…" />
+        )}
         <CampoTexto rotulo="Código" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
       </div>
       <CampoTexto

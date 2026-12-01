@@ -37,7 +37,25 @@ export interface EntrarEntrada {
 /** Primeiro acesso de um usuário criado sem senha: ele mesmo cadastra o e-mail e cria a senha. */
 export interface ConcluirPrimeiroAcessoEntrada {
   login: string;
-  email: string;
+  /** Dispensado quando o e-mail já está cadastrado (reset de senha). */
+  email?: string;
+  senha: string;
+}
+
+/** "Esqueci minha senha": pede o código por e-mail. */
+export interface SolicitarCodigoEntrada {
+  login: string;
+}
+
+export interface SolicitarCodigoSaida {
+  /** E-mail para onde o código foi, parcialmente escondido ("e***@ferkoda.com"). */
+  emailMascarado: string;
+}
+
+/** Código recebido por e-mail + PIN novo; entra direto. */
+export interface RedefinirPorCodigoEntrada {
+  login: string;
+  codigo: string;
   senha: string;
 }
 

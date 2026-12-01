@@ -12,14 +12,18 @@ export const LIMITE_DE_ITENS_DA_ESTRUTURA = 500;
 /**
  * Quantidade de embalagem por peça a partir das peças que cabem na embalagem (50 pç/cx → 0,02).
  * @param pecasPorEmbalagem inteiro ≥ 1
- * @returns a fração 1/peças, sem arredondar (o arredondamento fica para a exibição)
+ * @param qtdEmbalagens embalagens que levam essas peças (inteiro ≥ 1, padrão 1)
+ * @returns a fração embalagens/peças, sem arredondar (o arredondamento fica para a exibição)
  * @throws ErroDeValidacao se o valor não for um inteiro positivo
  */
-export function quantidadeDaEmbalagem(pecasPorEmbalagem: number): number {
+export function quantidadeDaEmbalagem(pecasPorEmbalagem: number, qtdEmbalagens = 1): number {
   if (!Number.isInteger(pecasPorEmbalagem) || pecasPorEmbalagem < 1) {
     throw new ErroDeValidacao('As peças por embalagem devem ser um número inteiro maior que zero.');
   }
-  return 1 / pecasPorEmbalagem;
+  if (!Number.isInteger(qtdEmbalagens) || qtdEmbalagens < 1) {
+    throw new ErroDeValidacao('A quantidade de embalagens deve ser um número inteiro maior que zero.');
+  }
+  return qtdEmbalagens / pecasPorEmbalagem;
 }
 
 /**
@@ -61,8 +65,9 @@ export function montarEstrutura(
     if (pecasPorEmbalagem !== null && item.tipo !== 'embalagem') {
       throw new ErroDeValidacao('Peças por embalagem só valem para itens do tipo embalagem.');
     }
+    const qtdEmbalagens = pecasPorEmbalagem !== null ? (item.qtdEmbalagens ?? null) : null;
     // Com as peças informadas, o servidor é quem calcula a quantidade (a tela não é a fonte da verdade).
-    const quantidade = pecasPorEmbalagem !== null ? quantidadeDaEmbalagem(pecasPorEmbalagem) : (item.quantidade ?? null);
+    const quantidade = pecasPorEmbalagem !== null ? quantidadeDaEmbalagem(pecasPorEmbalagem, qtdEmbalagens ?? 1) : (item.quantidade ?? null);
 
     const no: NoEstrutura = {
       id: gerarId(),
@@ -75,6 +80,7 @@ export function montarEstrutura(
       quantidade,
       unidade: normalizarTextoOpcional(item.unidade),
       pecasPorEmbalagem,
+      qtdEmbalagens,
     };
     porChave.set(item.chave, no);
     return no;

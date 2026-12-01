@@ -41,6 +41,8 @@ interface LinhaSecaoProduto {
   restricoes_projeto: string | null;
   info_complementar: string | null;
   prazo_prototipo_dias: number | null;
+  item_similar: number | null;
+  itens_similares: string | null;
   complexidade: string | null;
   atualizado_em: string | null;
   atualizado_por: string | null;
@@ -67,6 +69,7 @@ interface LinhaNoEstrutura {
   quantidade: number | null;
   unidade: string | null;
   pecas_por_embalagem: number | null;
+  qtd_embalagens: number | null;
 }
 
 const AREA = 'produto' as const;
@@ -87,8 +90,8 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
       ),
       excluirEstrutura: db.prepare<[string]>('DELETE FROM av_estrutura_produto WHERE av_id = ?'),
       inserirNoEstrutura: db.prepare<[LinhaNoEstrutura]>(`
-        INSERT INTO av_estrutura_produto (id, av_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem)
-        VALUES (@id, @av_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem)
+        INSERT INTO av_estrutura_produto (id, av_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem, qtd_embalagens)
+        VALUES (@id, @av_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem, @qtd_embalagens)
       `),
       salvarSecao: db.prepare<[LinhaSecaoProduto]>(`
         INSERT INTO av_secao_produto (
@@ -101,7 +104,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           descritivo_tecnico_link, desenho_2d_link, desenho_3d_link, desenho_interfaces_link,
           normas_tecnicas_link, requisitos_cliente_link, requisitos_garantia_link, escopo_tecnico,
           riscos_projeto, premissas_projeto, recursos_projeto, restricoes_projeto,
-          info_complementar, prazo_prototipo_dias, complexidade, atualizado_em, atualizado_por
+          info_complementar, prazo_prototipo_dias, item_similar, itens_similares, complexidade, atualizado_em, atualizado_por
         ) VALUES (
           @av_id, @descritivo_tecnico_existente, @descritivo_tecnico_disponivel, @desenho_2d_existente,
           @desenho_2d_disponivel, @desenho_3d_existente, @desenho_3d_disponivel,
@@ -112,7 +115,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           @descritivo_tecnico_link, @desenho_2d_link, @desenho_3d_link, @desenho_interfaces_link,
           @normas_tecnicas_link, @requisitos_cliente_link, @requisitos_garantia_link, @escopo_tecnico,
           @riscos_projeto, @premissas_projeto, @recursos_projeto, @restricoes_projeto,
-          @info_complementar, @prazo_prototipo_dias, @complexidade, @atualizado_em, @atualizado_por
+          @info_complementar, @prazo_prototipo_dias, @item_similar, @itens_similares, @complexidade, @atualizado_em, @atualizado_por
         )
         ON CONFLICT (av_id) DO UPDATE SET
           descritivo_tecnico_existente  = excluded.descritivo_tecnico_existente,
@@ -150,6 +153,8 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           restricoes_projeto   = excluded.restricoes_projeto,
           info_complementar    = excluded.info_complementar,
           prazo_prototipo_dias = excluded.prazo_prototipo_dias,
+          item_similar         = excluded.item_similar,
+          itens_similares      = excluded.itens_similares,
           complexidade         = excluded.complexidade,
           atualizado_em       = excluded.atualizado_em,
           atualizado_por       = excluded.atualizado_por
@@ -193,6 +198,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           quantidade: no.quantidade,
           unidade: no.unidade,
           pecas_por_embalagem: no.pecasPorEmbalagem,
+          qtd_embalagens: no.qtdEmbalagens ?? null,
         });
       }
       this.sql.excluirInvestimentos.run(avId, AREA);
@@ -215,6 +221,7 @@ function paraNoEntidade(linha: LinhaNoEstrutura): NoEstrutura {
     quantidade: linha.quantidade,
     unidade: linha.unidade,
     pecasPorEmbalagem: linha.pecas_por_embalagem,
+    qtdEmbalagens: linha.qtd_embalagens ?? null,
   };
 }
 
@@ -224,6 +231,17 @@ function paraBool(valor: number | null): boolean | null {
 
 function paraBoolLinha(valor: boolean | null | undefined): number | null {
   return valor == null ? null : valor ? 1 : 0;
+}
+
+/** Lê a lista JSON de itens similares; conteúdo inválido vira lista vazia (não derruba a tela). */
+function lerItensSimilares(valor: string | null): string[] {
+  if (!valor) return [];
+  try {
+    const lista: unknown = JSON.parse(valor);
+    return Array.isArray(lista) ? lista.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 function paraSecaoEntidade(linha: LinhaSecaoProduto): SecaoProduto {
@@ -264,6 +282,8 @@ function paraSecaoEntidade(linha: LinhaSecaoProduto): SecaoProduto {
     restricoesProjeto: linha.restricoes_projeto,
     infoComplementar: linha.info_complementar,
     prazoPrototipoDias: linha.prazo_prototipo_dias,
+    itemSimilar: paraBool(linha.item_similar),
+    itensSimilares: lerItensSimilares(linha.itens_similares),
     complexidade: linha.complexidade,
     atualizadoEm: linha.atualizado_em ? new Date(linha.atualizado_em) : null,
     atualizadoPor: linha.atualizado_por,
@@ -308,6 +328,8 @@ function paraSecaoLinha(secao: SecaoProduto): LinhaSecaoProduto {
     restricoes_projeto: secao.restricoesProjeto,
     info_complementar: secao.infoComplementar,
     prazo_prototipo_dias: secao.prazoPrototipoDias,
+    item_similar: paraBoolLinha(secao.itemSimilar),
+    itens_similares: secao.itensSimilares.length ? JSON.stringify(secao.itensSimilares) : null,
     complexidade: secao.complexidade,
     atualizado_em: secao.atualizadoEm ? secao.atualizadoEm.toISOString() : null,
     atualizado_por: secao.atualizadoPor,

@@ -73,6 +73,7 @@ export function registrarIpcPortfolio(ipc: RegistradorIpc, casos: CasosDeUsoPort
             quantidade: z.number().nullish(),
             unidade: z.string().nullish(),
             pecasPorEmbalagem: z.number().int().min(1).max(10_000_000).nullish(),
+            qtdEmbalagens: z.number().int().min(1).max(10_000_000).nullish(),
           }),
         )
         .max(500),

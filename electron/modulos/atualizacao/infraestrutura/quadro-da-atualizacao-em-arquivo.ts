@@ -2,13 +2,14 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import type { QuadroDaAtualizacao } from '../aplicacao/portas';
+import type { QuadroDaAtualizacao, VersaoPublicada } from '../aplicacao/portas';
 import type { AppAberto, AvisoDeAtualizacao } from '../dominio/aviso-de-atualizacao';
 
 // =====================================================================================================
 // Quadro da atualização em arquivos JSON na pasta de rede dos dados reais:
 //   <pasta>/controle-de-atualizacao/aviso.json         pedido de fechamento (um só)
 //   <pasta>/controle-de-atualizacao/apps/<id>.json     um arquivo por app aberto (cada app só grava o seu)
+//   <pasta>/controle-de-atualizacao/versao-publicada.json   gravado pelo script de publicação
 // Gravação atômica (arquivo temporário + rename): quem lê nunca vê um JSON pela metade.
 // =====================================================================================================
 
@@ -24,6 +25,11 @@ const esquemaAviso = z.object({
   solicitadoPor: z.string(),
   mensagem: z.string().nullable(),
   versaoNoPedido: z.string(),
+});
+
+const esquemaVersaoPublicada = z.object({
+  versao: z.string().regex(/^\d+\.\d+\.\d+$/),
+  publicadaEm: dataIso,
 });
 
 const esquemaApp = z.object({
@@ -109,6 +115,10 @@ export class QuadroDaAtualizacaoEmArquivo implements QuadroDaAtualizacao {
       const app = await lerJson(arquivo, esquemaApp).catch(() => null);
       if (!app || app.ultimoSinal < limite) await rm(arquivo, { force: true }).catch(() => undefined);
     }
+  }
+
+  lerVersaoPublicada(): Promise<VersaoPublicada | null> {
+    return lerJson(path.join(this.pasta, 'versao-publicada.json'), esquemaVersaoPublicada);
   }
 
   private arquivoDoApp(instanciaId: string): string {

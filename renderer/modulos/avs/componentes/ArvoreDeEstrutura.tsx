@@ -23,6 +23,7 @@ export function estruturaDeDto(nos: NoEstruturaDTO[]): NoEditavel[] {
     quantidade: no.quantidade != null ? String(no.quantidade) : '',
     unidade: no.unidade ?? '',
     pecasPorEmbalagem: no.pecasPorEmbalagem != null ? String(no.pecasPorEmbalagem) : '',
+    qtdEmbalagens: no.qtdEmbalagens != null ? String(no.qtdEmbalagens) : '',
   }));
 }
 
@@ -60,6 +61,8 @@ export function estruturaParaEnvio(nos: readonly NoEditavel[]): NoEstruturaEntra
       quantidade: no.quantidade.trim() === '' ? null : Number(no.quantidade),
       unidade: no.unidade.trim() || null,
       pecasPorEmbalagem: no.tipo === 'embalagem' ? pecasValidas(no.pecasPorEmbalagem) : null,
+      qtdEmbalagens:
+        no.tipo === 'embalagem' && pecasValidas(no.pecasPorEmbalagem) !== null ? (pecasValidas(no.qtdEmbalagens) ?? 1) : null,
     });
     for (const filho of filhos.get(no.chave) ?? []) visitar(filho);
   };
@@ -183,18 +186,34 @@ export function ArvoreDeEstrutura({
               onClick={(e) => e.stopPropagation()}
               title={`Quantidade na estrutura: ${formatarQuantidade(no.quantidade)} ${no.unidade} por peça`}
             >
-              <span className="text-xs text-texto-sutil">1/</span>
               <input
                 type="number"
                 min={1}
                 step={1}
-                aria-label={`Peças por embalagem de ${nome}`}
+                aria-label={`Quantidade de embalagens de ${nome}`}
+                title="Quantidade de embalagens"
+                className="h-7 w-[48px] rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
+                placeholder="1"
+                value={no.qtdEmbalagens}
+                onChange={(e) => {
+                  aoMudar(no.chave, 'qtdEmbalagens', e.target.value);
+                  const quantidade = quantidadeDasPecas(no.pecasPorEmbalagem, e.target.value);
+                  if (quantidade) aoMudar(no.chave, 'quantidade', quantidade);
+                }}
+              />
+              <span className="text-xs text-texto-sutil">{no.unidade || 'emb'} /</span>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                aria-label={`Quantidade de peças de ${nome}`}
+                title="Quantidade de peças"
                 className="h-7 w-[60px] rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
                 placeholder="—"
                 value={no.pecasPorEmbalagem}
                 onChange={(e) => {
                   aoMudar(no.chave, 'pecasPorEmbalagem', e.target.value);
-                  const quantidade = quantidadeDasPecas(e.target.value);
+                  const quantidade = quantidadeDasPecas(e.target.value, no.qtdEmbalagens);
                   if (quantidade) aoMudar(no.chave, 'quantidade', quantidade);
                 }}
               />
@@ -293,6 +312,7 @@ export function ArvoreDeEstrutura({
           aoMudar(editando.chave, 'quantidade', dados.quantidade);
           aoMudar(editando.chave, 'unidade', dados.unidade);
           aoMudar(editando.chave, 'pecasPorEmbalagem', dados.pecasPorEmbalagem);
+          aoMudar(editando.chave, 'qtdEmbalagens', dados.qtdEmbalagens);
         }}
         aoFechar={() => setEditando(null)}
       />

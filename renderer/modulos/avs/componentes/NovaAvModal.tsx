@@ -102,6 +102,10 @@ function Conteudo({ aoFechar }: { aoFechar: () => void }) {
 
       <div>
         <p className="mb-2 text-xs font-medium text-texto-secundario">Equipe responsável por área</p>
+        <p className="mb-2 text-xs text-texto-sutil">
+          Áreas em branco recebem o padrão: Comercial = você; Eng. Produto = Gleidson (linha Fogões) ou Érico (demais
+          linhas, definido ao escolher a linha); PCP = Thiago; Mapa de Custo = André Navarro.
+        </p>
         <div className="grid grid-cols-2 gap-3">
           {AREAS_AV.map((area) => (
             <Selecao

@@ -13,7 +13,7 @@ import {
   ObterEstadoEmail,
   SalvarConfiguracaoEmail,
 } from './aplicacao/casos-de-uso';
-import type { TransporteDeEmail } from './aplicacao/portas';
+import type { MensagemDeEmail, TransporteDeEmail } from './aplicacao/portas';
 import { registrarIpcEmail } from './apresentacao/controlador-ipc-email';
 import { ConfiguracaoEmailSqlite } from './infraestrutura/configuracao-email-sqlite';
 import { FilaEmailSqlite } from './infraestrutura/fila-email-sqlite';
@@ -29,7 +29,15 @@ export interface DependenciasModuloEmail {
 }
 
 export interface ModuloEmail {
-  comandos: { enfileirar: EnfileirarEmail };
+  comandos: {
+    enfileirar: EnfileirarEmail;
+    /**
+     * Envia na hora, fora da fila (e-mails de segurança, como o código de "esqueci minha senha"). Vale mesmo
+     * com os envios automáticos desligados.
+     * @returns falso se o SMTP ainda não foi configurado
+     */
+    enviarAgora(mensagem: MensagemDeEmail): Promise<boolean>;
+  };
   rotinas: { despachar(): Promise<number> };
 }
 
@@ -48,7 +56,15 @@ export function montarModuloEmail(deps: DependenciasModuloEmail): ModuloEmail {
 
   const despachar = new DespacharFilaDeEmail(configuracao, fila, transporte, deps.relogio, instancia);
   return {
-    comandos: { enfileirar: new EnfileirarEmail(fila, deps.relogio, deps.geradorDeId) },
+    comandos: {
+      enfileirar: new EnfileirarEmail(fila, deps.relogio, deps.geradorDeId),
+      async enviarAgora(mensagem) {
+        const config = await configuracao.obter();
+        if (!config) return false;
+        await transporte.enviar(config, mensagem);
+        return true;
+      },
+    },
     rotinas: { despachar: () => despachar.executar() },
   };
 }

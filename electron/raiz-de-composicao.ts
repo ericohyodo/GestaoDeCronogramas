@@ -28,7 +28,7 @@ import {
 } from './nucleo/infraestrutura/banco/caminho-do-banco';
 import { abrirConexao } from './nucleo/infraestrutura/banco/conexao-sqlite';
 import { fazerBackup } from './nucleo/infraestrutura/banco/backup';
-import { executarMigracoes, haMigracoesPendentes } from './nucleo/infraestrutura/banco/migrador';
+import { bancoMaisNovoQueOApp, executarMigracoes, haMigracoesPendentes } from './nucleo/infraestrutura/banco/migrador';
 import { MIGRACOES } from './nucleo/infraestrutura/banco/migracoes';
 import { GeradorUuid } from './nucleo/infraestrutura/gerador-uuid';
 import { criarRegistradorIpc } from './nucleo/infraestrutura/ipc/registrador-ipc';
@@ -58,6 +58,16 @@ export async function montarAplicacao(opcoes: {
   const db = abrirConexao(caminhoDoBanco);
   // Backup antes de mexer no esquema (sempre) ou, fora isso, um por dia. Uma falha no backup não
   // impede o uso do app, mas impede aplicar migrações sem cópia de segurança.
+  // Versão antiga aberta depois que uma mais nova atualizou o banco: não abre (gravaria num esquema que
+  // não conhece). Só o modo apresentação, com banco próprio, nunca cai aqui.
+  if (bancoMaisNovoQueOApp(db, MIGRACOES)) {
+    db.close();
+    throw new Error(
+      `Esta versão do aplicativo (${app.getVersion()}) é mais antiga que o banco de dados, que já foi ` +
+        'atualizado por uma versão mais nova.\n\nAbra o aplicativo pelo atalho "Gestão de Novos Desenvolvimentos" ' +
+        'para usar a versão atual.',
+    );
+  }
   const pendentes = haMigracoesPendentes(db, MIGRACOES);
   let falhaNoBackup: string | null = null;
   try {
@@ -108,6 +118,26 @@ ${pasta}`,
   });
   const { notificador } = notificacoes;
   const email = montarModuloEmail({ db, ipc, relogio, geradorDeId });
+  // "Esqueci minha senha": o código sai na hora pelo SMTP configurado (sem passar pela fila).
+  usuarios.conectarEnvioDeCodigo({
+    enviar: (para, nome, codigo) =>
+      email.comandos.enviarAgora({
+        para: [para],
+        copia: [],
+        assunto: `Código para redefinir o seu PIN: ${codigo}`,
+        texto:
+          `Olá, ${nome}.
+
+O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é: ${codigo}
+
+` +
+          'Ele vale por 15 minutos. Se não foi você quem pediu, ignore este e-mail.',
+        html:
+          `<p>Olá, ${escaparHtml(nome)}.</p><p>O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é:</p>` +
+          `<p style="font:700 26px Segoe UI,Arial,sans-serif;letter-spacing:6px;color:#1f4e8c;">${codigo}</p>` +
+          '<p>Ele vale por 15 minutos. Se não foi você quem pediu, ignore este e-mail.</p>',
+      }),
+  });
   if (falhaNoBackup) {
     // Administradores ficam sabendo pelo sino: o app abriu, mas sem a cópia de segurança do dia.
     const ativos = await usuarios.consultas.listarAtivos();
@@ -271,7 +301,17 @@ ${pasta}`,
       modo: ehModoApresentacao() ? 'apresentacao' : 'normal',
       desde: relogio.agora(),
     },
-    logado: { nomeDoUsuarioAtual: () => usuarios.consultas.nomeDoUsuarioAtual() },
+    logado: {
+      nomeDoUsuarioAtual: () => usuarios.consultas.nomeDoUsuarioAtual(),
+      ehAdministrador: () => usuarios.consultas.usuarioAtual()?.perfil === 'administrador',
+    },
+    bancoMaisNovo: () => {
+      try {
+        return bancoMaisNovoQueOApp(db, MIGRACOES);
+      } catch {
+        return false;
+      }
+    },
     fecharApp: () => {
       app.quit();
       // Se algo segurar o fechamento normal, encerra mesmo assim: o .exe precisa ficar livre.
@@ -337,4 +377,9 @@ function usuarioDoWindows(): string {
   } catch {
     return '?';
   }
+}
+
+/** Escapa texto para entrar em HTML de e-mail. */
+function escaparHtml(texto: string): string {
+  return texto.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }

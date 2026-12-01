@@ -165,7 +165,7 @@ export function EstruturaSomenteLeitura({ nos }: { nos: NoEstruturaDTO[] }) {
                 {[no.codigo, no.descricao].filter(Boolean).join(' — ')}
               </span>
               <span className="shrink-0 text-xs tabular-nums text-texto-secundario">
-                {no.pecasPorEmbalagem ? `1/${no.pecasPorEmbalagem}` : (no.quantidade?.toLocaleString('pt-BR', { maximumFractionDigits: 6 }) ?? '—')}{' '}
+                {no.pecasPorEmbalagem ? `${no.qtdEmbalagens ?? 1}/${no.pecasPorEmbalagem}` : (no.quantidade?.toLocaleString('pt-BR', { maximumFractionDigits: 6 }) ?? '—')}{' '}
                 {no.unidade ?? ''}
               </span>
             </li>

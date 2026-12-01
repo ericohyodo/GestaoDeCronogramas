@@ -209,6 +209,8 @@ export class GerarAvVitrine {
         'Amostras PPAP precisam chegar ao cliente até a semana 14/2027 para não comprometer o SOP do VX-300.',
       infoComplementar: 'Peça de segurança (característica especial SC na furação do coxim).',
       prazoPrototipoDias: 35,
+      itemSimilar: null,
+      itensSimilares: [],
       complexidade: 'Alta',
       estrutura: [
         { chave: 'cj', paiChave: null, tipo: 'conjunto', codigo: 'VX3-4471-A', descricao: 'Conjunto suporte do coxim (pintado)', quantidade: 1, unidade: 'un' },

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   AREAS_AV,
   CLASSIFICACOES_INVESTIMENTO,
+  PAGADORES_INVESTIMENTO,
   SECOES_APLICAVEIS_AO_GRUPO,
   TIPOS_NO_ESTRUTURA,
   TIPOS_TEMPLATE_AV,
@@ -62,9 +63,18 @@ import type { ObterRelatorioAvs } from '../aplicacao/casos-de-uso/obter-relatori
 import type { ObterSecaoPcp, SalvarSecaoPcp } from '../aplicacao/casos-de-uso/secao-pcp';
 import type { SalvarSecaoCusto } from '../aplicacao/casos-de-uso/salvar-secao-custo';
 import type { SalvarSecaoProcesso } from '../aplicacao/casos-de-uso/salvar-secao-processo';
+import type {
+  BuscarItemSimilar,
+  CarregarRoteiroSafer,
+  ListarSugestoesItemSimilar,
+  ObterEficienciasDasMaquinas,
+  ObterSaferConfig,
+  SalvarSaferConfig,
+} from '../aplicacao/casos-de-uso/safer';
 import type { SalvarSecaoProduto } from '../aplicacao/casos-de-uso/salvar-secao-produto';
 import type { SelecionarCaminho } from '../aplicacao/casos-de-uso/selecionar-caminho';
 import type { SelecionarEAnexar } from '../aplicacao/casos-de-uso/selecionar-e-anexar';
+import type { CopiarAnexosDeOutraAv } from '../aplicacao/casos-de-uso/copiar-anexos-de-outra-av';
 
 export interface CasosDeUsoAvs {
   listar: ListarAvs;
@@ -95,10 +105,17 @@ export interface CasosDeUsoAvs {
   salvarSecaoProduto: SalvarSecaoProduto;
   obterSecaoProcesso: ObterSecaoProcesso;
   salvarSecaoProcesso: SalvarSecaoProcesso;
+  obterSaferConfig: ObterSaferConfig;
+  salvarSaferConfig: SalvarSaferConfig;
+  buscarItemSimilar: BuscarItemSimilar;
+  listarSugestoesItemSimilar: ListarSugestoesItemSimilar;
+  carregarRoteiroSafer: CarregarRoteiroSafer;
+  obterEficienciasSafer: ObterEficienciasDasMaquinas;
   abrirCaminho: AbrirCaminho;
   selecionarCaminho: SelecionarCaminho;
   listarAnexos: ListarAnexos;
   selecionarEAnexar: SelecionarEAnexar;
+  copiarAnexosDeOutraAv: CopiarAnexosDeOutraAv;
   obterConteudoAnexo: ObterConteudoAnexo;
   excluirAnexo: ExcluirAnexo;
   abrirAnexo: AbrirAnexo;
@@ -256,6 +273,8 @@ const esquemaSalvarSecaoProduto = z.object({
   restricoesProjeto: z.string().nullish(),
   infoComplementar: z.string().nullish(),
   prazoPrototipoDias: z.number().nullish(),
+  itemSimilar: z.boolean().nullish(),
+  itensSimilares: z.array(z.string().max(200)).max(50).optional(),
   complexidade: z.string().nullish(),
   estrutura: z
     .array(
@@ -268,16 +287,49 @@ const esquemaSalvarSecaoProduto = z.object({
         quantidade: z.number().nullish(),
         unidade: z.string().nullish(),
         pecasPorEmbalagem: z.number().int().min(1).max(10_000_000).nullish(),
+        qtdEmbalagens: z.number().int().min(1).max(10_000_000).nullish(),
       }),
     )
     .max(500),
   investimentos: z.array(esquemaInvestimento),
 });
 
+const esquemaInvestimentoOperacao = z
+  .object({
+    valor: z.number().nullish(),
+    descricao: z.string().max(400).nullish(),
+    pagoPor: z.enum(PAGADORES_INVESTIMENTO).nullish(),
+  })
+  .nullish();
+
 const esquemaOperacao = z.object({
   descricao: z.string(),
   maquina: z.string().nullish(),
   pecasHora: z.number().nullish(),
+  bloco: z.string().max(200).nullish(),
+  setor: z.string().max(200).nullish(),
+  qtdeOperadores: z.number().nullish(),
+  eficiencia: z.number().nullish(),
+  eficienciaOrigem: z.enum(['safer', 'manual']).nullish(),
+  eficienciaLidaEm: z.string().max(40).nullish(),
+  // ~3 MB de imagem em base64; o domínio valida o formato.
+  croqui: z.string().max(4_000_000).nullish(),
+  investimentos: z
+    .object({
+      acessorios: esquemaInvestimentoOperacao,
+      ferramental: esquemaInvestimentoOperacao,
+      maquina: esquemaInvestimentoOperacao,
+      dispositivo: esquemaInvestimentoOperacao,
+    })
+    .nullish(),
+});
+
+const esquemaBlocoProcesso = z.object({
+  chave: z.string().min(1).max(200),
+  codigoFerkoda: z.string().max(200).nullable(),
+  // ~3 MB de imagem em base64; o domínio valida o formato.
+  croqui: z.string().max(4_000_000).nullable(),
+  baseOrigem: z.string().max(400).nullable(),
 });
 
 const esquemaTemplate = z.discriminatedUnion('tipo', [
@@ -289,12 +341,24 @@ const esquemaSalvarSecaoProcesso = z.object({
   avId: esquemaId,
   versaoEsperada: esquemaVersao,
   prazoProducaoDias: z.number().nullish(),
-  operacoes: z.array(esquemaOperacao),
+  blocos: z.array(esquemaBlocoProcesso).max(200).optional(),
+  operacoes: z.array(esquemaOperacao).max(500),
   investimentos: z.array(esquemaInvestimento),
+});
+
+const esquemaSaferConfig = z.object({
+  arquivoFolhaProcesso: z.string().max(260).nullable(),
+  arquivoProdutos: z.string().max(260).nullable(),
 });
 
 const esquemaSelecionarEAnexar = z.object({
   avId: esquemaId,
+  secao: z.enum(AREAS_AV),
+});
+
+const esquemaCopiarAnexosDeOutraAv = z.object({
+  avIdDestino: esquemaId,
+  avIdOrigem: esquemaId,
   secao: z.enum(AREAS_AV),
 });
 
@@ -383,6 +447,32 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   ipc.registrar(CANAIS.avs.salvarSecaoProcesso, 'tarefas', esquemaSalvarSecaoProcesso, (entrada) =>
     casos.salvarSecaoProcesso.executar(entrada),
   );
+  // SAFER (bancos Access da fábrica, só leitura): configuração (administrador), item similar e eficiências.
+  ipc.registrar(CANAIS.avs.obterSaferConfig, 'leitura', esquemaSemEntrada, () => casos.obterSaferConfig.executar());
+  ipc.registrar(CANAIS.avs.salvarSaferConfig, 'administracao', esquemaSaferConfig, (entrada) =>
+    casos.salvarSaferConfig.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.avs.buscarItemSimilar,
+    'leitura',
+    z.object({ termo: z.string().max(100), avId: z.string().max(100).nullish() }),
+    (entrada) => casos.buscarItemSimilar.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.avs.listarSugestoesItemSimilar,
+    'leitura',
+    z.object({ avId: z.string().max(100).nullish() }),
+    (entrada) => casos.listarSugestoesItemSimilar.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.avs.carregarRoteiroSafer,
+    'leitura',
+    z.object({ cliente: z.string().max(100), codigo: z.string().min(1).max(100) }),
+    (entrada) => casos.carregarRoteiroSafer.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.obterEficienciasSafer, 'leitura', z.array(z.string().max(100)).max(500), (maquinas) =>
+    casos.obterEficienciasSafer.executar(maquinas),
+  );
   ipc.registrar(CANAIS.avs.abrirCaminho, 'leitura', esquemaId, (caminho) =>
     casos.abrirCaminho.executar(caminho),
   );
@@ -394,6 +484,9 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.selecionarEAnexar, 'tarefas', esquemaSelecionarEAnexar, (entrada) =>
     casos.selecionarEAnexar.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.copiarAnexosDeOutraAv, 'tarefas', esquemaCopiarAnexosDeOutraAv, (entrada) =>
+    casos.copiarAnexosDeOutraAv.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.obterConteudoAnexo, 'leitura', esquemaId, (anexoId) =>
     casos.obterConteudoAnexo.executar(anexoId),

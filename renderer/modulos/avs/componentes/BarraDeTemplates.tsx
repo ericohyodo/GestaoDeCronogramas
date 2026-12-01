@@ -1,7 +1,7 @@
 'use client';
 
 import { FolderOpen, Save, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { TemplateAvDTO, TemplateAvEntrada, TipoTemplateAvDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
@@ -18,11 +18,24 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
   tipo,
   itens,
   aoCarregar,
+  rotuloSalvar = 'Salvar como template',
+  rotuloCarregar = 'Carregar template',
+  ajudaSalvar,
+  ajudaCarregar,
+  extra,
 }: {
   tipo: T;
   /** Itens atuais da tabela, no formato gravado no template. */
   itens: () => ItensDoTipo<T>;
   aoCarregar: (itens: ItensDoTipo<T>) => void;
+  rotuloSalvar?: string;
+  rotuloCarregar?: string;
+  /** Texto curto de apoio embaixo do botão de salvar (opcional). */
+  ajudaSalvar?: string;
+  /** Texto curto de apoio embaixo do botão de carregar (opcional). */
+  ajudaCarregar?: string;
+  /** Botões/controles extras na mesma linha (ex.: "Template item similar" na Eng. Processo). */
+  extra?: ReactNode;
 }) {
   const [templates, setTemplates] = useState<TemplateAvDTO[]>([]);
   const [modo, setModo] = useState<'fechado' | 'salvar' | 'carregar'>('fechado');
@@ -88,10 +101,13 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-start gap-2">
+        <AcaoComAjuda ajuda={ajudaSalvar}>
         <Botao tamanho="sm" icone={Save} onClick={() => setModo(modo === 'salvar' ? 'fechado' : 'salvar')}>
-          Salvar como template
+          {rotuloSalvar}
         </Botao>
+        </AcaoComAjuda>
+        <AcaoComAjuda ajuda={ajudaCarregar}>
         <Botao
           tamanho="sm"
           icone={FolderOpen}
@@ -99,8 +115,10 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
           disabled={templates.length === 0}
           title={templates.length === 0 ? 'Nenhum template salvo ainda' : undefined}
         >
-          Carregar template ({templates.length})
+          {rotuloCarregar} ({templates.length})
         </Botao>
+        </AcaoComAjuda>
+        {extra}
       </div>
 
       {modo === 'salvar' && (
@@ -162,6 +180,20 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
       {mensagem?.texto && (
         <p className={mensagem.erro ? 'text-xs text-perigo' : 'text-xs text-texto-secundario'}>{mensagem.texto}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * Botão da barra com um texto curto de apoio embaixo (sem texto, só o botão).
+ * @param ajuda frase que explica a ação
+ */
+export function AcaoComAjuda({ ajuda, children }: { ajuda?: string; children: ReactNode }) {
+  if (!ajuda) return <>{children}</>;
+  return (
+    <div className="flex w-48 flex-col items-start gap-1">
+      {children}
+      <p className="text-[11px] leading-snug text-texto-sutil">{ajuda}</p>
     </div>
   );
 }

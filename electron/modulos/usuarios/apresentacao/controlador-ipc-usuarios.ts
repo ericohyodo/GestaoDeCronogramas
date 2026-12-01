@@ -6,6 +6,7 @@ import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registra
 import type { ConcluirPrimeiroAcesso } from '../aplicacao/casos-de-uso/concluir-primeiro-acesso';
 import type { CriarPrimeiroUsuario } from '../aplicacao/casos-de-uso/criar-primeiro-usuario';
 import type { Entrar } from '../aplicacao/casos-de-uso/entrar';
+import type { RedefinirPorCodigo, SolicitarCodigoDeRedefinicao } from '../aplicacao/casos-de-uso/redefinir-por-codigo';
 import type {
   AlterarSenha,
   AtualizarUsuario,
@@ -23,6 +24,8 @@ export interface CasosDeUsoUsuarios {
   sair: Sair;
   primeiroAcesso: CriarPrimeiroUsuario;
   concluirPrimeiroAcesso: ConcluirPrimeiroAcesso;
+  solicitarCodigo: SolicitarCodigoDeRedefinicao;
+  redefinirPorCodigo: RedefinirPorCodigo;
   listar: ListarUsuarios;
   criar: CriarUsuario;
   atualizar: AtualizarUsuario;
@@ -54,6 +57,7 @@ const esquemaAtualizar = z.object({
   email: z.string().max(254).nullish(),
   departamento: z.string().max(60).nullish(),
   exigirPrimeiroAcesso: z.boolean().optional(),
+  exigirNovaSenha: z.boolean().optional(),
   perfil: z.enum(PERFIS).optional(),
   ativo: z.boolean().optional(),
 });
@@ -96,8 +100,17 @@ export function registrarIpcUsuarios(ipc: RegistradorIpc, casos: CasosDeUsoUsuar
   ipc.registrar(
     CANAIS.sessao.concluirPrimeiroAcesso,
     'publico',
-    z.object({ login: z.string().max(64), email: z.string().max(254), senha: z.string().max(200) }),
+    z.object({ login: z.string().max(64), email: z.string().max(254).optional(), senha: z.string().max(200) }),
     (entrada) => casos.concluirPrimeiroAcesso.executar(entrada),
+  );
+  ipc.registrar(CANAIS.sessao.solicitarCodigo, 'publico', z.object({ login: z.string().max(64) }), (entrada) =>
+    casos.solicitarCodigo.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.sessao.redefinirPorCodigo,
+    'publico',
+    z.object({ login: z.string().max(64), codigo: z.string().regex(/^\s*\d{6}\s*$/, 'O código tem 6 dígitos.'), senha: z.string().max(200) }),
+    (entrada) => casos.redefinirPorCodigo.executar(entrada),
   );
   ipc.registrar(CANAIS.sessao.primeiroAcesso, 'publico', esquemaPrimeiroAcesso, (entrada) =>
     casos.primeiroAcesso.executar(entrada),

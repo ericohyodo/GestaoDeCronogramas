@@ -81,9 +81,26 @@ import { podeDarAceiteDaSd } from './dominio/papel-av';
 import { ROTULO_DA_AREA } from './aplicacao/notificacoes-av';
 import { SalvarSecaoCusto } from './aplicacao/casos-de-uso/salvar-secao-custo';
 import { SalvarSecaoProcesso } from './aplicacao/casos-de-uso/salvar-secao-processo';
+import {
+  BuscarItemSimilar,
+  CarregarRoteiroSafer,
+  type DependenciasSafer,
+  ListarSugestoesItemSimilar,
+  ObterEficienciasDasMaquinas,
+  ObterSaferConfig,
+  SalvarSaferConfig,
+} from './aplicacao/casos-de-uso/safer';
+import type { ConsultaAccess } from './aplicacao/portas';
+import { ConsultaAccessPowerShell } from './infraestrutura/consulta-access-powershell';
+import {
+  BuscaDeItensSimilaresNasAvsSqlite,
+  RepositorioConfigSaferSqlite,
+  VerificadorDeArquivoFs,
+} from './infraestrutura/safer-sqlite';
 import { SalvarSecaoProduto } from './aplicacao/casos-de-uso/salvar-secao-produto';
 import { SelecionarCaminho } from './aplicacao/casos-de-uso/selecionar-caminho';
 import { SelecionarEAnexar } from './aplicacao/casos-de-uso/selecionar-e-anexar';
+import { CopiarAnexosDeOutraAv } from './aplicacao/casos-de-uso/copiar-anexos-de-outra-av';
 import { ExcluirTemplateAv, ListarTemplatesAv, SalvarTemplateAv } from './aplicacao/casos-de-uso/templates-av';
 import { AutorizacaoAv } from './aplicacao/autorizacao';
 import type { ConsultaDeUsuarios, CriadorDePreSd } from './aplicacao/portas';
@@ -116,6 +133,8 @@ export interface DependenciasModuloAvs {
   criadorDePreSd: CriadorDePreSd;
   /** Sino da barra superior (módulo de notificações). */
   notificador?: Notificador;
+  /** Leitura dos bancos Access do SAFER (padrão: PowerShell + OleDb); os testes trocam por um falso. */
+  consultaAccess?: ConsultaAccess;
   /** Dados de exemplo: leva a SD da AV até aberta/fechada (módulo de SDs). */
   avancarSdDeExemplo?: AvancarSdDeVitrine;
 }
@@ -189,6 +208,14 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
   const transacao = new UnidadeDeTrabalhoSqlite(deps.db);
 
   const repositorioPortfolio = new RepositorioPortfolioSqlite(deps.db);
+  const depsSafer: DependenciasSafer = {
+    config: new RepositorioConfigSaferSqlite(deps.db),
+    access: deps.consultaAccess ?? new ConsultaAccessPowerShell(),
+    avs: new BuscaDeItensSimilaresNasAvsSqlite(deps.db),
+    arquivos: new VerificadorDeArquivoFs(),
+    usuarios: deps.consultaDeUsuarios,
+    relogio: deps.relogio,
+  };
   const depsPasta: DependenciasPastaDaAv = {
     avs: repositorio,
     config: new RepositorioConfigPastaDasAvsSqlite(deps.db),
@@ -379,6 +406,12 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     salvarSecaoProduto: salvarSecaoProduto,
     obterSecaoProcesso: new ObterSecaoProcesso(repositorioSecaoProcesso, versoes),
     salvarSecaoProcesso: salvarSecaoProcesso,
+    obterSaferConfig: new ObterSaferConfig(depsSafer),
+    salvarSaferConfig: new SalvarSaferConfig(depsSafer),
+    buscarItemSimilar: new BuscarItemSimilar(depsSafer),
+    listarSugestoesItemSimilar: new ListarSugestoesItemSimilar(depsSafer),
+    carregarRoteiroSafer: new CarregarRoteiroSafer(depsSafer),
+    obterEficienciasSafer: new ObterEficienciasDasMaquinas(depsSafer),
     abrirCaminho: new AbrirCaminho(abridorDeCaminho),
     selecionarCaminho: new SelecionarCaminho(seletorDeArquivos),
     listarAnexos: new ListarAnexos(repositorioAnexos, deps.consultaDeUsuarios),
@@ -391,6 +424,15 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     deps.relogio,
     deps.geradorDeId,
     deps.consultaDeUsuarios,
+    ),
+    copiarAnexosDeOutraAv: new CopiarAnexosDeOutraAv(
+      repositorio,
+      repositorioAnexos,
+      autorizacao,
+      armazenamentoDeArquivos,
+      deps.relogio,
+      deps.geradorDeId,
+      deps.consultaDeUsuarios,
     ),
     obterConteudoAnexo: new ObterConteudoAnexo(repositorioAnexos, armazenamentoDeArquivos),
     excluirAnexo: new ExcluirAnexo(repositorio, repositorioAnexos, autorizacao, armazenamentoDeArquivos),

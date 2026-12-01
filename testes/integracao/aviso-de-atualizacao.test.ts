@@ -31,11 +31,11 @@ const app = (dados: Partial<EsteApp> = {}): EsteApp => ({
 });
 
 /** Um "app" ligado à mesma pasta compartilhada, com relógio comum. */
-function deps(esteApp: EsteApp, logado: string | null = 'Erico'): DependenciasDaAtualizacao {
+function deps(esteApp: EsteApp, logado: string | null = 'Erico', administrador = logado === 'Erico'): DependenciasDaAtualizacao {
   return {
     quadro: new QuadroDaAtualizacaoEmArquivo(pasta),
     esteApp,
-    logado: { nomeDoUsuarioAtual: () => logado },
+    logado: { nomeDoUsuarioAtual: () => logado, ehAdministrador: () => administrador },
     relogio,
     geradorDeId: new GeradorDeIdSequencial('aviso'),
   };
@@ -122,5 +122,20 @@ describe('aviso de atualização na pasta compartilhada', () => {
     await new SolicitarFechamento(admin).executar({ minutos: 5 });
     writeFileSync(path.join(pasta, NOME_DA_PASTA_DE_CONTROLE, 'aviso.json'), '{ quebrado');
     expect((await new ObterEstadoDaAtualizacao(admin).executar()).fase).toBe('normal');
+  });
+
+  it('o administrador cancela já no bloqueio e libera os demais apps', async () => {
+    const admin = deps(app());
+    const luciana = deps(app({ instanciaId: 'app-luciana', computador: 'PC-02' }), 'Luciana');
+    await new SolicitarFechamento(admin).executar({ minutos: 2 });
+    avancar(3);
+
+    const noBloqueio = await new ObterEstadoDaAtualizacao(admin).executar();
+    expect(noBloqueio.fase).toBe('bloqueado');
+    expect(noBloqueio.podeCancelar).toBe(true);
+    expect((await new ObterEstadoDaAtualizacao(luciana).executar()).podeCancelar).toBe(false);
+
+    expect((await new CancelarFechamento(admin).executar()).fase).toBe('normal');
+    expect((await new ObterEstadoDaAtualizacao(luciana).executar()).fase).toBe('normal');
   });
 });

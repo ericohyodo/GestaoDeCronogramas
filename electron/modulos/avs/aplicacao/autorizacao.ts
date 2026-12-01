@@ -28,7 +28,7 @@ export class AutorizacaoAv {
   async exigirEdicaoDaArea(av: Av, area: AreaAvDTO): Promise<UsuarioAtualAv> {
     const usuario = this.exigirAutenticado();
     const perfilAv = await this.obterPerfilAv(usuario.id);
-    if (!podeEditarArea(usuario.perfil, perfilAv, av.membros[area])) {
+    if (!podeEditarArea(usuario.perfil, perfilAv, av.membros[area], area)) {
       throw new ErroSemPermissaoNaArea();
     }
     return usuario;

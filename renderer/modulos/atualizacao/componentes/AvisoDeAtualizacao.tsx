@@ -1,9 +1,9 @@
 'use client';
 
-import { Clock, LogOut, RefreshCw } from 'lucide-react';
+import { Clock, LogOut, RefreshCw, X } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { EstadoDaAtualizacaoDTO } from '@contratos/atualizacao.contrato';
-import { clienteDesktop } from '@/compartilhado/api/cliente-desktop';
+import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 
 /** O app confere o aviso neste intervalo (o processo principal também vigia e fecha no prazo). */
@@ -32,6 +32,17 @@ export function AvisoDeAtualizacao() {
   const [estado, setEstado] = useState<EstadoDaAtualizacaoDTO | null>(null);
   const [agora, setAgora] = useState(() => Date.now());
   const [minimizadoPara, setMinimizadoPara] = useState<string | null>(null);
+  const [erroCancelar, setErroCancelar] = useState<string | null>(null);
+
+  /** Administrador: apaga o aviso; todos os apps voltam ao normal na próxima conferência. */
+  const cancelar = async () => {
+    setErroCancelar(null);
+    try {
+      setEstado(await clienteDesktop.atualizacao.cancelar());
+    } catch (falha) {
+      setErroCancelar(mensagemDeErro(falha));
+    }
+  };
 
   const consultar = useCallback(
     () =>
@@ -65,10 +76,17 @@ export function AvisoDeAtualizacao() {
     return (
       <DialogoFixo titulo="Sistema em atualização" icone={<RefreshCw aria-hidden className="size-5 animate-spin [animation-duration:3s]" />}>
         <p className="text-sm text-texto-secundario">
-          O prazo para fechar o app terminou e a versão está sendo trocada. O app vai fechar em instantes.
-          Tente abrir de novo em alguns minutos.
+          {estado.podeCancelar
+            ? 'O prazo terminou e os apps dos demais usuários estão fechando. Como administrador, o seu não fecha sozinho: feche-o para trocar o executável ou cancele a atualização para liberar todos.'
+            : 'O prazo para fechar o app terminou e a versão está sendo trocada. O app vai fechar em instantes. Tente abrir de novo em alguns minutos.'}
         </p>
-        <div className="mt-6 flex justify-end">
+        {erroCancelar && <p className="mt-3 text-sm text-perigo">{erroCancelar}</p>}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          {estado.podeCancelar && (
+            <Botao icone={X} onClick={() => void cancelar()}>
+              Cancelar atualização
+            </Botao>
+          )}
           <Botao variante="primario" icone={LogOut} onClick={fecharAgora}>
             Fechar agora
           </Botao>

@@ -16,6 +16,20 @@ export function haMigracoesPendentes(db: BancoDeDados, migracoes: readonly Migra
   return migracoes.some((migracao) => !aplicadas.has(migracao.versao));
 }
 
+/**
+ * O banco já recebeu migrações que este app não conhece (foi aberto por uma versão mais nova)?
+ * Um app mais antigo gravando num esquema mais novo pode corromper dados: quem chama deve parar.
+ */
+export function bancoMaisNovoQueOApp(db: BancoDeDados, migracoes: readonly Migracao[]): boolean {
+  const existe = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'migracoes_aplicadas'")
+    .get();
+  if (!existe) return false;
+  const maiorDoBanco = (db.prepare('SELECT MAX(versao) FROM migracoes_aplicadas').pluck().get() as number | null) ?? 0;
+  const maiorDoApp = Math.max(0, ...migracoes.map((migracao) => migracao.versao));
+  return maiorDoBanco > maiorDoApp;
+}
+
 /** Aplica, em ordem e cada uma em sua transação, as migrações ainda não registradas. */
 export function executarMigracoes(db: BancoDeDados, migracoes: readonly Migracao[]): string[] {
   db.exec(`

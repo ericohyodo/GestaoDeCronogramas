@@ -37,7 +37,6 @@ function ConteudoFormulario({ usuario, aoFechar }: PropsFormularioUsuario) {
   const [login, setLogin] = useState(usuario?.login ?? '');
   const [email, setEmail] = useState(usuario?.email ?? '');
   const [departamento, setDepartamento] = useState(usuario?.departamento ?? '');
-  const [exigirPrimeiroAcesso, setExigirPrimeiroAcesso] = useState(false);
   const [senha, setSenha] = useState('');
   const [perfil, setPerfil] = useState<PerfilDTO>(usuario?.perfil ?? 'usuario');
   const [salvando, setSalvando] = useState(false);
@@ -57,7 +56,6 @@ function ConteudoFormulario({ usuario, aoFechar }: PropsFormularioUsuario) {
           email: emailInformado,
           departamento: depto,
           perfil,
-          ...(exigirPrimeiroAcesso ? { exigirPrimeiroAcesso: true } : {}),
         });
       } else await criar({ nome, login, email: emailInformado, departamento: depto, senha, perfil });
       aoFechar();
@@ -108,11 +106,12 @@ function ConteudoFormulario({ usuario, aoFechar }: PropsFormularioUsuario) {
             required
           />
           <CampoTexto
-            rotulo="Senha"
+            rotulo="PIN"
             type="password"
+            inputMode="numeric" pattern="[0-9]{4}" maxLength={4}
             value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            dica="Deixe em branco para a pessoa criar a própria senha no primeiro acesso."
+            onChange={(e) => setSenha(e.target.value.replace(/\D/g, ''))}
+            dica="4 dígitos. Deixe em branco para a pessoa criar o próprio PIN no primeiro acesso."
             autoComplete="new-password"
           />
         </>
@@ -123,17 +122,6 @@ function ConteudoFormulario({ usuario, aoFechar }: PropsFormularioUsuario) {
         onChange={(e) => setPerfil(e.target.value as PerfilDTO)}
         opcoes={OPCOES_PERFIL}
       />
-      {usuario && !usuario.precisaDefinirSenha && (
-        <label className="flex items-center gap-2 text-xs text-texto-secundario">
-          <input
-            type="checkbox"
-            className="size-4 accent-primaria"
-            checked={exigirPrimeiroAcesso}
-            onChange={(e) => setExigirPrimeiroAcesso(e.target.checked)}
-          />
-          Exigir novo primeiro acesso (a pessoa cadastra e-mail e cria senha nova no próximo login)
-        </label>
-      )}
 
       {erro && <MensagemErro mensagem={erro} />}
       <RodapeModal>
@@ -161,7 +149,7 @@ export function FormularioSenha({ aberto, usuario, propriaSenha, aoFechar }: Pro
     <Modal
       aberto={aberto}
       aoFechar={aoFechar}
-      titulo={propriaSenha ? 'Trocar minha senha' : `Redefinir a senha de ${usuario.nome}`}
+      titulo={propriaSenha ? 'Trocar meu PIN' : `Definir novo PIN de ${usuario.nome}`}
       largura="sm"
     >
       <ConteudoSenha usuario={usuario} propriaSenha={propriaSenha} aoFechar={aoFechar} />
@@ -202,7 +190,7 @@ function ConteudoSenha({
     <form onSubmit={enviar} className="flex flex-col gap-4">
       {propriaSenha && (
         <CampoTexto
-          rotulo="Senha atual"
+          rotulo="PIN atual"
           type="password"
           value={senhaAtual}
           onChange={(e) => setSenhaAtual(e.target.value)}
@@ -211,11 +199,12 @@ function ConteudoSenha({
         />
       )}
       <CampoTexto
-        rotulo="Nova senha"
+        rotulo="Novo PIN"
         type="password"
+        inputMode="numeric" pattern="[0-9]{4}" maxLength={4}
         value={novaSenha}
-        onChange={(e) => setNovaSenha(e.target.value)}
-        dica="Mínimo de 8 caracteres."
+        onChange={(e) => setNovaSenha(e.target.value.replace(/\D/g, ''))}
+        dica="4 dígitos numéricos."
         autoComplete="new-password"
         required
       />
@@ -225,7 +214,7 @@ function ConteudoSenha({
           Cancelar
         </Botao>
         <Botao type="submit" variante="primario" disabled={salvando}>
-          {salvando ? 'Salvando…' : 'Salvar senha'}
+          {salvando ? 'Salvando…' : 'Salvar PIN'}
         </Botao>
       </RodapeModal>
     </form>

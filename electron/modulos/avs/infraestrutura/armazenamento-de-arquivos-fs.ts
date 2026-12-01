@@ -74,6 +74,10 @@ export class ArmazenamentoDeArquivosFs implements ArmazenamentoDeArquivos {
     await rm(caminhoSeguro(avId, nomeArmazenado, this.pastaRaiz), { force: true });
   }
 
+  caminhoDoArquivo(avId: string, nomeArmazenado: string): string {
+    return caminhoSeguro(avId, nomeArmazenado, this.pastaRaiz);
+  }
+
   async abrirNoProgramaPadrao(avId: string, nomeArmazenado: string): Promise<void> {
     const falha = await shell.openPath(caminhoSeguro(avId, nomeArmazenado, this.pastaRaiz));
     if (falha) throw new ErroDeDominio('NAO_FOI_POSSIVEL_ABRIR', `Não foi possível abrir o arquivo: ${falha}`);

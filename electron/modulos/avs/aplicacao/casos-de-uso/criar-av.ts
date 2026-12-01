@@ -12,6 +12,7 @@ import type { AutorizacaoAv } from '../autorizacao';
 import { construirMapaDeNomes, paraAvDetalheDTO } from '../mapeador-dto';
 import type { ConsultaDeUsuarios } from '../portas';
 import { validarMembros } from '../validar-membros';
+import { completarComPadrao, equipePadrao } from '../equipe-padrao';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
 import { chaveDaSecao } from '../versoes';
 import { type Notificador, semNotificacao } from '../../../../nucleo/aplicacao/portas/notificador';
@@ -69,7 +70,8 @@ export class CriarAv implements CasoDeUso<CriarAvEntrada, AvDetalheDTO> {
       complexidade: entrada.complexidade,
       solicitante: entrada.solicitante,
       prazoCliente: entrada.prazoCliente,
-      membros: entrada.membros,
+      // Áreas deixadas em branco recebem a equipe padrão (Comercial = quem abriu; Produto pela linha; PCP; Custo).
+      membros: completarComPadrao(entrada.membros, equipePadrao(usuarioAtual?.id ?? null, herdado?.linha ?? null, ativos)),
       criadoPor: usuarioAtual?.id ?? null,
       agora,
     });

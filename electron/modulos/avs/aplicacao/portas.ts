@@ -56,6 +56,8 @@ export interface ArmazenamentoDeArquivos {
   excluirArquivo(avId: string, nomeArmazenado: string): Promise<void>;
   /** Abre o arquivo no programa padrão do Windows (ex.: TIFF, que o app não pré-visualiza). */
   abrirNoProgramaPadrao(avId: string, nomeArmazenado: string): Promise<void>;
+  /** Caminho absoluto de um anexo gravado (para copiar de uma AV para outra). */
+  caminhoDoArquivo(avId: string, nomeArmazenado: string): string;
 }
 
 /** Um arquivo ou subpasta dentro da pasta da AV. */
@@ -78,4 +80,15 @@ export interface GerenciadorDePastas {
   listar(caminho: string): Promise<{ itens: ItemDaPasta[]; limitado: boolean }>;
   /** Abre a pasta (relativo nulo) ou um item dela; recusa caminhos fora da pasta. */
   abrir(base: string, relativo: string | null): Promise<void>;
+}
+
+/** Valor aceito como parâmetro de consulta (nunca concatenado ao SQL). */
+export type ParametroDeConsulta = string | number | null;
+
+/**
+ * Consulta só leitura a um banco Access (.mdb/.accdb) da rede — usado para o SAFER.
+ * O SQL é sempre fixo no código do app; os valores vindos da tela entram só como parâmetros `?`.
+ */
+export interface ConsultaAccess {
+  consultar(arquivo: string, sql: string, parametros?: readonly ParametroDeConsulta[]): Promise<Record<string, unknown>[]>;
 }

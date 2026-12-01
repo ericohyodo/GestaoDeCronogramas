@@ -1,5 +1,23 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.13.0 — em desenvolvimento
+
+### Fase A — publicação sem travar e login
+- **App roda de uma cópia local:** aberto pelo atalho da rede, o app copia o próprio .exe para
+  `%LOCALAPPDATA%\GestaoNovosDesenvolvimentos\versoes` e reabre por ela (mantém as 2 últimas versões). O .exe da
+  rede fica preso só durante a abertura, e a publicação de uma versão nova não depende mais de todos fecharem.
+  Banco, anexos e controle de atualização continuam na pasta da rede.
+- **Apps desatualizados fecham sozinhos:** o script de publicação grava `versao-publicada.json`; apps de versão
+  anterior mostram a contagem regressiva e fecham 5 minutos depois da publicação.
+- **Trava do banco:** uma versão antiga não abre (nem continua gravando) num banco já atualizado por uma versão
+  mais nova. Antes, a versão antiga seguia gravando normalmente.
+- **Tela de login parada:** sem ninguém logado por 30 minutos, o app fecha.
+- **Script de publicação:** executável preso não cancela mais a publicação (fica na pasta e sai na próxima);
+  apps 0.13.0+ abertos só geram aviso. Nova opção `-IgnorarAppsAbertos`.
+- **Login:** alternância "Entrar com senha" / "Entrar com PIN", "Esqueci minha senha" (código de 6 dígitos no
+  e-mail cadastrado, válido por 15 min, 5 tentativas, só o hash fica no banco — migração 0060) e "Primeiro
+  acesso" como botão próprio. Toda tela secundária tem "Voltar ao login".
+
 ## 0.12.0 — 30/11/2026
 
 ### Novidades
@@ -11,6 +29,117 @@
   PC antes do envio (sem duplicidade), uma falha é tentada de novo com espera crescente (5, 10, 20, 40 min) e,
   depois de 5 tentativas, o e-mail fica marcado com erro. Os relatórios de pendências (AVs, SDs e projetos)
   chegam nas próximas versões.
+- **Tela de login:** a tela de criar PIN ganhou o botão "Voltar ao login", que volta ao formulário completo.
+
+## 0.11.0 — 30/11/2026
+
+### Novidades
+- **Investimentos (Eng. Produto):** botão "Remover não utilizados" tira os itens sem valor (vazio ou zero).
+- **Embalagem na estrutura:** informe a quantidade de embalagens, a quantidade de peças e a unidade da embalagem;
+  a estrutura recebe embalagens ÷ peças (2 cx para 100 peças = 0,02 cx por peça). Embalagens antigas valem 1
+  (migração 0058, também na estrutura do Portfólio).
+
+## 0.10.0 — 30/11/2026
+
+### Novidades
+- **Croqui por operação (Eng. Processo):** cada operação tem a própria imagem, à esquerda da linha (colar com
+  Ctrl+V, arrastar ou escolher arquivo). O croqui único da peça foi substituído: o que já existia passa para a
+  primeira operação do bloco (migração 0057).
+- **Clonar de AV (abas Produto e Processo):** botão que abre a lista de AVs ("26-002 - Cliente - PN - Descrição",
+  com busca) e substitui o conteúdo da aba pelo da AV escolhida; só grava ao salvar a aba.
+  - Produto: estrutura, textos e checklist, item similar, investimentos e desenhos anexados (os anexos são
+    copiados na hora e os que a AV já tinha continuam).
+  - Processo: prazo de produção, operações de cada peça com investimentos e croquis. As peças casam pela
+    Estrutura de Produto (clone o Produto antes, se as peças forem as mesmas).
+- **Barra da sequência de operações (Eng. Processo):** botões com nomes mais claros e um texto curto de apoio
+  embaixo de cada um — "Guardar como modelo", "Usar modelo da família", "Copiar de item existente" (antes
+  "Template item similar") e "Atualizar eficiências". O seletor passa a se chamar "Peça de destino".
+
+## 0.9.1 — 27/11/2026
+
+### Novidades
+- **Famílias na aba Comercial:** novas opções Espalhador e Tubo Sede; "Base" passa a se chamar "Base de
+  Queimador" (AVs e itens de portfólio já gravados com "Base" são renomeados na primeira abertura).
+
+## 0.9.0 — 27/11/2026
+
+### Novidades
+- **Equipe padrão ao abrir AV:** áreas deixadas em branco recebem o padrão — Comercial = quem abriu a AV;
+  PCP = Thiago; Mapa de Custo = André Navarro; Eng. Produto = Gleidson se a linha for Fogões, Érico nas demais
+  (aplicado quando a linha é escolhida, sem sobrescrever escolha manual). Pessoa não encontrada pelo nome
+  (ou nome ambíguo) deixa a área em branco.
+- **Item similar (aba Produto):** no bloco de anexos, checkbox "Item similar" com uma ou mais linhas para
+  indicar os itens parecidos. A aba Eng. Processo mostra o aviso com a lista para puxar as operações deles.
+
+### Correções
+- **Atualização do sistema sem saída:** depois do prazo (fase bloqueada) o administrador logado não tem mais o
+  app fechado sozinho e ganha o botão "Cancelar atualização" (no aviso e no painel da tela inicial), que libera
+  todos os apps. Os demais usuários continuam sendo fechados.
+- **Equipe por área:** o painel passa a mostrar na hora a pessoa designada pelo servidor (ex.: Eng. Produto ao
+  salvar a linha), sem precisar reabrir a AV.
+
+## 0.8.2 — 25/11/2026
+
+### Correções
+- **Aba Comercial da AV:** todos os usuários com a competência Comercial passam a editar a aba inteira
+  (inclusive anexar desenhos), e não só a pessoa designada na AV. As demais abas seguem só para o responsável.
+
+## 0.8.1 — 25/11/2026
+
+### Novidades
+- **Login com usuário e PIN de 4 dígitos:** o PIN numérico substitui a senha na tela de login, no cadastro de
+  usuários e em Meu perfil. Quem ainda tem uma senha antiga entra normalmente com ela e pode trocá-la por um PIN
+  em Meu perfil. O acesso rápido (sem PIN) continua só para o usuário `erico`.
+- **Resetar PIN (Usuários):** novo botão na linha do usuário. O PIN atual deixa de valer e, no próximo login,
+  a pessoa só cria um PIN novo (o e-mail é mantido). Substitui o checkbox "Exigir novo primeiro acesso" do
+  modal de edição. Não vale para a própria conta (use "Trocar meu PIN").
+- **Versão na barra de título:** o número da versão (ex.: v0.8.0) aparece ao lado do nome do aplicativo, inclusive na tela de login.
+- **Atalho na publicação:** o `npm run publicar` cria/atualiza `Gestão de Novos Desenvolvimentos.lnk` em `E:\COMERCIAL - AV`, apontando para a versão recém-publicada.
+- **Publicação com a versão no nome:** o executável de produção passa a se chamar `APP Gestao Novos Desenvolvimentos - X.Y.Z.exe`.
+  O `npm run publicar` move o anterior para `Versões anteriores` e não apaga mais nenhuma versão guardada.
+- **Script de limpeza `scripts/limpar-avs-e-sds.mjs`:** apaga todas as AVs e SDs (inclusive as de histórico) e
+  preserva os Projetos. Simula por padrão; com `--executar` faz backup do banco e move os anexos para `backups/`.
+
+## 0.8.0 — 18/11/2026
+
+### Novidades
+- **Eng. Processo no formato do "Descritivo de Processo":** a aba ganhou um **bloco por peça**.
+  - Os componentes e subconjuntos vêm da **Estrutura de Produto** (Eng. Produto); a **montagem final** fica por último.
+    Sem estrutura, há um bloco só (a peça da AV).
+  - Cabeçalho do bloco: código do cliente, **código Ferkoda** (editável) e indicadores: operações, operadores,
+    **gargalo** (menor pç/h OEE e a máquina) e investimento da peça. O bloco pode ser recolhido.
+  - **Croqui** à esquerda: clique na área e cole o print do desenho (Ctrl+V), arraste ou escolha a imagem. Clique
+    para ampliar.
+  - A sequência é uma **tabela no estilo do Excel**: cabeçalho azul, colunas fixas (OP, operação, máquina, setor,
+    operadores, pç/h a 100%, eficiência % e **pç/h OEE** = pç/h × eficiência), faixas alternadas por operação e
+    grade em cinza claro. Embaixo de cada operação, na mesma faixa, ficam os investimentos dela. Enter desce para
+    a mesma coluna da operação seguinte; setas sobem e descem a operação. O gargalo ganha uma barra vermelha.
+  - **Investimentos por operação:** acessórios/layout (inclui embalagens e adequação de fábrica), ferramental,
+    máquina/equipamento e dispositivo de controle, cada um com valor, descrição e **pago pela Ferkoda ou pelo
+    cliente**. Sem valor = existente.
+  - **Resumo de investimentos da AV:** categoria × Ferkoda/Cliente e total de operadores. Entra no Resumo da AV e
+    nos relatórios (Ferkoda = capex, Cliente = cliente).
+- **Barra de templates:** **Salvar template**, **Templates por família** e **Template item similar**, aplicados à
+  peça escolhida em "Peça para templates e item similar".
+  - **Template item similar:** busca pelo código Ferkoda ou do cliente a **folha de processo no SAFER** e as **AVs
+    anteriores** do app; mostra as operações e carrega na peça (substituir ou acrescentar). Os investimentos não vêm
+    junto.
+  - **Auto-sugestão** enquanto digita: lista "CÓDIGO - Descrição" (ex.: D23295 - VENTURI XYZ), com a origem (SAFER
+    ou AV anterior), e completa o final do código no próprio campo. Setas escolhem, Enter ou Tab aceitam e já
+    mostram as operações; Esc fecha. A lista do SAFER é lida uma vez e fica guardada por 10 minutos.
+- **Atualizar eficiências:** busca no SAFER a **eficiência de custo vigente** de cada máquina (selo "SAFER" na
+  operação; digitar outro valor troca para manual).
+- **Configurações (menu das AVs) → SAFER (administrador):** caminhos dos bancos `bdFolhaProcesso.mdb` e
+  `bdProduto.mdb`. Já vem com os caminhos de rede do servidor. O app **só lê** o SAFER (conexão somente leitura,
+  compartilhada).
+
+### Observações
+- Cada computador precisa do driver do Access de 64 bits (Microsoft Access Database Engine) para consultar o SAFER.
+  Sem ele, a busca mostra o aviso e continua trazendo as AVs anteriores.
+- AVs com investimentos no formato anterior (por categoria) continuam somando no Resumo e mostram a lista no fim da
+  aba, com o botão para descartá-la depois de lançar os valores nas operações.
+- O Mapa de Custo e o PCP continuam trazendo as operações da Eng. Processo (todas as peças, na ordem dos blocos) com
+  a pç/h a 100%.
 
 ## 0.7.2 — 18/11/2026
 

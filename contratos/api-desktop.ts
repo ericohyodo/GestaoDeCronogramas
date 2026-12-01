@@ -42,6 +42,12 @@ import type {
   AtualizarSecaoCustoEntrada,
   AtualizarSecaoPcpEntrada,
   AtualizarSecaoProcessoEntrada,
+  BuscaItemSimilarDTO,
+  BuscarItemSimilarEntrada,
+  EficienciaMaquinaDTO,
+  RoteiroSaferDTO,
+  SaferConfigDTO,
+  SugestoesItemSimilarDTO,
   AtualizarSecaoProdutoEntrada,
   AvDetalheDTO,
   AvResumoDTO,
@@ -72,6 +78,7 @@ import type {
   SecaoProcessoDTO,
   SecaoProdutoDTO,
   SelecionarEAnexarEntrada,
+  CopiarAnexosDeOutraAvEntrada,
   TemplateAvDTO,
   TemplateAvEntrada,
   TipoTemplateAvDTO,
@@ -111,7 +118,10 @@ import type {
   ConcluirPrimeiroAcessoEntrada,
   EntrarEntrada,
   PrimeiroAcessoEntrada,
+  RedefinirPorCodigoEntrada,
   SessaoDTO,
+  SolicitarCodigoEntrada,
+  SolicitarCodigoSaida,
   UsuarioDTO,
   UsuarioOnlineDTO,
 } from './sessao.contrato';
@@ -174,6 +184,8 @@ export interface ApiDesktop {
     primeiroAcesso(entrada: PrimeiroAcessoEntrada): Promise<Resultado<SessaoDTO>>;
     /** Usuário criado sem senha: cadastra e-mail, cria a senha e entra. */
     concluirPrimeiroAcesso(entrada: ConcluirPrimeiroAcessoEntrada): Promise<Resultado<SessaoDTO>>;
+    solicitarCodigo(entrada: SolicitarCodigoEntrada): Promise<Resultado<SolicitarCodigoSaida>>;
+    redefinirPorCodigo(entrada: RedefinirPorCodigoEntrada): Promise<Resultado<SessaoDTO>>;
   };
   usuarios: {
     listar(): Promise<Resultado<UsuarioDTO[]>>;
@@ -279,6 +291,18 @@ export interface ApiDesktop {
     salvarSecaoProduto(entrada: AtualizarSecaoProdutoEntrada): Promise<Resultado<SecaoProdutoDTO>>;
     obterSecaoProcesso(avId: string): Promise<Resultado<SecaoProcessoDTO>>;
     salvarSecaoProcesso(entrada: AtualizarSecaoProcessoEntrada): Promise<Resultado<SecaoProcessoDTO>>;
+    /** Onde ficam os bancos do SAFER (Access, só leitura). */
+    obterSaferConfig(): Promise<Resultado<SaferConfigDTO>>;
+    /** Só administrador; os arquivos precisam existir. */
+    salvarSaferConfig(entrada: SaferConfigDTO): Promise<Resultado<SaferConfigDTO>>;
+    /** Itens com sequência de operações pelo código (SAFER e AVs anteriores). */
+    buscarItemSimilar(entrada: BuscarItemSimilarEntrada): Promise<Resultado<BuscaItemSimilarDTO>>;
+    /** Itens para a auto-sugestão do campo do item similar (SAFER em cache por 10 min + AVs anteriores). */
+    listarSugestoesItemSimilar(entrada: { avId?: string | null }): Promise<Resultado<SugestoesItemSimilarDTO>>;
+    /** Sequência de operações de um item do SAFER, com eficiência de custo das máquinas. */
+    carregarRoteiroSafer(entrada: { cliente: string; codigo: string }): Promise<Resultado<RoteiroSaferDTO>>;
+    /** Eficiência de custo vigente das máquinas no SAFER. */
+    obterEficienciasSafer(maquinas: string[]): Promise<Resultado<EficienciaMaquinaDTO[]>>;
     /** Abre uma pasta (rede/local) no explorador de arquivos, ou uma URL no navegador padrão. */
     abrirCaminho(caminho: string): Promise<Resultado<null>>;
     /** Abre o seletor de arquivos do SO e devolve o caminho escolhido; `null` se o usuário cancelar. */
@@ -286,6 +310,7 @@ export interface ApiDesktop {
     listarAnexos(avId: string): Promise<Resultado<AnexoAvDTO[]>>;
     /** Abre o seletor de arquivos do SO; devolve null se o usuário cancelar. */
     selecionarEAnexar(entrada: SelecionarEAnexarEntrada): Promise<Resultado<AnexoAvDTO[] | null>>;
+    copiarAnexosDeOutraAv(entrada: CopiarAnexosDeOutraAvEntrada): Promise<Resultado<AnexoAvDTO[]>>;
     /** Lê o arquivo do disco e devolve o conteúdo em base64, para pré-visualização. */
     obterConteudoAnexo(anexoId: string): Promise<Resultado<ConteudoAnexoDTO>>;
     /** Abre o anexo no programa padrão do Windows (formatos sem pré-visualização, como TIFF). */

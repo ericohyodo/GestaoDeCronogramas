@@ -57,6 +57,8 @@ export interface AvResumoDTO {
   numero: string;
   cliente: string | null;
   descricao: string;
+  /** Código (PN) do cliente, da aba Comercial. */
+  codigo: string | null;
   complexidade: string | null;
   prazoCliente: string | null;
   etapaAtual: EtapaAvDTO;
@@ -339,6 +341,8 @@ export interface NoEstruturaDTO {
   unidade: string | null;
   /** Só embalagens: peças por embalagem; a quantidade é 1/peças. `null` = quantidade digitada à mão. */
   pecasPorEmbalagem: number | null;
+  /** Só embalagens: quantas embalagens levam as `pecasPorEmbalagem` peças (quantidade = embalagens/peças). `null` = 1. */
+  qtdEmbalagens: number | null;
 }
 
 /** `chave` identifica o item só dentro do envio; `paiChave` aponta para o pai (`null` na raiz). */
@@ -352,6 +356,8 @@ export interface NoEstruturaEntrada {
   unidade?: string | null;
   /** Só embalagens: quando informado, o servidor grava `quantidade = 1 / pecasPorEmbalagem`. */
   pecasPorEmbalagem?: number | null;
+  /** Só embalagens: quantidade de embalagens para as peças informadas (padrão 1). */
+  qtdEmbalagens?: number | null;
 }
 
 // --- Eng. Produto ---
@@ -393,6 +399,10 @@ export interface SecaoProdutoDTO {
   restricoesProjeto: string | null;
   infoComplementar: string | null;
   prazoPrototipoDias: number | null;
+  /** A peça é parecida com itens já existentes: a Eng. de Processo puxa as operações deles. */
+  itemSimilar: boolean | null;
+  /** Itens similares indicados pela Eng. de Produto (código/descrição), um por linha. */
+  itensSimilares: string[];
   /** Alta, Média ou Baixa (avaliada pela Engenharia de Produto). */
   complexidade: string | null;
   /** Estrutura do produto em árvore, em lista plana com o pai antes dos filhos. */
@@ -442,31 +452,92 @@ export interface AtualizarSecaoProdutoEntrada {
   restricoesProjeto?: string | null;
   infoComplementar?: string | null;
   prazoPrototipoDias?: number | null;
+  itemSimilar?: boolean | null;
+  itensSimilares?: string[];
   complexidade?: string | null;
   estrutura: NoEstruturaEntrada[];
   investimentos: InvestimentoEntrada[];
 }
 
-// --- Eng. Processo (só o que já dá pra adiantar; sequência de operações/máquinas fica pra depois) ---
+// --- Eng. Processo (formato do "Descritivo de Processo": blocos por peça, operações com investimentos) ---
+
+export const CATEGORIAS_INVESTIMENTO_OPERACAO = ['acessorios', 'ferramental', 'maquina', 'dispositivo'] as const;
+export type CategoriaInvestimentoOperacaoDTO = (typeof CATEGORIAS_INVESTIMENTO_OPERACAO)[number];
+
+export const PAGADORES_INVESTIMENTO = ['ferkoda', 'cliente'] as const;
+export type PagadorInvestimentoDTO = (typeof PAGADORES_INVESTIMENTO)[number];
+
+export type OrigemEficienciaDTO = 'safer' | 'manual';
+
+/** Bloco da peça principal / montagem final. */
+export const BLOCO_PROCESSO_RAIZ = 'raiz';
+
+/** Investimento de uma categoria dentro da operação. Valor `null` = existente. */
+export interface InvestimentoOperacaoDTO {
+  valor: number | null;
+  descricao: string | null;
+  pagoPor: PagadorInvestimentoDTO | null;
+}
 
 export interface OperacaoDTO {
   id: string;
+  /** Bloco (peça): `raiz` ou a chave do conjunto/componente da Estrutura de Produto. */
+  bloco: string;
   descricao: string;
   maquina: string | null;
+  setor: string | null;
+  qtdeOperadores: number | null;
+  /** Peças por hora a 100%. */
   pecasHora: number | null;
+  /** Eficiência em % (ex.: 72,87). */
+  eficiencia: number | null;
+  eficienciaOrigem: OrigemEficienciaDTO | null;
+  /** ISO da leitura no SAFER. */
+  eficienciaLidaEm: string | null;
+  investimentos: Record<CategoriaInvestimentoOperacaoDTO, InvestimentoOperacaoDTO>;
+  /** Croqui da operação como data URL (PNG, JPEG ou WEBP). */
+  croqui: string | null;
 }
 
 export interface OperacaoEntrada {
   descricao: string;
   maquina?: string | null;
   pecasHora?: number | null;
+  bloco?: string | null;
+  setor?: string | null;
+  qtdeOperadores?: number | null;
+  eficiencia?: number | null;
+  eficienciaOrigem?: OrigemEficienciaDTO | null;
+  eficienciaLidaEm?: string | null;
+  investimentos?: Partial<Record<CategoriaInvestimentoOperacaoDTO, Partial<InvestimentoOperacaoDTO> | null>> | null;
+  croqui?: string | null;
 }
+
+export interface BlocoProcessoDTO {
+  chave: string;
+  /** Código interno Ferkoda da peça (o código do cliente vem da AV ou da Estrutura de Produto). */
+  codigoFerkoda: string | null;
+  /** Croqui antigo da peça (antes do croqui por operação); mantido só para não perder dados. */
+  croqui: string | null;
+  /** De onde veio a sequência (ex.: "Item SUPORTE D27651 (SAFER, 18/11/2026)"). */
+  baseOrigem: string | null;
+}
+
+export type BlocoProcessoEntrada = BlocoProcessoDTO;
 
 export interface SecaoProcessoDTO {
   prazoProducaoDias: number | null;
-  /** Sequência de operações, na ordem em que acontecem. */
+  /** Blocos com dados próprios (código Ferkoda, croqui, origem). */
+  blocos: BlocoProcessoDTO[];
+  /** Sequência de operações de todos os blocos, na ordem em que acontecem dentro de cada bloco. */
   operacoes: OperacaoDTO[];
+  /** Investimentos por categoria do formato anterior (antes dos investimentos por operação). */
   investimentos: InvestimentoDTO[];
+  /**
+   * Investimentos das operações somados por categoria e por quem paga (Ferkoda → capex, Cliente → cliente).
+   * Só leitura: é o que entra no Resumo e nos relatórios.
+   */
+  investimentosPorOperacao: InvestimentoDTO[];
   atualizadoEm: string | null;
   /** Versão lida (gravação otimista): devolvida em `versaoEsperada` ao salvar. */
   versao: number;
@@ -477,8 +548,100 @@ export interface AtualizarSecaoProcessoEntrada {
   /** Versão que a tela leu; se outro usuário gravou depois, o salvamento é recusado. */
   versaoEsperada?: number | null;
   prazoProducaoDias?: number | null;
+  blocos?: BlocoProcessoEntrada[];
   operacoes: OperacaoEntrada[];
+  /** Investimentos do formato anterior que continuam valendo (lista vazia descarta). */
   investimentos: InvestimentoEntrada[];
+}
+
+// --- SAFER (consulta só leitura aos bancos Access da fábrica) ---
+
+/** Onde ficam os bancos do SAFER (administrador define em Configurações das AVs). */
+export interface SaferConfigDTO {
+  /** bdFolhaProcesso.mdb: folhas de processo, máquinas e eficiências. */
+  arquivoFolhaProcesso: string | null;
+  /** bdProduto.mdb: cadastro de produtos (código do cliente). */
+  arquivoProdutos: string | null;
+}
+
+/** Item com folha de processo no SAFER. */
+export interface ItemSaferDTO {
+  cliente: string;
+  codigo: string;
+  descricao: string | null;
+  codigoCliente: string | null;
+  quantidadeOperacoes: number;
+  /** ISO da última alteração da folha de processo. */
+  alteradoEm: string | null;
+}
+
+/** Item de uma AV anterior do app com sequência de operações. */
+export interface ItemSimilarAvDTO {
+  avId: string;
+  numero: string;
+  cliente: string | null;
+  descricao: string;
+  bloco: string;
+  /** Rótulo do bloco (código do componente ou "Peça principal"). */
+  rotuloBloco: string;
+  operacoes: OperacaoEntrada[];
+  atualizadoEm: string | null;
+}
+
+export interface BuscaItemSimilarDTO {
+  safer: ItemSaferDTO[];
+  /** Mensagem quando o SAFER não pôde ser consultado (a busca nas AVs continua valendo). */
+  erroSafer: string | null;
+  avs: ItemSimilarAvDTO[];
+}
+
+/** Sugestão do campo "Template item similar", mostrada como "CÓDIGO - Descrição". */
+export interface SugestaoItemDTO {
+  origem: 'safer' | 'av';
+  /** Código curto (ex.: D23295 ou A33127702). */
+  codigo: string;
+  descricao: string;
+  /** Cliente do item (SAFER) ou da AV. */
+  cliente: string | null;
+  /** Código do cliente (cadastro de produtos do SAFER), para achar o item por ele também. */
+  codigoCliente: string | null;
+  quantidadeOperacoes: number;
+  /** SAFER: código completo da folha de processo (ex.: "VENTURI D23295"), para carregar o roteiro. */
+  codigoSafer: string | null;
+  /** AV anterior: a peça e as operações dela. */
+  av: ItemSimilarAvDTO | null;
+}
+
+export interface SugestoesItemSimilarDTO {
+  safer: SugestaoItemDTO[];
+  /** Mensagem quando o SAFER não pôde ser lido (as sugestões das AVs continuam). */
+  erroSafer: string | null;
+  avs: SugestaoItemDTO[];
+}
+
+export interface BuscarItemSimilarEntrada {
+  termo: string;
+  /** AV aberta (fica fora do resultado). */
+  avId?: string | null;
+}
+
+export interface RoteiroSaferDTO {
+  item: ItemSaferDTO;
+  /** Operações já no formato da AV (eficiência do SAFER preenchida quando a máquina tem). */
+  operacoes: OperacaoEntrada[];
+  /** ISO da leitura. */
+  lidoEm: string;
+}
+
+export interface EficienciaMaquinaDTO {
+  /** Máquina como veio na pergunta. */
+  maquina: string;
+  /** Máquina como está no SAFER. */
+  maquinaSafer: string;
+  /** Eficiência de custo em %. */
+  eficiencia: number;
+  /** Mês de referência (AAAA-MM). */
+  referencia: string;
 }
 
 // --- Anexos (desenhos, PDFs, fotos) ---
@@ -497,6 +660,13 @@ export interface ConteudoAnexoDTO {
   nomeArquivo: string;
   tipoMime: string | null;
   base64: string;
+}
+
+/** Clonar de AV anterior: copia os anexos de uma seção da origem para a mesma seção do destino. */
+export interface CopiarAnexosDeOutraAvEntrada {
+  avIdDestino: string;
+  avIdOrigem: string;
+  secao: AreaAvDTO;
 }
 
 export interface SelecionarEAnexarEntrada {
