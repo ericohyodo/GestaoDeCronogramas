@@ -32,6 +32,8 @@ const api: ApiDesktop = {
     enviarTeste: (entrada) => invocar(CANAIS.email.enviarTeste, entrada),
     obterModelos: () => invocar(CANAIS.email.obterModelos),
     salvarModelos: (modelos) => invocar(CANAIS.email.salvarModelos, modelos),
+    listarLog: (entrada) => invocar(CANAIS.email.listarLog, entrada),
+    obterDoLog: (entrada) => invocar(CANAIS.email.obterDoLog, entrada),
   },
   notificacoes: {
     obterCaixa: () => invocar(CANAIS.notificacoes.obterCaixa),

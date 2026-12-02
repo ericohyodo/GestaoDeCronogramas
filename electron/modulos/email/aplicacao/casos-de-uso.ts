@@ -1,7 +1,12 @@
 // ─── Casos de uso do módulo E-mail (etapa 1: configuração, teste e fila de saída) ─────────────
 
 import {
+  type ConteudoDoEmailDTO,
+  type EmailDoLogDTO,
   type EnviarEmailDeTesteEntrada,
+  type ListarLogDeEmailsEntrada,
+  type ObterEmailDoLogEntrada,
+  type SegmentoEmailDTO,
   type EstadoEmailDTO,
   type ModeloDeTesteDTO,
   type SalvarConfiguracaoEmailEntrada,
@@ -10,9 +15,10 @@ import {
 import type { CasoDeUso } from '../../../nucleo/aplicacao/caso-de-uso';
 import type { GeradorDeId } from '../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../nucleo/aplicacao/portas/relogio';
-import { ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
+import { ErroDeDominio, ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
 import {
   type ConfiguracaoSmtp,
+  type EmailDoLog,
   ErroNoEnvioDeEmail,
   type FilaDeEmail,
   type MensagemDeEmail,
@@ -75,7 +81,7 @@ function paraDTO(config: ConfiguracaoSmtp | null, fila: { pendentes: number; com
 export class ObterEstadoEmail implements CasoDeUso<void, EstadoEmailDTO> {
   constructor(
     private readonly configuracao: RepositorioConfiguracaoEmail,
-    private readonly fila: FilaDeEmail,
+    private readonly fila: Pick<FilaDeEmail, 'contar'>,
   ) {}
 
   async executar(): Promise<EstadoEmailDTO> {
@@ -86,7 +92,7 @@ export class ObterEstadoEmail implements CasoDeUso<void, EstadoEmailDTO> {
 export class SalvarConfiguracaoEmail implements CasoDeUso<SalvarConfiguracaoEmailEntrada, EstadoEmailDTO> {
   constructor(
     private readonly configuracao: RepositorioConfiguracaoEmail,
-    private readonly fila: FilaDeEmail,
+    private readonly fila: Pick<FilaDeEmail, 'contar'>,
   ) {}
 
   /**
@@ -221,6 +227,8 @@ export function exemploDoModelo(modelo: Exclude<ModeloDeTesteDTO, 'conexao'>, ho
 export interface EnfileirarEmailEntrada {
   tipo: string;
   mensagem: MensagemDeEmail;
+  /** Quem recebe, para o log de enviados. */
+  usuarioId?: string | null;
 }
 
 /** Porta pública para os relatórios (etapas seguintes) colocarem e-mails na fila. */
@@ -232,7 +240,7 @@ export class EnfileirarEmail implements CasoDeUso<EnfileirarEmailEntrada, boolea
   ) {}
 
   /** @returns falso quando não sobra nenhum destinatário válido (nada é enfileirado) */
-  async executar({ tipo, mensagem }: EnfileirarEmailEntrada): Promise<boolean> {
+  async executar({ tipo, mensagem, usuarioId }: EnfileirarEmailEntrada): Promise<boolean> {
     const limpar = (lista: string[]) => [
       ...new Set(lista.map((e) => e.trim().toLowerCase()).filter(ehEmailValido)),
     ];
@@ -244,6 +252,7 @@ export class EnfileirarEmail implements CasoDeUso<EnfileirarEmailEntrada, boolea
       tipo,
       mensagem: { ...mensagem, para, copia },
       criadoEm: this.relogio.agora(),
+      usuarioId: usuarioId ?? null,
     });
     return true;
   }
@@ -288,5 +297,70 @@ export class DespacharFilaDeEmail implements CasoDeUso<void, number> {
       }
     }
     return enviados;
+  }
+}
+
+// ─── Log de e-mails enviados (um por segmento) ────────────────────────────────────────────────
+
+/** Quem está logado, para filtrar o log. */
+export interface UsuarioDoLog {
+  usuarioAtual(): { id: string; administrador: boolean } | null;
+}
+
+const LIMITE_PADRAO_DO_LOG = 200;
+const LIMITE_MAXIMO_DO_LOG = 500;
+
+/** Linha do log para a tela (datas em ISO, sem o HTML). */
+function paraLinhaDoLog(email: EmailDoLog): EmailDoLogDTO {
+  return {
+    id: email.id,
+    tipo: email.tipo,
+    assunto: email.assunto,
+    para: email.para,
+    status: email.status,
+    tentativas: email.tentativas,
+    ultimoErro: email.ultimoErro,
+    criadoEm: email.criadoEm.toISOString(),
+    enviadoEm: email.enviadoEm?.toISOString() ?? null,
+  };
+}
+
+/**
+ * Log de e-mails de um segmento. Administrador vê todos; os demais, só os enviados para si.
+ * AV e Projetos ficam em tabelas separadas, e cada módulo do menu lê só o seu segmento.
+ */
+export class ListarLogDeEmails implements CasoDeUso<ListarLogDeEmailsEntrada, EmailDoLogDTO[]> {
+  constructor(
+    private readonly filas: Record<SegmentoEmailDTO, FilaDeEmail>,
+    private readonly usuarios: UsuarioDoLog,
+  ) {}
+
+  /** @throws ErroDeDominio sem login */
+  async executar({ segmento, limite }: ListarLogDeEmailsEntrada): Promise<EmailDoLogDTO[]> {
+    const usuario = this.usuarios.usuarioAtual();
+    if (!usuario) throw new ErroDeDominio('NAO_AUTENTICADO', 'Faça login para continuar.');
+    const quantos = Math.min(Math.max(1, limite ?? LIMITE_PADRAO_DO_LOG), LIMITE_MAXIMO_DO_LOG);
+    const emails = await this.filas[segmento].listar({ usuarioId: usuario.administrador ? null : usuario.id, limite: quantos });
+    return emails.map(paraLinhaDoLog);
+  }
+}
+
+/** Um e-mail do log com o conteúdo, para ver como foi enviado (mesma regra de acesso da lista). */
+export class ObterEmailDoLog implements CasoDeUso<ObterEmailDoLogEntrada, ConteudoDoEmailDTO> {
+  constructor(
+    private readonly filas: Record<SegmentoEmailDTO, FilaDeEmail>,
+    private readonly usuarios: UsuarioDoLog,
+  ) {}
+
+  /** @throws ErroDeDominio sem login, sem acesso ou e-mail inexistente */
+  async executar({ segmento, id }: ObterEmailDoLogEntrada): Promise<ConteudoDoEmailDTO> {
+    const usuario = this.usuarios.usuarioAtual();
+    if (!usuario) throw new ErroDeDominio('NAO_AUTENTICADO', 'Faça login para continuar.');
+    const email = await this.filas[segmento].obter(id);
+    // Mesmo erro para "não existe" e "não é seu": não revela e-mails de outras pessoas.
+    if (!email || (!usuario.administrador && email.usuarioId !== usuario.id)) {
+      throw new ErroDeDominio('NAO_ENCONTRADO', 'E-mail não encontrado.');
+    }
+    return { ...paraLinhaDoLog(email), html: email.html ?? '' };
   }
 }

@@ -11,6 +11,7 @@ const ROTAS_DE_PROJETOS = [
   '/chat',
   '/instrucoes-ia',
   '/configuracoes',
+  '/emails',
 ];
 
 const correspondeA = (rota: string, prefixo: string) => rota === prefixo || rota.startsWith(`${prefixo}/`);

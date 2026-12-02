@@ -10,10 +10,13 @@ import {
   DespacharFilaDeEmail,
   EnfileirarEmail,
   EnviarEmailDeTeste,
+  ListarLogDeEmails,
+  ObterEmailDoLog,
   ObterEstadoEmail,
   SalvarConfiguracaoEmail,
+  type UsuarioDoLog,
 } from './aplicacao/casos-de-uso';
-import type { MensagemDeEmail, TransporteDeEmail } from './aplicacao/portas';
+import { type MensagemDeEmail, SEGMENTOS_EMAIL, type SegmentoEmailDTO, type TransporteDeEmail } from './aplicacao/portas';
 import {
   type ContatosDosUsuarios,
   EnviarResumoDiario,
@@ -38,11 +41,14 @@ export interface DependenciasModuloEmail {
   contatos: ContatosDosUsuarios;
   /** Pendências do resumo diário; ligada depois (AVs e tarefas são montadas depois do e-mail). */
   fonteDePendencias: () => FonteDePendencias | null;
+  /** Quem está logado (log de e-mails: admin vê todos, os demais só os próprios). */
+  usuarios: UsuarioDoLog;
 }
 
 export interface ModuloEmail {
   comandos: {
-    enfileirar: EnfileirarEmail;
+    /** Fila de cada segmento (AV e Projetos têm tabelas e logs separados). */
+    enfileirar: Record<SegmentoEmailDTO, EnfileirarEmail>;
     /**
      * Envia na hora, fora da fila (e-mails de segurança, como o código de "esqueci minha senha"). Vale mesmo
      * com os envios automáticos desligados.
@@ -64,26 +70,50 @@ export interface ModuloEmail {
   };
 }
 
+/** Monta um objeto por segmento (AV e Projetos). */
+function porSegmento<T>(criar: (segmento: SegmentoEmailDTO) => T): Record<SegmentoEmailDTO, T> {
+  return Object.fromEntries(SEGMENTOS_EMAIL.map((segmento) => [segmento, criar(segmento)])) as Record<SegmentoEmailDTO, T>;
+}
+
 export function montarModuloEmail(deps: DependenciasModuloEmail): ModuloEmail {
   const configuracao = new ConfiguracaoEmailSqlite(deps.db);
-  const fila = new FilaEmailSqlite(deps.db);
+  const filas = porSegmento((segmento) => new FilaEmailSqlite(deps.db, segmento));
   const transporte = deps.transporte ?? new TransporteSmtp();
   // Identifica esta instância do app nas reservas da fila.
   const instancia = deps.geradorDeId.gerar();
 
   const modelos = new ModelosAtivosSqlite(deps.db);
-  const eventos = new FilaDeEventosSqlite(deps.db);
+  const eventos = porSegmento((segmento) => new FilaDeEventosSqlite(deps.db, segmento));
+  // A tela de Configurações vê a soma das duas filas.
+  const filasSomadas = {
+    async contar() {
+      const [av, projetos] = await Promise.all([filas.av.contar(), filas.projetos.contar()]);
+      return { pendentes: av.pendentes + projetos.pendentes, comErro: av.comErro + projetos.comErro };
+    },
+  };
   registrarIpcEmail(deps.ipc, {
-    obterEstado: new ObterEstadoEmail(configuracao, fila),
-    salvar: new SalvarConfiguracaoEmail(configuracao, fila),
+    obterEstado: new ObterEstadoEmail(configuracao, filasSomadas),
+    salvar: new SalvarConfiguracaoEmail(configuracao, filasSomadas),
     enviarTeste: new EnviarEmailDeTeste(configuracao, transporte, deps.relogio),
     modelos,
+    listarLog: new ListarLogDeEmails(filas, deps.usuarios),
+    obterDoLog: new ObterEmailDoLog(filas, deps.usuarios),
   });
-  const enfileirar = new EnfileirarEmail(fila, deps.relogio, deps.geradorDeId);
+  const enfileirar = porSegmento((segmento) => new EnfileirarEmail(filas[segmento], deps.relogio, deps.geradorDeId));
   const registrarEvento = new RegistrarEventoDeEmail(eventos, modelos, deps.relogio, deps.geradorDeId);
-  const processarAvisos = new ProcessarAvisosPorEmail(configuracao, eventos, deps.contatos, enfileirar, deps.relogio, deps.geradorDeId);
-
-  const despachar = new DespacharFilaDeEmail(configuracao, fila, transporte, deps.relogio, instancia);
+  const processarAvisos = porSegmento(
+    (segmento) =>
+      new ProcessarAvisosPorEmail(segmento, configuracao, eventos[segmento], deps.contatos, enfileirar[segmento], deps.relogio, deps.geradorDeId),
+  );
+  const despachar = porSegmento(
+    (segmento) => new DespacharFilaDeEmail(configuracao, filas[segmento], transporte, deps.relogio, instancia),
+  );
+  /** Roda a rotina nos dois segmentos (um após o outro) e soma o resultado. */
+  const nosDois = async (rodar: (segmento: SegmentoEmailDTO) => Promise<number>) => {
+    let total = 0;
+    for (const segmento of SEGMENTOS_EMAIL) total += await rodar(segmento);
+    return total;
+  };
   return {
     comandos: {
       enfileirar,
@@ -96,12 +126,24 @@ export function montarModuloEmail(deps: DependenciasModuloEmail): ModuloEmail {
       },
     },
     rotinas: {
-      despachar: () => despachar.executar(),
-      processarAvisos: () => processarAvisos.executar(),
+      despachar: () => nosDois((segmento) => despachar[segmento].executar()),
+      processarAvisos: () => nosDois((segmento) => processarAvisos[segmento].executar()),
       resumoDiario: async () => {
         const fonte = deps.fonteDePendencias();
         if (!fonte) return 0;
-        return new EnviarResumoDiario(configuracao, modelos, eventos, fonte, deps.contatos, enfileirar, deps.relogio, instancia).executar();
+        return nosDois((segmento) =>
+          new EnviarResumoDiario(
+            segmento,
+            configuracao,
+            modelos,
+            eventos[segmento],
+            fonte,
+            deps.contatos,
+            enfileirar[segmento],
+            deps.relogio,
+            instancia,
+          ).executar(),
+        );
       },
     },
   };

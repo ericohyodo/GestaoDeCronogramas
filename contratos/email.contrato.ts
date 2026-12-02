@@ -56,3 +56,41 @@ export interface EnviarEmailDeTesteEntrada {
   /** Padrão: `conexao`. */
   modelo?: ModeloDeTesteDTO;
 }
+
+// ── Log de e-mails enviados (um por módulo) ───────────────────────────────────────────────────────
+
+/** Segmento do e-mail: AV (AVs e SDs) ou Projetos (atividades dos cronogramas). Filas e logs separados. */
+export const SEGMENTOS_EMAIL = ['av', 'projetos'] as const;
+export type SegmentoEmailDTO = (typeof SEGMENTOS_EMAIL)[number];
+
+export type StatusEmailDTO = 'pendente' | 'enviando' | 'enviado' | 'erro';
+
+/** Linha do log: o administrador vê todos; os demais, só os e-mails enviados para si. */
+export interface EmailDoLogDTO {
+  id: string;
+  /** `avisos`, `resumo_diario`… */
+  tipo: string;
+  assunto: string;
+  para: string[];
+  status: StatusEmailDTO;
+  tentativas: number;
+  ultimoErro: string | null;
+  criadoEm: string;
+  enviadoEm: string | null;
+}
+
+export interface ListarLogDeEmailsEntrada {
+  segmento: SegmentoEmailDTO;
+  /** Padrão 200, máximo 500. */
+  limite?: number;
+}
+
+export interface ObterEmailDoLogEntrada {
+  segmento: SegmentoEmailDTO;
+  id: string;
+}
+
+/** Conteúdo para ver o e-mail como foi enviado. */
+export interface ConteudoDoEmailDTO extends EmailDoLogDTO {
+  html: string;
+}

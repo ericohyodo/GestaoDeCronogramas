@@ -1,5 +1,26 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.13.4 — em desenvolvimento
+
+### Novidades
+- **E-mails de AV e de Projetos separados:** cada segmento tem fila de saída, avisos e controle do resumo
+  diário em tabelas próprias no banco (migração 0065: `email_saida_av`/`_projetos`, `email_eventos_av`/
+  `_projetos`, `email_resumo_diario_av`/`_projetos`). A pessoa passa a receber um e-mail de AVs (AVs, SDs e
+  propostas) e outro de Projetos (atividades), com assunto iniciado por "[AVs]" ou "[Projetos]"; o resumo das
+  7h00 também sai separado e só quando há pendência daquele segmento. Liga/desliga dos modelos continua único.
+  Avisos e e-mails ainda na fila no momento da atualização são movidos para o segmento certo; o histórico
+  antigo fica nas tabelas `email_saida`/`email_eventos`.
+- **Menu lateral → "E-mails enviados":** no módulo Gestão AVs (`/avs/emails`) só os e-mails de AV; no módulo
+  Gestão de Projetos (`/emails`) só os de atividades de projeto. O administrador vê todos, com destinatário;
+  os demais veem só os enviados para si. Mostra situação (enviado, na fila, erro com o motivo) e abre o e-mail
+  como foi enviado.
+
+### Correções
+- **Estrutura do produto → quantidade com 3 casas:** o campo Quantidade do modal "Editar item"/"Adicionar item"
+  e o da árvore aceitam vírgula ou ponto, até 3 casas, e mostram sempre 3 casas ("0,065 kg", "1,000 un"). O
+  campo numérico antigo dependia do idioma do navegador para entender a vírgula, e os gramas podiam sumir.
+  Embalagens calculadas (1/30) continuam guardadas com o valor exato; só a exibição usa 3 casas.
+
 ## 0.13.3 — 02/12/2026
 
 ### Novidades

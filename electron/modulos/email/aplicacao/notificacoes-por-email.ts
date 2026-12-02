@@ -1,9 +1,11 @@
 // =====================================================================================================
 // Notificações por e-mail (etapa 2): avisos do app que viram e-mail, agrupados em 30 min por pessoa, e o
 // resumo diário das pendências (segunda a sexta, 7h00). Vários PCs rodam as rotinas; o banco garante que
-// cada lote e cada resumo do dia saem uma vez só.
+// cada lote e cada resumo do dia saem uma vez só. AV (AVs/SDs) e Projetos (tarefas) são segmentos separados:
+// filas, e-mails e logs próprios (decisão de 02/12/2026).
 // =====================================================================================================
 
+import type { SegmentoEmailDTO } from '@contratos/email.contrato';
 import type { CasoDeUso } from '../../../nucleo/aplicacao/caso-de-uso';
 import type { GeradorDeId } from '../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../nucleo/aplicacao/portas/relogio';
@@ -22,6 +24,26 @@ export const JANELA_DOS_AVISOS_MS = 30 * 60_000;
 /** Resumo diário: a partir das 7h00 (hora local), de segunda a sexta, até o meio-dia. */
 export const HORA_DO_RESUMO = 7;
 const HORA_LIMITE_DO_RESUMO = 12;
+
+/** Segmento pelo tipo da notificação: `tarefa.*` é de Projetos; o resto (AV, SD, proposta) é de AV. */
+export function segmentoDoTipo(tipo: string): SegmentoEmailDTO {
+  return tipo.startsWith('tarefa.') ? 'projetos' : 'av';
+}
+
+/** Prefixo do assunto, para a pessoa separar os e-mails na caixa de entrada. */
+export const PREFIXO_DO_SEGMENTO: Record<SegmentoEmailDTO, string> = { av: '[AVs]', projetos: '[Projetos]' };
+
+/**
+ * Só as pendências do segmento (o resumo de AV não mostra tarefas, e vice-versa).
+ * @returns `null` quando não sobra nenhuma
+ */
+export function pendenciasDoSegmento(pendencias: PendenciasDoUsuario, segmento: SegmentoEmailDTO): PendenciasDoUsuario | null {
+  const filtradas =
+    segmento === 'av'
+      ? { avs: pendencias.avs, tarefas: [], aprovacoes: pendencias.aprovacoes }
+      : { avs: [], tarefas: pendencias.tarefas, aprovacoes: [] };
+  return filtradas.avs.length + filtradas.tarefas.length + filtradas.aprovacoes.length === 0 ? null : filtradas;
+}
 
 export const MODELOS_DE_EMAIL = ['atribuicao', 'prazos', 'resumo_diario'] as const;
 export type ModeloDeEmail = (typeof MODELOS_DE_EMAIL)[number];
@@ -95,7 +117,7 @@ const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? nome;
 /** Recebe as notificações do app (decorando o Notificador) e guarda as que viram e-mail. */
 export class RegistrarEventoDeEmail {
   constructor(
-    private readonly fila: FilaDeEventosDeEmail,
+    private readonly filas: Record<SegmentoEmailDTO, FilaDeEventosDeEmail>,
     private readonly modelos: ModelosAtivos,
     private readonly relogio: Relogio,
     private readonly geradorDeId: GeradorDeId,
@@ -107,8 +129,9 @@ export class RegistrarEventoDeEmail {
     if (!regra || destinatarios.length === 0) return;
     if (!(await this.modelos.obter())[MODELO_DA_CATEGORIA[regra.categoria]]) return;
     const agora = this.relogio.agora();
+    const fila = this.filas[segmentoDoTipo(entrada.tipo)];
     for (const usuarioId of destinatarios) {
-      await this.fila.registrar({
+      await fila.registrar({
         id: this.geradorDeId.gerar(),
         usuarioId,
         categoria: regra.categoria,
@@ -123,9 +146,10 @@ export class RegistrarEventoDeEmail {
   }
 }
 
-/** Rotina (a cada minuto): junta os avisos de cada pessoa da janela de 30 min num e-mail. */
+/** Rotina (a cada minuto): junta os avisos de cada pessoa da janela de 30 min num e-mail (um por segmento). */
 export class ProcessarAvisosPorEmail implements CasoDeUso<void, number> {
   constructor(
+    private readonly segmento: SegmentoEmailDTO,
     private readonly configuracao: RepositorioConfiguracaoEmail,
     private readonly fila: FilaDeEventosDeEmail,
     private readonly contatos: ContatosDosUsuarios,
@@ -148,15 +172,18 @@ export class ProcessarAvisosPorEmail implements CasoDeUso<void, number> {
         lote.eventos.map((e) => ({ categoria: e.categoria, titulo: e.titulo, mensagem: e.mensagem, situacao: e.situacao ?? undefined })),
         agora,
       );
-      if (await this.enfileirar.executar({ tipo: 'avisos', mensagem: { para: [contato.email], copia: [], ...email } })) enfileirados++;
+      const assunto = `${PREFIXO_DO_SEGMENTO[this.segmento]} ${email.assunto}`;
+      const mensagem = { para: [contato.email], copia: [], ...email, assunto };
+      if (await this.enfileirar.executar({ tipo: 'avisos', mensagem, usuarioId: lote.usuarioId })) enfileirados++;
     }
     return enfileirados;
   }
 }
 
-/** Rotina (a cada minuto): de segunda a sexta, a partir das 7h00, um PC gera o resumo do dia para todos. */
+/** Rotina (a cada minuto): de segunda a sexta, a partir das 7h00, um PC gera o resumo do dia do segmento para todos. */
 export class EnviarResumoDiario implements CasoDeUso<void, number> {
   constructor(
+    private readonly segmento: SegmentoEmailDTO,
     private readonly configuracao: RepositorioConfiguracaoEmail,
     private readonly modelos: ModelosAtivos,
     private readonly fila: FilaDeEventosDeEmail,
@@ -178,12 +205,15 @@ export class EnviarResumoDiario implements CasoDeUso<void, number> {
     if (!(await this.fila.reservarResumoDoDia(dia, this.instancia, agora))) return 0;
 
     let enfileirados = 0;
-    for (const [usuarioId, pendencias] of await this.fonte.doDia(dia)) {
-      if (pendencias.avs.length + pendencias.tarefas.length + pendencias.aprovacoes.length === 0) continue;
+    for (const [usuarioId, todas] of await this.fonte.doDia(dia)) {
+      const pendencias = pendenciasDoSegmento(todas, this.segmento);
+      if (!pendencias) continue;
       const contato = await this.contatos.contato(usuarioId);
       if (!contato?.ativo || !contato.email) continue;
       const email = emailResumoDiario(primeiroNome(contato.nome), pendencias, agora);
-      if (await this.enfileirar.executar({ tipo: 'resumo_diario', mensagem: { para: [contato.email], copia: [], ...email } })) enfileirados++;
+      const assunto = `${PREFIXO_DO_SEGMENTO[this.segmento]} ${email.assunto}`;
+      const mensagem = { para: [contato.email], copia: [], ...email, assunto };
+      if (await this.enfileirar.executar({ tipo: 'resumo_diario', mensagem, usuarioId })) enfileirados++;
     }
     return enfileirados;
   }

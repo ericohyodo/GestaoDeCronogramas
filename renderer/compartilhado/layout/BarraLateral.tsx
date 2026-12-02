@@ -9,6 +9,7 @@ import {
   FileClock,
   FileText,
   Inbox,
+  Mail,
   Package,
   PackageCheck,
   GraduationCap,
@@ -74,6 +75,8 @@ export const NAV_PROJETOS: NavegacaoLateral = {
     { rotulo: 'Usuários', icone: UserCog, href: '/usuarios/', rotas: ['/usuarios'], permissao: 'administracao' },
     { rotulo: 'Relatórios', icone: BarChart3, href: '/relatorios/', rotas: ['/relatorios'] },
     { rotulo: 'Análises', icone: FileClock, href: '/analises/', rotas: ['/analises'] },
+    // Log dos e-mails de atividades de projeto (os de AV ficam no menu de AVs).
+    { rotulo: 'E-mails enviados', icone: Mail, href: '/emails/', rotas: ['/emails'] },
     { rotulo: 'Chat com IA', icone: MessageSquareText, href: '/chat/', rotas: ['/chat'] },
     {
       rotulo: 'Instruções da IA',
@@ -105,6 +108,8 @@ export const NAV_AVS: NavegacaoLateral = {
     // Relatórios, análises, chat, instruções e configurações da IA são próprios do módulo de AVs.
     { rotulo: 'Relatórios', icone: BarChart3, href: '/avs/relatorios/', rotas: ['/avs/relatorios'] },
     { rotulo: 'Análises', icone: FileClock, href: '/avs/analises/', rotas: ['/avs/analises'] },
+    // Log dos e-mails de AVs/SDs (os de projetos ficam no menu de Projetos).
+    { rotulo: 'E-mails enviados', icone: Mail, href: '/avs/emails/', rotas: ['/avs/emails'] },
     { rotulo: 'Chat com IA', icone: MessageSquareText, href: '/avs/chat/', rotas: ['/avs/chat'] },
     {
       rotulo: 'Instruções da IA',

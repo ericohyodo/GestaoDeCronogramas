@@ -1,6 +1,7 @@
-/** Fase D (0.13.0): avisos por e-mail agrupados em 30 min, resumo diário das 7h00 e modelos ligáveis. */
+/** Fase D (0.13.0): avisos por e-mail agrupados em 30 min, resumo diário das 7h00 e modelos ligáveis.
+ *  0.13.4: AV e Projetos em filas, e-mails e logs separados. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { EnfileirarEmail, SalvarConfiguracaoEmail } from '../../electron/modulos/email/aplicacao/casos-de-uso';
+import { EnfileirarEmail, ListarLogDeEmails, ObterEmailDoLog, SalvarConfiguracaoEmail } from '../../electron/modulos/email/aplicacao/casos-de-uso';
 import { emailDeAvisos, emailResumoDiario, type PendenciasDoUsuario } from '../../electron/modulos/email/aplicacao/modelos';
 import {
   type ContatosDosUsuarios,
@@ -20,10 +21,11 @@ import { MIGRACOES } from '../dubles/migracoes-de-teste';
 describe('notificações por e-mail', () => {
   let db: BancoDeDados;
   let relogio: RelogioFixo;
-  let eventos: FilaDeEventosSqlite;
+  let eventos: Record<'av' | 'projetos', FilaDeEventosSqlite>;
+  let filas: Record<'av' | 'projetos', FilaEmailSqlite>;
   let modelos: ModelosAtivosSqlite;
   let configuracao: ConfiguracaoEmailSqlite;
-  let enfileirar: EnfileirarEmail;
+  let enfileirar: Record<'av' | 'projetos', EnfileirarEmail>;
   const ids = new GeradorDeIdSequencial('e');
   const contatos: ContatosDosUsuarios = {
     contato: async (id) =>
@@ -32,8 +34,8 @@ describe('notificações por e-mail', () => {
         u2: { nome: 'Sem Email', email: null, ativo: true },
       })[id] ?? null,
   };
-  const saida = () =>
-    db.prepare('SELECT tipo, para, assunto, corpo_html AS html FROM email_saida ORDER BY criado_em').all() as {
+  const saida = (tabela = 'email_saida_av') =>
+    db.prepare(`SELECT tipo, para, assunto, corpo_html AS html FROM ${tabela} ORDER BY criado_em`).all() as {
       tipo: string;
       para: string;
       assunto: string;
@@ -50,21 +52,22 @@ describe('notificações por e-mail', () => {
     }
     // Segunda-feira, 07/12/2026, 10h00 (hora local).
     relogio = new RelogioFixo(new Date(2026, 11, 7, 10, 0));
-    eventos = new FilaDeEventosSqlite(db);
+    eventos = { av: new FilaDeEventosSqlite(db, 'av'), projetos: new FilaDeEventosSqlite(db, 'projetos') };
     modelos = new ModelosAtivosSqlite(db);
     configuracao = new ConfiguracaoEmailSqlite(db);
-    const fila = new FilaEmailSqlite(db);
-    await new SalvarConfiguracaoEmail(configuracao, fila).executar({
+    filas = { av: new FilaEmailSqlite(db, 'av'), projetos: new FilaEmailSqlite(db, 'projetos') };
+    await new SalvarConfiguracaoEmail(configuracao, filas.av).executar({
       ativo: true, servidor: 'smtp.exemplo.com', porta: 587, seguranca: 'starttls', remetente: 'app@exemplo.com',
       nomeRemetente: 'Gestão', usuario: '', senha: '',
     });
-    enfileirar = new EnfileirarEmail(fila, relogio, ids);
+    enfileirar = { av: new EnfileirarEmail(filas.av, relogio, ids), projetos: new EnfileirarEmail(filas.projetos, relogio, ids) };
   });
 
   afterEach(() => db.close());
 
   const registrar = () => new RegistrarEventoDeEmail(eventos, modelos, relogio, ids);
-  const processar = () => new ProcessarAvisosPorEmail(configuracao, eventos, contatos, enfileirar, relogio, ids);
+  const processar = (segmento: 'av' | 'projetos' = 'av') =>
+    new ProcessarAvisosPorEmail(segmento, configuracao, eventos[segmento], contatos, enfileirar[segmento], relogio, ids);
   const avancar = (minutos: number) => {
     relogio.instante = new Date(relogio.instante.getTime() + minutos * 60_000);
   };
@@ -81,7 +84,7 @@ describe('notificações por e-mail', () => {
     avancar(6);
     expect(await processar().executar()).toBe(1);
     const [email] = saida();
-    expect(email).toMatchObject({ tipo: 'avisos', para: 'leandro@ferkoda.com', assunto: '2 avisos — Gestão de Novos Desenvolvimentos' });
+    expect(email).toMatchObject({ tipo: 'avisos', para: 'leandro@ferkoda.com', assunto: '[AVs] 2 avisos — Gestão de Novos Desenvolvimentos' });
     expect(email?.html).toContain('Prazo em atraso');
     expect(email?.html).toContain('Novas atribuições');
     // Já reservado: não sai de novo.
@@ -103,7 +106,8 @@ describe('notificações por e-mail', () => {
       aprovacoes: [],
     };
     const fonte = { doDia: async () => new Map([['u1', pendencias], ['u2', pendencias]]) };
-    const resumo = (instancia: string) => new EnviarResumoDiario(configuracao, modelos, eventos, fonte, contatos, enfileirar, relogio, instancia);
+    const resumo = (instancia: string) =>
+      new EnviarResumoDiario('av', configuracao, modelos, eventos.av, fonte, contatos, enfileirar.av, relogio, instancia);
 
     relogio.instante = new Date(2026, 11, 7, 6, 59);
     expect(await resumo('pc1').executar()).toBe(0);
@@ -112,7 +116,48 @@ describe('notificações por e-mail', () => {
     expect(await resumo('pc2').executar()).toBe(0); // outro PC no mesmo dia
     relogio.instante = new Date(2026, 11, 12, 8, 0); // sábado
     expect(await resumo('pc1').executar()).toBe(0);
-    expect(saida()[0]).toMatchObject({ tipo: 'resumo_diario', assunto: 'Suas pendências de 07/12/2026 — 1 atrasada' });
+    expect(saida()[0]).toMatchObject({ tipo: 'resumo_diario', assunto: '[AVs] Suas pendências de 07/12/2026 — 1 atrasada' });
+  });
+
+  it('AV e Projetos saem em e-mails e tabelas separados', async () => {
+    await registrar().executar({ tipo: 'av.designado', titulo: 'AV 26-041', mensagem: 'ACME' }, ['u1']);
+    await registrar().executar({ tipo: 'tarefa.atribuida', titulo: 'Tarefa Ferramental', mensagem: 'Projeto X' }, ['u1']);
+    avancar(31);
+    expect(await processar('av').executar()).toBe(1);
+    expect(await processar('projetos').executar()).toBe(1);
+    expect(saida('email_saida_av').map((e) => e.assunto)).toEqual(['[AVs] AV 26-041']);
+    expect(saida('email_saida_projetos').map((e) => e.assunto)).toEqual(['[Projetos] Tarefa Ferramental']);
+  });
+
+  it('resumo diário de cada segmento só mostra as pendências dele', async () => {
+    const pendencias: PendenciasDoUsuario = {
+      avs: [],
+      tarefas: [{ projeto: 'Projeto X', titulo: 'Ferramental', fim: '2026-12-03', percentual: 40, situacao: 'atrasada', dias: 4 }],
+      aprovacoes: [],
+    };
+    const fonte = { doDia: async () => new Map([['u1', pendencias]]) };
+    relogio.instante = new Date(2026, 11, 7, 7, 0);
+    const resumo = (segmento: 'av' | 'projetos') =>
+      new EnviarResumoDiario(segmento, configuracao, modelos, eventos[segmento], fonte, contatos, enfileirar[segmento], relogio, 'pc1');
+    expect(await resumo('av').executar()).toBe(0); // sem pendência de AV: não envia
+    expect(await resumo('projetos').executar()).toBe(1);
+    expect(saida('email_saida_projetos')[0]?.assunto).toMatch(/^\[Projetos\] Suas pendências/);
+  });
+
+  it('log: administrador vê todos; os demais só os próprios, e só do segmento pedido', async () => {
+    await enfileirar.av.executar({ tipo: 'avisos', mensagem: { para: ['a@x.com'], copia: [], assunto: 'p/ u1', html: '<p>1</p>', texto: '1' }, usuarioId: 'u1' });
+    await enfileirar.av.executar({ tipo: 'avisos', mensagem: { para: ['b@x.com'], copia: [], assunto: 'p/ u2', html: '<p>2</p>', texto: '2' }, usuarioId: 'u2' });
+    await enfileirar.projetos.executar({ tipo: 'avisos', mensagem: { para: ['a@x.com'], copia: [], assunto: 'projeto', html: '<p>3</p>', texto: '3' }, usuarioId: 'u1' });
+    let logado = { id: 'u1', administrador: false };
+    const usuarios = { usuarioAtual: () => logado };
+    const listar = new ListarLogDeEmails(filas, usuarios);
+    expect((await listar.executar({ segmento: 'av' })).map((e) => e.assunto)).toEqual(['p/ u1']);
+    expect((await listar.executar({ segmento: 'projetos' })).map((e) => e.assunto)).toEqual(['projeto']);
+    const deU2 = (await filas.av.listar({ usuarioId: 'u2', limite: 10 }))[0]!;
+    await expect(new ObterEmailDoLog(filas, usuarios).executar({ segmento: 'av', id: deU2.id })).rejects.toThrow(/não encontrado/);
+    logado = { id: 'adm', administrador: true };
+    expect(await listar.executar({ segmento: 'av' })).toHaveLength(2);
+    expect((await new ObterEmailDoLog(filas, usuarios).executar({ segmento: 'av', id: deU2.id })).html).toBe('<p>2</p>');
   });
 
   it('modelos escapam o texto vindo do banco', () => {

@@ -127,6 +127,12 @@ ${pasta}`,
     geradorDeId,
     contatos: { contato: (id) => usuarios.consultas.contato(id) },
     fonteDePendencias: () => fonteDePendencias,
+    usuarios: {
+      usuarioAtual: () => {
+        const usuario = usuarios.consultas.usuarioAtual();
+        return usuario ? { id: usuario.id, administrador: usuario.perfil === 'administrador' } : null;
+      },
+    },
   });
   // Toda notificação vai para o sino; as de atribuição, prazo e aprovação também viram e-mail (agrupado em
   // 30 min por pessoa). Uma falha no e-mail nunca impede a notificação nem a ação de quem a causou.

@@ -1,5 +1,6 @@
-// ─── Avisos que viram e-mail e controle do resumo diário (migração 0063) ─────────────────────
+// ─── Avisos que viram e-mail e controle do resumo diário, por segmento (migração 0065) ────────
 
+import type { SegmentoEmailDTO } from '../aplicacao/portas';
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
 import {
   type EventoDeEmail,
@@ -33,14 +34,29 @@ const paraEvento = (linha: LinhaEvento): EventoDeEmail => ({
   criadoEm: new Date(linha.criado_em),
 });
 
+/** Tabelas de cada segmento: nomes fixos no código (nunca vêm da tela). */
+const TABELAS_DO_SEGMENTO: Record<SegmentoEmailDTO, { eventos: string; resumo: string }> = {
+  av: { eventos: 'email_eventos_av', resumo: 'email_resumo_diario_av' },
+  projetos: { eventos: 'email_eventos_projetos', resumo: 'email_resumo_diario_projetos' },
+};
+
 export class FilaDeEventosSqlite implements FilaDeEventosDeEmail {
-  constructor(private readonly db: BancoDeDados) {}
+  private readonly eventos: string;
+  private readonly resumo: string;
+
+  /** @param segmento AV ou Projetos: cada um tem as suas tabelas */
+  constructor(
+    private readonly db: BancoDeDados,
+    segmento: SegmentoEmailDTO,
+  ) {
+    ({ eventos: this.eventos, resumo: this.resumo } = TABELAS_DO_SEGMENTO[segmento]);
+  }
 
   async registrar(evento: EventoDeEmail): Promise<void> {
     // OR IGNORE: o índice único (usuário, tipo, chave) descarta o aviso de rotina repetido.
     this.db
       .prepare(
-        `INSERT OR IGNORE INTO email_eventos (id, usuario_id, categoria, tipo, titulo, mensagem, situacao, chave, criado_em)
+        `INSERT OR IGNORE INTO ${this.eventos} (id, usuario_id, categoria, tipo, titulo, mensagem, situacao, chave, criado_em)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(evento.id, evento.usuarioId, evento.categoria, evento.tipo, evento.titulo, evento.mensagem, evento.situacao, evento.chave, evento.criadoEm.toISOString());
@@ -51,15 +67,15 @@ export class FilaDeEventosSqlite implements FilaDeEventosDeEmail {
     return this.db.transaction(() => {
       const usuarios = this.db
         .prepare(
-          `SELECT usuario_id FROM email_eventos WHERE lote IS NULL
+          `SELECT usuario_id FROM ${this.eventos} WHERE lote IS NULL
            GROUP BY usuario_id HAVING MIN(criado_em) <= ?`,
         )
         .pluck()
         .all(limite.toISOString()) as string[];
       return usuarios.map((usuarioId) => {
         const lote = gerarLote();
-        this.db.prepare('UPDATE email_eventos SET lote = ? WHERE usuario_id = ? AND lote IS NULL').run(lote, usuarioId);
-        const eventos = (this.db.prepare('SELECT * FROM email_eventos WHERE lote = ? ORDER BY criado_em').all(lote) as LinhaEvento[]).map(paraEvento);
+        this.db.prepare(`UPDATE ${this.eventos} SET lote = ? WHERE usuario_id = ? AND lote IS NULL`).run(lote, usuarioId);
+        const eventos = (this.db.prepare(`SELECT * FROM ${this.eventos} WHERE lote = ? ORDER BY criado_em`).all(lote) as LinhaEvento[]).map(paraEvento);
         return { usuarioId, eventos };
       });
     })();
@@ -67,7 +83,7 @@ export class FilaDeEventosSqlite implements FilaDeEventosDeEmail {
 
   async reservarResumoDoDia(dia: string, instancia: string, agora: Date): Promise<boolean> {
     const resultado = this.db
-      .prepare('INSERT OR IGNORE INTO email_resumo_diario (dia, iniciado_em, instancia) VALUES (?, ?, ?)')
+      .prepare(`INSERT OR IGNORE INTO ${this.resumo} (dia, iniciado_em, instancia) VALUES (?, ?, ?)`)
       .run(dia, agora.toISOString(), instancia);
     return resultado.changes === 1;
   }

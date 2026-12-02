@@ -3,7 +3,8 @@
 
 import type { SegurancaSmtpDTO } from '@contratos/email.contrato';
 
-export { SEGURANCAS_SMTP } from '@contratos/email.contrato';
+export { SEGMENTOS_EMAIL, SEGURANCAS_SMTP } from '@contratos/email.contrato';
+export type { SegmentoEmailDTO } from '@contratos/email.contrato';
 export type { SegurancaSmtpDTO };
 import { ErroDeDominio } from '../../../nucleo/dominio/erro-de-dominio';
 
@@ -56,6 +57,23 @@ export interface NovoEmailNaFila {
   tipo: string;
   mensagem: MensagemDeEmail;
   criadoEm: Date;
+  /** Quem recebe (para o log "só os meus"); `null` em e-mails sem usuário do app. */
+  usuarioId?: string | null;
+}
+
+/** Linha do log de enviados, com o conteúdo quando pedido. */
+export interface EmailDoLog {
+  id: string;
+  usuarioId: string | null;
+  tipo: string;
+  assunto: string;
+  para: string[];
+  status: 'pendente' | 'enviando' | 'enviado' | 'erro';
+  tentativas: number;
+  ultimoErro: string | null;
+  criadoEm: Date;
+  enviadoEm: Date | null;
+  html?: string;
 }
 
 /** Fila de saída compartilhada entre os PCs (banco na pasta de rede). */
@@ -69,6 +87,10 @@ export interface FilaDeEmail {
   /** `proximaTentativaEm` nulo = erro definitivo (não tenta mais). */
   marcarFalha(id: string, erro: string, proximaTentativaEm: Date | null): Promise<void>;
   contar(): Promise<{ pendentes: number; comErro: number }>;
+  /** Mais recentes primeiro; `usuarioId` filtra os enviados para essa pessoa. */
+  listar(filtro: { usuarioId: string | null; limite: number }): Promise<EmailDoLog[]>;
+  /** Um e-mail com o HTML; `null` se não existir. */
+  obter(id: string): Promise<EmailDoLog | null>;
 }
 
 /** Falha de envio já traduzida para o usuário. */

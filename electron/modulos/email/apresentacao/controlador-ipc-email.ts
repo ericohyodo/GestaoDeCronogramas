@@ -1,9 +1,15 @@
 import { CANAIS } from '@contratos/canais';
-import { MODELOS_DE_TESTE, SEGURANCAS_SMTP } from '@contratos/email.contrato';
+import { MODELOS_DE_TESTE, SEGMENTOS_EMAIL, SEGURANCAS_SMTP } from '@contratos/email.contrato';
 import { z } from 'zod';
 import { esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
-import type { EnviarEmailDeTeste, ObterEstadoEmail, SalvarConfiguracaoEmail } from '../aplicacao/casos-de-uso';
+import type {
+  EnviarEmailDeTeste,
+  ListarLogDeEmails,
+  ObterEmailDoLog,
+  ObterEstadoEmail,
+  SalvarConfiguracaoEmail,
+} from '../aplicacao/casos-de-uso';
 import type { ModelosAtivos } from '../aplicacao/notificacoes-por-email';
 
 export interface CasosDeUsoEmail {
@@ -11,6 +17,8 @@ export interface CasosDeUsoEmail {
   salvar: SalvarConfiguracaoEmail;
   enviarTeste: EnviarEmailDeTeste;
   modelos: ModelosAtivos;
+  listarLog: ListarLogDeEmails;
+  obterDoLog: ObterEmailDoLog;
 }
 
 const esquemaSalvar = z.object({
@@ -42,5 +50,18 @@ export function registrarIpcEmail(ipc: RegistradorIpc, casos: CasosDeUsoEmail): 
       await casos.modelos.salvar(modelos);
       return casos.modelos.obter();
     },
+  );
+  // Log de enviados: qualquer usuário logado; o caso de uso filtra (admin vê todos, os demais só os próprios).
+  ipc.registrar(
+    CANAIS.email.listarLog,
+    'leitura',
+    z.object({ segmento: z.enum(SEGMENTOS_EMAIL), limite: z.number().int().min(1).max(500).optional() }),
+    (entrada) => casos.listarLog.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.email.obterDoLog,
+    'leitura',
+    z.object({ segmento: z.enum(SEGMENTOS_EMAIL), id: z.string().min(1).max(100) }),
+    (entrada) => casos.obterDoLog.executar(entrada),
   );
 }

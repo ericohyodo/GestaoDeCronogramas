@@ -7,6 +7,10 @@ import type {
 } from './atualizacao.contrato';
 import type { CaixaDeNotificacoesDTO } from './notificacoes.contrato';
 import type { ModelosDeEmailDTO,
+  ConteudoDoEmailDTO,
+  EmailDoLogDTO,
+  ListarLogDeEmailsEntrada,
+  ObterEmailDoLogEntrada,
   EnviarEmailDeTesteEntrada,
   EstadoEmailDTO,
   SalvarConfiguracaoEmailEntrada,
@@ -180,6 +184,9 @@ export interface ApiDesktop {
     enviarTeste(entrada: EnviarEmailDeTesteEntrada): Promise<Resultado<null>>;
     obterModelos(): Promise<Resultado<ModelosDeEmailDTO>>;
     salvarModelos(modelos: ModelosDeEmailDTO): Promise<Resultado<ModelosDeEmailDTO>>;
+    /** Log de enviados do segmento (admin: todos; demais: só os próprios). */
+    listarLog(entrada: ListarLogDeEmailsEntrada): Promise<Resultado<EmailDoLogDTO[]>>;
+    obterDoLog(entrada: ObterEmailDoLogEntrada): Promise<Resultado<ConteudoDoEmailDTO>>;
   };
   /** Sino da barra superior: só as notificações do usuário logado. */
   notificacoes: {

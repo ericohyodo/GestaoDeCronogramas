@@ -60,7 +60,7 @@ describe('Motor de e-mail', () => {
     executarMigracoes(db, MIGRACOES);
     relogio = new RelogioFixo(new Date('2026-12-01T10:00:00.000Z'));
     configuracao = new ConfiguracaoEmailSqlite(db);
-    fila = new FilaEmailSqlite(db);
+    fila = new FilaEmailSqlite(db, 'av');
     transporte = new TransporteFalso();
   });
 

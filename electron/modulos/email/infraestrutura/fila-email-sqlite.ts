@@ -1,7 +1,43 @@
-// ─── Fila de saída de e-mails (tabela email_saida) ────────────────────────────────────────────
+// ─── Fila de saída de e-mails (email_saida_av / email_saida_projetos, migração 0065) ─────────
 
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
-import type { EmailReservado, FilaDeEmail, NovoEmailNaFila } from '../aplicacao/portas';
+import type { EmailDoLog, EmailReservado, FilaDeEmail, NovoEmailNaFila, SegmentoEmailDTO } from '../aplicacao/portas';
+
+/** Tabela de cada segmento: nome fixo no código (nunca vem da tela), por isso pode entrar no SQL. */
+const TABELA_DO_SEGMENTO: Record<SegmentoEmailDTO, string> = {
+  av: 'email_saida_av',
+  projetos: 'email_saida_projetos',
+};
+
+interface LinhaDoLog {
+  id: string;
+  usuario_id: string | null;
+  tipo: string;
+  assunto: string;
+  para: string;
+  status: EmailDoLog['status'];
+  tentativas: number;
+  ultimo_erro: string | null;
+  criado_em: string;
+  enviado_em: string | null;
+  corpo_html?: string;
+}
+
+const paraLog = (linha: LinhaDoLog): EmailDoLog => ({
+  id: linha.id,
+  usuarioId: linha.usuario_id,
+  tipo: linha.tipo,
+  assunto: linha.assunto,
+  para: linha.para.split(';').filter(Boolean),
+  status: linha.status,
+  tentativas: linha.tentativas,
+  ultimoErro: linha.ultimo_erro,
+  criadoEm: new Date(linha.criado_em),
+  enviadoEm: linha.enviado_em ? new Date(linha.enviado_em) : null,
+  ...(linha.corpo_html !== undefined ? { html: linha.corpo_html } : {}),
+});
+
+const COLUNAS_DO_LOG = 'id, usuario_id, tipo, assunto, para, status, tentativas, ultimo_erro, criado_em, enviado_em';
 
 interface LinhaReservada {
   id: string;
@@ -19,38 +55,45 @@ const separar = (lista: string) => lista.split(';').filter(Boolean);
 export class FilaEmailSqlite implements FilaDeEmail {
   private readonly sql;
 
-  constructor(db: BancoDeDados) {
+  /** @param segmento AV ou Projetos: cada um tem a sua tabela */
+  constructor(db: BancoDeDados, segmento: SegmentoEmailDTO) {
+    const tabela = TABELA_DO_SEGMENTO[segmento];
     this.sql = {
+      listarTodos: db.prepare<[number], LinhaDoLog>(`SELECT ${COLUNAS_DO_LOG} FROM ${tabela} ORDER BY criado_em DESC LIMIT ?`),
+      listarDoUsuario: db.prepare<[string, number], LinhaDoLog>(
+        `SELECT ${COLUNAS_DO_LOG} FROM ${tabela} WHERE usuario_id = ? ORDER BY criado_em DESC LIMIT ?`,
+      ),
+      obter: db.prepare<[string], LinhaDoLog>(`SELECT ${COLUNAS_DO_LOG}, corpo_html FROM ${tabela} WHERE id = ?`),
       inserir: db.prepare(`
-        INSERT INTO email_saida (id, para, copia, assunto, corpo_html, corpo_texto, tipo, proxima_tentativa_em, criado_em)
-        VALUES (@id, @para, @copia, @assunto, @html, @texto, @tipo, @criadoEm, @criadoEm)
+        INSERT INTO ${tabela} (id, usuario_id, para, copia, assunto, corpo_html, corpo_texto, tipo, proxima_tentativa_em, criado_em)
+        VALUES (@id, @usuarioId, @para, @copia, @assunto, @html, @texto, @tipo, @criadoEm, @criadoEm)
       `),
       liberar: db.prepare<[string]>(`
-        UPDATE email_saida SET status = 'pendente', reservado_por = NULL, reservado_em = NULL
+        UPDATE ${tabela} SET status = 'pendente', reservado_por = NULL, reservado_em = NULL
         WHERE status = 'enviando' AND reservado_em < ?
       `),
       candidatos: db
         .prepare<[string, number], string>(`
-          SELECT id FROM email_saida
+          SELECT id FROM ${tabela}
           WHERE status = 'pendente' AND proxima_tentativa_em <= ?
           ORDER BY criado_em LIMIT ?
         `)
         .pluck(),
       // Reserva atômica: só um PC muda a linha de 'pendente' para 'enviando'.
       reservar: db.prepare<[string, string, string]>(`
-        UPDATE email_saida
+        UPDATE ${tabela}
         SET status = 'enviando', reservado_por = ?, reservado_em = ?, tentativas = tentativas + 1
         WHERE id = ? AND status = 'pendente'
       `),
       ler: db.prepare<[string], LinhaReservada>(
-        'SELECT id, tipo, tentativas, para, copia, assunto, corpo_html, corpo_texto FROM email_saida WHERE id = ?',
+        `SELECT id, tipo, tentativas, para, copia, assunto, corpo_html, corpo_texto FROM ${tabela} WHERE id = ?`,
       ),
       enviado: db.prepare<[string, string]>(`
-        UPDATE email_saida SET status = 'enviado', enviado_em = ?, ultimo_erro = NULL, reservado_por = NULL
+        UPDATE ${tabela} SET status = 'enviado', enviado_em = ?, ultimo_erro = NULL, reservado_por = NULL
         WHERE id = ?
       `),
       falhou: db.prepare<[string | null, string, string | null, string]>(`
-        UPDATE email_saida
+        UPDATE ${tabela}
         SET status = CASE WHEN ? IS NULL THEN 'erro' ELSE 'pendente' END,
             ultimo_erro = ?, proxima_tentativa_em = COALESCE(?, proxima_tentativa_em),
             reservado_por = NULL, reservado_em = NULL
@@ -59,7 +102,7 @@ export class FilaEmailSqlite implements FilaDeEmail {
       contar: db.prepare<[], { pendentes: number; comErro: number }>(`
         SELECT COALESCE(SUM(status IN ('pendente', 'enviando')), 0) AS pendentes,
                COALESCE(SUM(status = 'erro'), 0) AS comErro
-        FROM email_saida
+        FROM ${tabela}
       `),
     };
   }
@@ -67,6 +110,7 @@ export class FilaEmailSqlite implements FilaDeEmail {
   async enfileirar(email: NovoEmailNaFila): Promise<void> {
     this.sql.inserir.run({
       id: email.id,
+      usuarioId: email.usuarioId ?? null,
       para: email.mensagem.para.join(';'),
       copia: email.mensagem.copia.join(';'),
       assunto: email.mensagem.assunto,
@@ -115,5 +159,17 @@ export class FilaEmailSqlite implements FilaDeEmail {
 
   async contar(): Promise<{ pendentes: number; comErro: number }> {
     return this.sql.contar.get() ?? { pendentes: 0, comErro: 0 };
+  }
+
+  async listar(filtro: { usuarioId: string | null; limite: number }): Promise<EmailDoLog[]> {
+    const linhas = filtro.usuarioId
+      ? this.sql.listarDoUsuario.all(filtro.usuarioId, filtro.limite)
+      : this.sql.listarTodos.all(filtro.limite);
+    return linhas.map(paraLog);
+  }
+
+  async obter(id: string): Promise<EmailDoLog | null> {
+    const linha = this.sql.obter.get(id);
+    return linha ? paraLog(linha) : null;
   }
 }
