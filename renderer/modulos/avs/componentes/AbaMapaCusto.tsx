@@ -88,10 +88,13 @@ function linhaDeProcessoComOperacao(chave: string, operacao: OperacaoDTO, base?:
     maquina: operacao.maquina ?? '',
     pecasHora: operacao.pecasHora != null ? String(operacao.pecasHora) : '',
     eficiencia: operacao.eficiencia != null ? String(operacao.eficiencia) : '',
+    // Operadores definidos na Eng. Processo; sem número lá, mantém o que já estava digitado.
+    qtdeColaboradores:
+      operacao.qtdeOperadores != null ? String(operacao.qtdeOperadores) : (base?.qtdeColaboradores ?? ''),
   };
 }
 
-/** Traz a sequência da Eng. Processo: a n-ésima operação atualiza a n-ésima linha (preservando colaboradores,
+/** Traz a sequência da Eng. Processo: a n-ésima operação atualiza a n-ésima linha (colaboradores = operadores da Eng. Processo; preserva
  * taxas e custo já digitados) e as operações que ainda não têm linha são acrescentadas ao final. */
 function aplicarOperacoes(linhas: LinhaProcessoEditavel[], operacoes: OperacaoDTO[]): LinhaProcessoEditavel[] {
   const atualizadas = operacoes.map((operacao, indice) =>

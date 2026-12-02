@@ -1,6 +1,6 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
-## 0.13.4 — em desenvolvimento
+## 0.13.4 — 02/12/2026
 
 ### Novidades
 - **E-mails de AV e de Projetos separados:** cada segmento tem fila de saída, avisos e controle do resumo
@@ -14,6 +14,10 @@
   Gestão de Projetos (`/emails`) só os de atividades de projeto. O administrador vê todos, com destinatário;
   os demais veem só os enviados para si. Mostra situação (enviado, na fila, erro com o motivo) e abre o e-mail
   como foi enviado.
+
+- **Mapa de Custos → "Trazer operações da Eng. Processo" preenche Colab.:** a quantidade de operadores de
+  cada operação definida na Eng. Processo vira a quantidade de colaboradores da linha (sem número lá, mantém
+  o que já estava digitado).
 
 ### Correções
 - **Estrutura do produto → quantidade com 3 casas:** o campo Quantidade do modal "Editar item"/"Adicionar item"
