@@ -17,9 +17,9 @@ describe('quantidade da embalagem na estrutura', () => {
     expect(quantidadeDasPecas('0')).toBe('');
   });
 
-  it('formata com até 6 casas em pt-BR', () => {
-    expect(formatarQuantidade(quantidadeDasPecas('50'))).toBe('0,02');
-    expect(formatarQuantidade(quantidadeDasPecas('30'))).toBe('0,033333');
+  it('formata sempre com 3 casas em pt-BR', () => {
+    expect(formatarQuantidade(quantidadeDasPecas('50'))).toBe('0,020');
+    expect(formatarQuantidade(quantidadeDasPecas('30'))).toBe('0,033');
     expect(formatarQuantidade('')).toBe('');
   });
 });

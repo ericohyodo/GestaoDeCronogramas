@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { NoEstruturaDTO, NoEstruturaEntrada, TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
+import { CampoQuantidade } from './CampoQuantidade';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
 import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
 import { ModalDoItemDaEstrutura, ROTULO_DO_TIPO, type DadosDoItem, type NoEditavel } from './ModalDoItemDaEstrutura';
@@ -224,14 +225,11 @@ export function ArvoreDeEstrutura({
             </span>
           ) : (
             <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-              <input
-                type="number"
-                min={0}
-                step="any"
+              <CampoQuantidade
                 aria-label={`Quantidade de ${nome}`}
                 className="h-7 w-20 rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
-                value={no.quantidade}
-                onChange={(e) => aoMudar(no.chave, 'quantidade', e.target.value)}
+                valor={no.quantidade}
+                aoMudar={(valor) => aoMudar(no.chave, 'quantidade', valor)}
               />
               <span className="w-7 text-xs text-texto-sutil">{no.unidade}</span>
             </span>

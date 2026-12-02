@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { FILHOS_PERMITIDOS_NA_ESTRUTURA, TIPOS_NO_ESTRUTURA, type TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
+import { Campo, CampoTexto, CLASSE_CAMPO, Selecao } from '@/compartilhado/ui/Campos';
+import { CampoQuantidade } from './CampoQuantidade';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
 import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
@@ -123,6 +124,7 @@ function Conteudo({
   const [codigo, setCodigo] = useState(edicao?.codigo ?? '');
   const [descricao, setDescricao] = useState(edicao?.descricao ?? '');
   const [quantidade, setQuantidade] = useState(edicao?.quantidade ?? '1');
+  const idQuantidade = useId();
   const [unidade, setUnidade] = useState(edicao?.unidade ?? 'un');
   const [pecasPorEmbalagem, setPecasPorEmbalagem] = useState(edicao?.pecasPorEmbalagem ?? '');
   const [qtdEmbalagens, setQtdEmbalagens] = useState(edicao?.qtdEmbalagens || '1');
@@ -258,7 +260,15 @@ function Conteudo({
         {pecasInformadas !== null ? (
           <CampoTexto rotulo="Quantidade" value={formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens))} readOnly disabled />
         ) : (
-          <CampoTexto rotulo="Quantidade" type="number" min={0} step="any" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
+          <Campo id={idQuantidade} rotulo="Quantidade">
+            <CampoQuantidade
+              id={idQuantidade}
+              className={`${CLASSE_CAMPO} h-9 text-right tabular-nums`}
+              valor={quantidade}
+              aoMudar={setQuantidade}
+              placeholder="0,000"
+            />
+          </Campo>
         )}
         {!ehEmbalagem && (
           <CampoTexto rotulo="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, kg, m…" />
