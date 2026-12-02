@@ -100,3 +100,32 @@ export function validarTamanhoDeDocumento(nome: string, bytes: number): void {
     throw new ErroDeValidacao(`${nome} passa de 25 MB. Salve-o direto na pasta da AV pelo ícone da pasta.`);
   }
 }
+
+// ── Anexos do app salvos na pasta da AV ───────────────────────────────────────────────────────────
+
+/** Subpasta da pasta da AV que recebe a cópia dos anexos guardados no app. */
+export const SUBPASTA_ANEXOS = 'Anexos';
+
+/** Subpasta por área da AV (e a do Portfólio), dentro de `Anexos`. */
+export const SUBPASTAS_DE_ANEXOS_POR_AREA = {
+  comercial: 'Comercial',
+  produto: 'Eng. Produto',
+  processo: 'Eng. Processo',
+  pcp: 'PCP',
+  custo: 'Custo',
+  portfolio: 'Portfólio',
+} as const;
+
+/**
+ * Nome de arquivo seguro para o Windows, mantendo a extensão original (o formato não muda).
+ * @param nome nome original do anexo
+ * @returns nome sem caminho nem caracteres proibidos; "anexo" quando sobrar vazio
+ */
+export function nomeSeguroDeArquivo(nome: string): string {
+  const base = (nome.split(/[\/]/).pop() ?? '').replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim();
+  if (!base) return 'anexo';
+  if (base.length <= 150) return base;
+  const ponto = base.lastIndexOf('.');
+  const extensao = ponto > 0 && base.length - ponto <= 10 ? base.slice(ponto) : '';
+  return base.slice(0, 150 - extensao.length) + extensao;
+}

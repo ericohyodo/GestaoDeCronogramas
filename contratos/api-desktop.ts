@@ -73,6 +73,7 @@ import type {
   DecidirPropostaDesignEntrada,
   PropostaDesignDTO,
   SalvarPropostaDesignEntrada,
+  AnexosSalvosNaPastaDTO,
   DocumentoDoClienteDTO,
   NoEstruturaDTO,
   SalvarEmbalagensEntrada,
@@ -292,6 +293,8 @@ export interface ApiDesktop {
     selecionarPastaRaiz(): Promise<Resultado<string | null>>;
     /** Cria a pasta de uma AV que ficou sem ela (Comercial ou administrador). */
     criarPasta(avId: string): Promise<Resultado<AvDetalheDTO>>;
+    /** Copia todos os anexos do app (e do Portfólio) para `Anexos\<área>` na pasta da AV; nunca sobrescreve. */
+    salvarAnexosNaPasta(avId: string): Promise<Resultado<AnexosSalvosNaPastaDTO>>;
     listarArquivosDaPasta(avId: string): Promise<Resultado<ConteudoDaPastaDTO>>;
     /** Abre a pasta no Explorer (sem caminho) ou um arquivo dela no programa padrão. */
     abrirDaPasta(entrada: { avId: string; caminhoRelativo?: string | null }): Promise<Resultado<null>>;

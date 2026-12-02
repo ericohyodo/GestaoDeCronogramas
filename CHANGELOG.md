@@ -6,6 +6,12 @@
 - **Lista de AVs → filtro por etapa:** clicar numa etapa do card "AVs por etapa" mostra só as AVs paradas nela
   (em qualquer aba). A etapa fica destacada; clicar nela de novo, ou no "×" do chip acima da lista, volta a
   mostrar todas.
+- **Arquivos da AV → "Salvar anexos na pasta":** copia todos os anexos guardados no app (desenhos, prints,
+  PDFs) para a pasta da AV, na subpasta `Anexos`, separados por área (`Comercial`, `Eng. Produto`,
+  `Eng. Processo`, `PCP`, `Custo`) e, na AV de Portfólio, `Portfólio`. O formato original é mantido. Nunca
+  sobrescreve: clicar de novo grava cópia numerada ("nome (2).pdf"). Anexo cujo arquivo sumiu do servidor não
+  interrompe os demais e aparece na lista de falhas. Qualquer pessoa que edite alguma área da AV pode usar; sem
+  pasta (ou com a pasta apagada), ela é criada antes.
 
 ## 0.13.1 — em desenvolvimento
 

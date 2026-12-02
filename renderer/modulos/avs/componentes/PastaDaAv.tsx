@@ -1,8 +1,8 @@
 'use client';
 
-import { ExternalLink, File, Folder, FolderOpen, FolderPlus, RefreshCw } from 'lucide-react';
+import { ExternalLink, File, Folder, FolderDown, FolderOpen, FolderPlus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import type { AvDetalheDTO, ConteudoDaPastaDTO } from '@contratos/avs.contrato';
+import type { AnexosSalvosNaPastaDTO, AvDetalheDTO, ConteudoDaPastaDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { formatarDataHora, formatarTamanho } from '@/compartilhado/formatacao';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
@@ -63,6 +63,23 @@ function ConteudoDaPasta({ av, aoRecriar }: { av: AvDetalheDTO; aoRecriar: () =>
   const [conteudo, setConteudo] = useState<ConteudoDaPastaDTO | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+  const [resultado, setResultado] = useState<AnexosSalvosNaPastaDTO | null>(null);
+
+  /** Copia os anexos do app para Anexos\<área> na pasta e recarrega a lista. */
+  const salvarAnexos = async () => {
+    setSalvando(true);
+    setErro(null);
+    setResultado(null);
+    try {
+      setResultado(await clienteDesktop.avs.salvarAnexosNaPasta(av.id));
+      setRecarga((n) => n + 1);
+    } catch (falha) {
+      setErro(mensagemDeErro(falha));
+    } finally {
+      setSalvando(false);
+    }
+  };
 
   useEffect(() => {
     let cancelado = false;
@@ -91,11 +108,38 @@ function ConteudoDaPasta({ av, aoRecriar }: { av: AvDetalheDTO; aoRecriar: () =>
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-end gap-2">
         <BotaoIcone icone={RefreshCw} rotulo="Atualizar lista" onClick={() => setRecarga((n) => n + 1)} />
+        <Botao
+          tamanho="sm"
+          icone={FolderDown}
+          onClick={() => void salvarAnexos()}
+          disabled={salvando}
+          title="Copia os desenhos, prints e demais anexos do app para a subpasta Anexos, separados por área"
+        >
+          {salvando ? 'Salvando anexos…' : 'Salvar anexos na pasta'}
+        </Botao>
         <Botao tamanho="sm" icone={ExternalLink} onClick={() => void abrir(null)} disabled={conteudo?.existe === false}>
           Abrir no Explorer
         </Botao>
       </div>
       {erro && <MensagemErro mensagem={erro} aoFechar={() => setErro(null)} />}
+      {resultado && (
+        <div className="rounded-lg border border-borda/60 px-3 py-2 text-sm">
+          <p>
+            {resultado.salvos === 0 && resultado.falhas.length === 0
+              ? 'Esta AV não tem anexos no app para salvar.'
+              : `${resultado.salvos} ${resultado.salvos === 1 ? 'anexo salvo' : 'anexos salvos'} em Anexos.`}
+          </p>
+          {resultado.falhas.length > 0 && (
+            <ul className="mt-1 list-disc pl-5 text-xs text-texto-secundario">
+              {resultado.falhas.map((falha, i) => (
+                <li key={`${falha.nome}-${i}`}>
+                  {falha.nome}: {falha.motivo}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {conteudo === null ? (
         !erro && <p className="text-sm text-texto-secundario">Lendo a pasta…</p>
       ) : !conteudo.existe ? (

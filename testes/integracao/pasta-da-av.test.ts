@@ -1,5 +1,5 @@
 /** Pasta da AV no Windows: raiz configurada, criação junto com a AV, visualizador e proteção de caminho. */
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import {
   CriarPastaDaAv,
   type DependenciasPastaDaAv,
   ListarArquivosDaPasta,
+  SalvarAnexosNaPasta,
   SalvarPastaConfig,
 } from '../../electron/modulos/avs/aplicacao/casos-de-uso/pasta-da-av';
 import type { ConsultaDeUsuarios, UsuarioAtualAv } from '../../electron/modulos/avs/aplicacao/portas';
@@ -119,5 +120,40 @@ describe('pasta da AV', () => {
     await expect(new SalvarPastaConfig(deps).executar({ pastaRaiz: path.join(raiz, 'nao-existe') })).rejects.toThrow(/não existe/);
     logado = { id: 'u1', nome: 'Erico', perfil: 'gestor' };
     await expect(new SalvarPastaConfig(deps).executar({ pastaRaiz: raiz })).rejects.toThrow(/administradores/);
+  });
+
+  it('salva os anexos do app em Anexos\<área>, no formato original, sem sobrescrever', async () => {
+    await new SalvarPastaConfig(deps).executar({ pastaRaiz: raiz });
+    const av = await criarAv.executar({ descricao: 'Bucha', cliente: 'Electrolux' });
+    const armazem = mkdtempSync(path.join(tmpdir(), 'armazem-'));
+    writeFileSync(path.join(armazem, 'u1-desenho.pdf'), 'PDF');
+    writeFileSync(path.join(armazem, 'u2-print.png'), 'PNG');
+    const anexo = (id: string, secao: 'produto' | 'comercial', nomeArquivo: string, nomeArmazenado: string) => ({
+      id, avId: av.id, secao, nomeArquivo, nomeArmazenado, tipoMime: null, tamanhoBytes: 3, usuarioId: 'u1', criadoEm: new Date(),
+    });
+    const salvar = new SalvarAnexosNaPasta({
+      ...deps,
+      anexos: {
+        listar: async () => [
+          anexo('x1', 'produto', 'Desenho:rev A.pdf', 'u1-desenho.pdf'),
+          anexo('x2', 'comercial', 'print.png', 'u2-print.png'),
+          anexo('x3', 'comercial', 'sumiu.jpg', 'u3-sumiu.jpg'),
+        ],
+        obterPorId: async () => null,
+        inserir: async () => undefined,
+        excluir: async () => undefined,
+      },
+      armazenamento: { caminhoDoArquivo: (_av: string, nome: string) => path.join(armazem, nome) } as never,
+    });
+
+    const primeiro = await salvar.executar(av.id);
+    expect(primeiro.salvos).toBe(2);
+    expect(primeiro.falhas).toEqual([{ nome: 'sumiu.jpg', motivo: 'arquivo do anexo não encontrado no servidor' }]);
+    expect(readFileSync(path.join(av.pasta!, 'Anexos', 'Eng. Produto', 'Desenho_rev A.pdf'), 'utf8')).toBe('PDF');
+    expect(readFileSync(path.join(av.pasta!, 'Anexos', 'Comercial', 'print.png'), 'utf8')).toBe('PNG');
+
+    await salvar.executar(av.id);
+    expect(readdirSync(path.join(av.pasta!, 'Anexos', 'Comercial')).sort()).toEqual(['print (2).png', 'print.png']);
+    rmSync(armazem, { recursive: true, force: true });
   });
 });

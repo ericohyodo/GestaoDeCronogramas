@@ -1,5 +1,6 @@
 import type {
   AnexarDocumentosEntrada,
+  AnexosSalvosNaPastaDTO,
   AvDetalheDTO,
   ConteudoDaPastaDTO,
   DocumentoDoClienteDTO,
@@ -12,6 +13,9 @@ import { ErroDeDominio, ErroDeValidacao } from '../../../../nucleo/dominio/erro-
 import type { Av } from '../../dominio/av';
 import {
   nomeDaPastaDaAv,
+  nomeSeguroDeArquivo,
+  SUBPASTA_ANEXOS,
+  SUBPASTAS_DE_ANEXOS_POR_AREA,
   type RepositorioConfigPastaDasAvs,
   SUBPASTA_DOCUMENTOS_DO_CLIENTE,
   validarCaminhoRelativo,
@@ -19,10 +23,12 @@ import {
   validarPastaRaiz,
   validarTamanhoDeDocumento,
 } from '../../dominio/pasta-da-av';
+import type { RepositorioPortfolio } from '../../dominio/portfolio';
+import type { RepositorioAnexos } from '../../dominio/repositorio-anexos';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
 import { construirMapaDeNomes, paraAvDetalheDTO } from '../mapeador-dto';
-import type { ConsultaDeUsuarios, GerenciadorDePastas, SeletorDeArquivos } from '../portas';
+import type { ArmazenamentoDeArquivos, ConsultaDeUsuarios, GerenciadorDePastas, SeletorDeArquivos } from '../portas';
 import { chaveDaSecao } from '../versoes';
 
 // =====================================================================================================
@@ -209,5 +215,79 @@ export class AnexarDocumentosDoCliente {
       for (const arquivo of validados) await this.deps.pastas.gravarArquivo(pasta, arquivo.nome, { copiarDe: arquivo.origem });
     }
     return new ListarDocumentosDoCliente(this.deps).executar(av.id);
+  }
+}
+
+// ── Anexos do app → pasta da AV ───────────────────────────────────────────────────────────────────
+
+export interface DependenciasSalvarAnexosNaPasta extends DependenciasPastaDaAv {
+  anexos: RepositorioAnexos;
+  armazenamento: ArmazenamentoDeArquivos;
+  /** Imagens/desenhos do item de Portfólio (AV de Portfólio); opcional. */
+  portfolio?: Pick<RepositorioPortfolio, 'listarAnexos'>;
+  armazenamentoPortfolio?: ArmazenamentoDeArquivos;
+}
+
+/**
+ * Copia todos os anexos guardados no app para a pasta da AV, em `Anexos\<área>` (e `Anexos\Portfólio`),
+ * no formato original. Nunca sobrescreve: um nome já existente vira "nome (2).ext". Um arquivo com problema
+ * não interrompe os demais; ele volta em `falhas`. Qualquer pessoa que edite alguma área da AV pode usar.
+ */
+export class SalvarAnexosNaPasta {
+  constructor(private readonly deps: DependenciasSalvarAnexosNaPasta) {}
+
+  /**
+   * @param avId id da AV
+   * @returns pasta, quantidade salva e falhas por arquivo
+   * @throws ErroDeDominio sem pasta configurada; ErroSemPermissaoNaArea sem edição em nenhuma área
+   */
+  async executar(avId: string): Promise<AnexosSalvosNaPastaDTO> {
+    const av = await this.deps.avs.obterPorId(avId);
+    if (!av) throw new ErroNaoEncontrado('AV');
+    await this.deps.autorizacao.exigirEdicaoDeAlgumaArea(av);
+    if (!av.pasta || !(await this.deps.pastas.existe(av.pasta))) {
+      if (!(await criarPastaDaAv(this.deps, av))) {
+        throw new ErroDeDominio('PASTA_NAO_CONFIGURADA', 'O administrador ainda não definiu a pasta das AVs em Configurações.');
+      }
+    }
+    const pasta = av.pasta!;
+
+    const copias: { nome: string; subpasta: string; origem: string }[] = [];
+    for (const anexo of await this.deps.anexos.listar(av.id)) {
+      copias.push({
+        nome: anexo.nomeArquivo,
+        subpasta: SUBPASTAS_DE_ANEXOS_POR_AREA[anexo.secao],
+        origem: this.deps.armazenamento.caminhoDoArquivo(av.id, anexo.nomeArmazenado),
+      });
+    }
+    if (av.itemPortfolioId && this.deps.portfolio && this.deps.armazenamentoPortfolio) {
+      for (const anexo of await this.deps.portfolio.listarAnexos(av.itemPortfolioId)) {
+        copias.push({
+          nome: anexo.nomeArquivo,
+          subpasta: SUBPASTAS_DE_ANEXOS_POR_AREA.portfolio,
+          origem: this.deps.armazenamentoPortfolio.caminhoDoArquivo(av.itemPortfolioId, anexo.nomeArmazenado),
+        });
+      }
+    }
+
+    let salvos = 0;
+    const falhas: AnexosSalvosNaPastaDTO['falhas'] = [];
+    for (const copia of copias) {
+      try {
+        await this.deps.pastas.gravarArquivo(
+          [pasta, SUBPASTA_ANEXOS, copia.subpasta].join('\\'),
+          nomeSeguroDeArquivo(copia.nome),
+          { copiarDe: copia.origem },
+        );
+        salvos++;
+      } catch (erro) {
+        const codigo = (erro as NodeJS.ErrnoException).code;
+        falhas.push({
+          nome: copia.nome,
+          motivo: codigo === 'ENOENT' ? 'arquivo do anexo não encontrado no servidor' : 'não foi possível copiar',
+        });
+      }
+    }
+    return { pasta, salvos, falhas };
   }
 }

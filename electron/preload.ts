@@ -117,6 +117,7 @@ const api: ApiDesktop = {
     salvarPastaConfig: (entrada) => invocar(CANAIS.avs.salvarPastaConfig, entrada),
     selecionarPastaRaiz: () => invocar(CANAIS.avs.selecionarPastaRaiz),
     criarPasta: (avId) => invocar(CANAIS.avs.criarPasta, avId),
+    salvarAnexosNaPasta: (avId) => invocar(CANAIS.avs.salvarAnexosNaPasta, avId),
     listarArquivosDaPasta: (avId) => invocar(CANAIS.avs.listarArquivosDaPasta, avId),
     abrirDaPasta: (entrada) => invocar(CANAIS.avs.abrirDaPasta, entrada),
     listarDocumentosDoCliente: (avId) => invocar(CANAIS.avs.listarDocumentosDoCliente, avId),

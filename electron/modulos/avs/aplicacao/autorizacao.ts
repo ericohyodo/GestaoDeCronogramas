@@ -1,6 +1,7 @@
 import type { AreaAvDTO } from '@contratos/avs.contrato';
 import { ErroDeDominio } from '../../../nucleo/dominio/erro-de-dominio';
 import type { Av } from '../dominio/av';
+import { AREAS_AV } from '../dominio/area';
 import { ErroSemPermissaoNaArea } from '../dominio/erros-av';
 import {
   perfilAvPadraoSemCompetencias,
@@ -29,6 +30,16 @@ export class AutorizacaoAv {
     const usuario = this.exigirAutenticado();
     const perfilAv = await this.obterPerfilAv(usuario.id);
     if (!podeEditarArea(usuario.perfil, perfilAv, av.membros[area], area)) {
+      throw new ErroSemPermissaoNaArea();
+    }
+    return usuario;
+  }
+
+  /** Lança `ErroSemPermissaoNaArea` se o usuário logado não puder editar nenhuma área desta AV. */
+  async exigirEdicaoDeAlgumaArea(av: Av): Promise<UsuarioAtualAv> {
+    const usuario = this.exigirAutenticado();
+    const perfilAv = await this.obterPerfilAv(usuario.id);
+    if (!AREAS_AV.some((area) => podeEditarArea(usuario.perfil, perfilAv, av.membros[area], area))) {
       throw new ErroSemPermissaoNaArea();
     }
     return usuario;

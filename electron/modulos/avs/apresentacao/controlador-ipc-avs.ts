@@ -63,6 +63,7 @@ import type {
   AnexarDocumentosDoCliente,
   ListarDocumentosDoCliente,
   CriarPastaDaAv,
+  SalvarAnexosNaPasta,
   ListarArquivosDaPasta,
   ObterPastaConfig,
   SalvarPastaConfig,
@@ -108,6 +109,7 @@ export interface CasosDeUsoAvs {
   salvarPastaConfig: SalvarPastaConfig;
   selecionarPastaRaiz: SelecionarPastaRaiz;
   criarPasta: CriarPastaDaAv;
+  salvarAnexosNaPasta: SalvarAnexosNaPasta;
   listarArquivosDaPasta: ListarArquivosDaPasta;
   abrirDaPasta: AbrirDaPasta;
   listarDocumentosDoCliente: ListarDocumentosDoCliente;
@@ -432,6 +434,7 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
     casos.selecionarPastaRaiz.executar(),
   );
   ipc.registrar(CANAIS.avs.criarPasta, 'tarefas', esquemaId, (avId) => casos.criarPasta.executar(avId));
+  ipc.registrar(CANAIS.avs.salvarAnexosNaPasta, 'tarefas', esquemaId, (avId) => casos.salvarAnexosNaPasta.executar(avId));
   ipc.registrar(CANAIS.avs.obterPropostaDesign, 'leitura', esquemaId, (avId) => casos.obterPropostaDesign.executar(avId));
   ipc.registrar(
     CANAIS.avs.salvarPropostaDesign,

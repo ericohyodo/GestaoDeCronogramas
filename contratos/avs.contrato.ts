@@ -911,6 +911,13 @@ export interface DecidirPropostaDesignEntrada {
 }
 
 /** Documento recebido do cliente, na subpasta Comercial da pasta da AV. */
+/** Resultado de "Salvar anexos na pasta": cópias gravadas em `Anexos\<área>` e o que falhou. */
+export interface AnexosSalvosNaPastaDTO {
+  pasta: string;
+  salvos: number;
+  falhas: { nome: string; motivo: string }[];
+}
+
 export interface DocumentoDoClienteDTO {
   nome: string;
   /** Relativo à pasta da AV (para abrir com `abrirDaPasta`). */

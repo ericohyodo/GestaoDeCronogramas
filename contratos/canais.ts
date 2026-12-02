@@ -157,6 +157,7 @@ export const CANAIS = {
     salvarPastaConfig: 'avs:salvar-pasta-config',
     selecionarPastaRaiz: 'avs:selecionar-pasta-raiz',
     criarPasta: 'avs:criar-pasta',
+    salvarAnexosNaPasta: 'avs:salvar-anexos-na-pasta',
     listarArquivosDaPasta: 'avs:listar-arquivos-da-pasta',
     abrirDaPasta: 'avs:abrir-da-pasta',
     listarDocumentosDoCliente: 'avs:listar-documentos-do-cliente',
