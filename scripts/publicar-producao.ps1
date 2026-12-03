@@ -8,7 +8,8 @@
      apps 0.13.0+ abertos só geram aviso (eles fecham sozinhos 5 min depois da publicação). Apps mais
      antigos rodando pela rede ainda bloqueiam, salvo com -IgnorarAppsAbertos.
   3. Move os executáveis anteriores para "Versões anteriores", com a versão no nome. NADA é apagado lá.
-     Um executável ainda preso fica onde está (aviso) e é movido na próxima publicação.
+     Um executável ainda preso fica onde está (aviso) e é movido na próxima publicação. Depois da cópia
+     conferida, só as -VersoesMantidas (5) mais novas ficam lá; as demais são apagadas.
   4. Copia o novo como "APP Gestao Novos Desenvolvimentos - X.Y.Z.exe" (a versão faz parte do nome),
      confere o hash e grava controle-de-atualizacaoersao-publicada.json, que avisa os apps abertos.
   5. Cria (ou atualiza) o atalho "Gestão de Novos Desenvolvimentos.lnk" na pasta acima da produção
@@ -34,7 +35,10 @@ param(
   [switch]$Forcar,
   # Publica mesmo com apps aparecendo como abertos (ex.: instância presa na tela de login). Só com autorização
   # explícita: quem estiver com o app aberto precisa fechá-lo antes de entrar de novo.
-  [switch]$IgnorarAppsAbertos
+  [switch]$IgnorarAppsAbertos,
+  # Quantos executáveis ficam em "Versões anteriores" (os mais novos); os demais são apagados.
+  [ValidateRange(1, 50)]
+  [int]$VersoesMantidas = 5
 )
 
 Set-StrictMode -Version Latest
@@ -148,6 +152,29 @@ foreach ($arquivo in $aGuardar) {
   }
 }
 
+<#
+  Apaga de "Versões anteriores" os executáveis além dos $VersoesMantidas mais novos (ordem pela versão do
+  arquivo; empate pela data de gravação). Só roda depois que a versão nova foi copiada e conferida.
+  @returns lista dos nomes apagados
+#>
+function Limpar-VersoesAnteriores {
+  if (-not (Test-Path -LiteralPath $PastaAnteriores)) { return @() }
+  $arquivos = @(Get-ChildItem -LiteralPath $PastaAnteriores -File -Filter "$PrefixoDoExe*.exe")
+  $ordenados = @($arquivos | Sort-Object -Descending -Property `
+      @{ Expression = { try { [version]$_.VersionInfo.ProductVersion } catch { [version]'0.0.0' } } },
+      @{ Expression = { $_.LastWriteTime } })
+  $apagados = @()
+  foreach ($arquivo in ($ordenados | Select-Object -Skip $VersoesMantidas)) {
+    try {
+      Remove-Item -LiteralPath $arquivo.FullName -Force
+      $apagados += $arquivo.Name
+    } catch {
+      Write-Host "Aviso: não consegui apagar $($arquivo.Name); fica para a próxima publicação." -ForegroundColor Yellow
+    }
+  }
+  return $apagados
+}
+
 # ---------------------------------------------------------------------------------------------------------
 # 4. Copia o novo e confere
 # ---------------------------------------------------------------------------------------------------------
@@ -188,8 +215,12 @@ try {
   Write-Host "Aviso: não consegui criar o atalho em '$PastaDoAtalho'. A publicação foi concluída. Detalhe: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 
+# Retenção de "Versões anteriores" (cada .exe tem ~100 MB; qualquer versão pode ser gerada de novo pelo git).
+$apagados = @(Limpar-VersoesAnteriores)
+
 Write-Host ''
 Write-Host "Versão $versao publicada em: $alvo" -ForegroundColor Green
 foreach ($g in $guardados) { Write-Host "Versão anterior guardada em: $($g.Destino)" }
 if ($atalho) { Write-Host "Atalho atualizado em: $atalho" }
+if ($apagados.Count -gt 0) { Write-Host "Versões antigas apagadas (mantidas as $VersoesMantidas mais novas): $($apagados -join ', ')" }
 Write-Host 'Na primeira abertura, a nova versão faz backup do banco, aplica as migrações e libera o aviso de atualização.'

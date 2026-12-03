@@ -1,5 +1,18 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.14.0 — em desenvolvimento
+
+### Longevidade
+- **Verificação de integridade diária:** antes do backup, o app roda `PRAGMA quick_check`. Banco com problema
+  não vira backup (a rotação apagaria as cópias boas) e os administradores são avisados pelo sino; com
+  migração pendente, o app não atualiza um banco corrompido.
+- **Limpeza diária de dados operacionais** (logo após o backup do dia): e-mails `enviado` com mais de 12 meses
+  e avisos já agrupados com mais de 90 dias, nos dois segmentos. E-mails com erro e na fila nunca são apagados;
+  dados de AVs e projetos não são tocados.
+- **VACUUM controlado:** só quando mais de 20% do arquivo está livre (e o banco tem tamanho relevante).
+- **Publicação:** `publicar-producao.ps1` mantém só as 5 versões mais novas em "Versões anteriores"
+  (`-VersoesMantidas` muda o número); as demais são apagadas depois que a nova é copiada e conferida.
+
 ## 0.13.4 — 02/12/2026
 
 ### Novidades

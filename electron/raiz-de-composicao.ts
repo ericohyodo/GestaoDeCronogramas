@@ -30,6 +30,7 @@ import {
 } from './nucleo/infraestrutura/banco/caminho-do-banco';
 import { abrirConexao } from './nucleo/infraestrutura/banco/conexao-sqlite';
 import { fazerBackup } from './nucleo/infraestrutura/banco/backup';
+import { compactarSeNecessario, limparDadosOperacionais, verificarIntegridade } from './nucleo/infraestrutura/banco/manutencao';
 import { bancoMaisNovoQueOApp, executarMigracoes, haMigracoesPendentes } from './nucleo/infraestrutura/banco/migrador';
 import { MIGRACOES } from './nucleo/infraestrutura/banco/migracoes';
 import { GeradorUuid } from './nucleo/infraestrutura/gerador-uuid';
@@ -72,8 +73,13 @@ export async function montarAplicacao(opcoes: {
   }
   const pendentes = haMigracoesPendentes(db, MIGRACOES);
   let falhaNoBackup: string | null = null;
+  let backupDiarioFeito = false;
   try {
+    // Banco corrompido não vira backup: a rotação apagaria as cópias boas mais antigas.
+    const problema = verificarIntegridade(db);
+    if (problema) throw new Error(`o banco não passou na verificação de integridade (${problema}).`);
     const backup = await fazerBackup(db, pasta, new Date(), pendentes ? 'pre-migracao' : 'diario');
+    backupDiarioFeito = backup !== null && !pendentes;
     if (backup) console.info(`[banco] backup: ${backup}`);
   } catch (erro) {
     console.error('[banco] falha ao fazer backup:', erro);
@@ -89,6 +95,17 @@ ${pasta}`,
   }
   const aplicadas = executarMigracoes(db, MIGRACOES);
   if (aplicadas.length > 0) console.info(`[banco] migrações aplicadas: ${aplicadas.join(', ')}`);
+  // Manutenção diária, logo depois do backup do dia (há cópia antes de apagar qualquer coisa).
+  if (backupDiarioFeito) {
+    try {
+      const limpeza = limparDadosOperacionais(db, new Date());
+      const compactou = compactarSeNecessario(db);
+      console.info(`[banco] manutenção: ${limpeza.emailsApagados} e-mails e ${limpeza.eventosApagados} avisos antigos apagados${compactou ? '; banco compactado' : ''}`);
+    } catch (erro) {
+      // Banco ocupado por outro PC, por exemplo: tenta de novo amanhã, sem impedir o uso.
+      console.warn('[banco] manutenção adiada:', erro);
+    }
+  }
   console.info(`[banco] ${caminhoDoBanco}`);
 
   // O controle de acesso vem do módulo de usuários, que por sua vez precisa do registrador de
@@ -175,7 +192,7 @@ O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é
       usuarioIds: ativos.filter((_, i) => perfis[i] === 'administrador').map((u) => u.id),
       tipo: 'sistema.backup_falhou',
       titulo: 'Falha no backup automático do banco',
-      mensagem: `Verifique espaço e permissão na pasta do aplicativo. Detalhe: ${falhaNoBackup}`,
+      mensagem: `Verifique espaço e permissão na pasta do aplicativo (ou restaure um backup, se for integridade). Detalhe: ${falhaNoBackup}`,
       link: null,
     });
   }
