@@ -1,6 +1,6 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
-## 0.14.0 — em desenvolvimento
+## 0.14.0 — 03/12/2026
 
 ### Longevidade
 - **Verificação de integridade diária:** antes do backup, o app roda `PRAGMA quick_check`. Banco com problema
