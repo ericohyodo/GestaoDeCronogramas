@@ -4,10 +4,16 @@ import {
   CONFIG_VERIFICACAO_PADRAO,
   validarConfigVerificacao,
 } from '../../electron/modulos/avs/aplicacao/verificacoes/config';
+import {
+  ObterConfigVerificacao,
+  SalvarConfigVerificacao,
+} from '../../electron/modulos/avs/aplicacao/casos-de-uso/configurar-verificacao';
+import type { ConsultaDeUsuarios } from '../../electron/modulos/avs/aplicacao/portas';
 import { RepositorioVerificacoesSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-verificacoes-sqlite';
 import { abrirConexao, type BancoDeDados } from '../../electron/nucleo/infraestrutura/banco/conexao-sqlite';
 import { executarMigracoes } from '../../electron/nucleo/infraestrutura/banco/migrador';
 import { MIGRACOES } from '../dubles/migracoes-de-teste';
+import { RelogioFixo } from '../dubles/dubles';
 
 describe('repositório das verificações', () => {
   let db: BancoDeDados;
@@ -52,5 +58,24 @@ describe('repositório das verificações', () => {
     expect(() => validarConfigVerificacao({ ...CONFIG_VERIFICACAO_PADRAO, diferencaEficienciaPp: 101 })).toThrow(/eficiência/);
     expect(() => validarConfigVerificacao({ ...CONFIG_VERIFICACAO_PADRAO, minimoReferencias: 6 })).toThrow(/referências/);
     expect(validarConfigVerificacao(CONFIG_VERIFICACAO_PADRAO)).toEqual(CONFIG_VERIFICACAO_PADRAO);
+  });
+
+  it('só administrador salva; valores fora da faixa são recusados', async () => {
+    let perfil: 'administrador' | 'gestor' = 'gestor';
+    const usuarios: ConsultaDeUsuarios = {
+      usuarioAtual: () => ({ id: 'u1', nome: 'Erico', perfil }),
+      listarAtivos: async () => [],
+      obterPerfilGlobal: async () => perfil,
+    };
+    const salvar = new SalvarConfigVerificacao(repositorio, usuarios, new RelogioFixo());
+    const obter = new ObterConfigVerificacao(repositorio);
+    const nova = { ...CONFIG_VERIFICACAO_PADRAO, toleranciaPecasHoraPct: 30 };
+
+    await expect(salvar.executar(nova)).rejects.toMatchObject({ codigo: 'SEM_PERMISSAO' });
+    perfil = 'administrador';
+    await expect(salvar.executar({ ...nova, minimoReferencias: 9 })).rejects.toThrow(/referências/);
+    expect(await obter.executar()).toEqual(CONFIG_VERIFICACAO_PADRAO);
+    expect(await salvar.executar(nova)).toEqual(nova);
+    expect(await obter.executar()).toEqual(nova);
   });
 });

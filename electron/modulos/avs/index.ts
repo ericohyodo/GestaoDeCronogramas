@@ -139,6 +139,7 @@ import { ConsultaDeSimilaridadeSqlite } from './infraestrutura/consulta-similari
 import { BuscarAvsSimilares } from './aplicacao/casos-de-uso/avs-similares';
 import { type DependenciasVerificarAv, VerificarAv } from './aplicacao/casos-de-uso/verificar-av';
 import { JustificarAlertas } from './aplicacao/casos-de-uso/justificar-alertas';
+import { ObterConfigVerificacao, SalvarConfigVerificacao } from './aplicacao/casos-de-uso/configurar-verificacao';
 import { RepositorioSecaoProcessoSqlite } from './infraestrutura/repositorio-secao-processo-sqlite';
 import { RepositorioSecaoProdutoSqlite } from './infraestrutura/repositorio-secao-produto-sqlite';
 import { RepositorioTemplatesAvSqlite } from './infraestrutura/repositorio-templates-av-sqlite';
@@ -488,6 +489,8 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     decidirPropostaDesign: new DecidirPropostaDesign(depsProposta),
     anexarDocumentosDoCliente: new AnexarDocumentosDoCliente(depsPasta),
     avancarEtapa: transacional(avancarEtapaComTrava, transacao),
+    obterConfigVerificacao: new ObterConfigVerificacao(repositorioVerificacoes),
+    salvarConfigVerificacao: new SalvarConfigVerificacao(repositorioVerificacoes, deps.consultaDeUsuarios, deps.relogio),
     justificarAlertas: new JustificarAlertas(repositorio, verificarAv, repositorioVerificacoes, autorizacao, deps.relogio),
     declinar: declinarAv,
     listarHistorico: new ListarHistoricoAv(repositorioHistorico, deps.consultaDeUsuarios),

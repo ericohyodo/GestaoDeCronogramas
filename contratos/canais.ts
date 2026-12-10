@@ -188,6 +188,8 @@ export const CANAIS = {
     obterEficienciasSafer: 'avs:obter-eficiencias-safer',
     verificar: 'avs:verificar',
     justificarAlertas: 'avs:justificar-alertas',
+    obterConfigVerificacao: 'avs:obter-config-verificacao',
+    salvarConfigVerificacao: 'avs:salvar-config-verificacao',
     abrirCaminho: 'avs:abrir-caminho',
     selecionarCaminho: 'avs:selecionar-caminho',
     listarAnexos: 'avs:listar-anexos',

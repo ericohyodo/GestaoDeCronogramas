@@ -21,6 +21,10 @@ import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registra
 import type { AbrirCaminho } from '../aplicacao/casos-de-uso/abrir-caminho';
 import type { VerificarAv } from '../aplicacao/casos-de-uso/verificar-av';
 import type { JustificarAlertas } from '../aplicacao/casos-de-uso/justificar-alertas';
+import type {
+  ObterConfigVerificacao,
+  SalvarConfigVerificacao,
+} from '../aplicacao/casos-de-uso/configurar-verificacao';
 import type { AtualizarComercial } from '../aplicacao/casos-de-uso/atualizar-comercial';
 import type { ListarPerfisAv, ObterMeuPerfilAv, SalvarPerfilAv } from '../aplicacao/casos-de-uso/perfis-av';
 import type { AtualizarEquipe } from '../aplicacao/casos-de-uso/atualizar-equipe';
@@ -140,6 +144,8 @@ export interface CasosDeUsoAvs {
   obterEficienciasSafer: ObterEficienciasDasMaquinas;
   verificar: Pick<VerificarAv, 'executar'>;
   justificarAlertas: Pick<JustificarAlertas, 'executar'>;
+  obterConfigVerificacao: ObterConfigVerificacao;
+  salvarConfigVerificacao: SalvarConfigVerificacao;
   abrirCaminho: AbrirCaminho;
   selecionarCaminho: SelecionarCaminho;
   listarAnexos: ListarAnexos;
@@ -570,6 +576,20 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
         .max(100),
     }),
     (entrada) => casos.justificarAlertas.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.obterConfigVerificacao, 'leitura', esquemaSemEntrada, () => casos.obterConfigVerificacao.executar());
+  ipc.registrar(
+    CANAIS.avs.salvarConfigVerificacao,
+    'administracao',
+    z.object({
+      toleranciaPecasHoraPct: z.number(),
+      diferencaEficienciaPp: z.number(),
+      toleranciaMaterialPct: z.number(),
+      toleranciaCustoTotalPct: z.number(),
+      minimoReferencias: z.number().int(),
+      presencaMinimaPct: z.number(),
+    }),
+    (entrada) => casos.salvarConfigVerificacao.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.abrirCaminho, 'leitura', esquemaId, (caminho) =>
     casos.abrirCaminho.executar(caminho),

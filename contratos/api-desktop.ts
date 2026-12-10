@@ -39,6 +39,7 @@ import type {
 } from './sds.contrato';
 import type {
   AnexoAvDTO,
+  ConfigVerificacaoDTO,
   JustificarAlertasEntrada,
   VerificacaoAvDTO,
   VerificarAvEntrada,
@@ -341,6 +342,10 @@ export interface ApiDesktop {
     verificar(entrada: VerificarAvEntrada): Promise<Resultado<VerificacaoAvDTO>>;
     /** Registra o motivo para seguir com alertas de atenção (exige editar a área); devolve a verificação nova. */
     justificarAlertas(entrada: JustificarAlertasEntrada): Promise<Resultado<VerificacaoAvDTO>>;
+    /** Tolerâncias das verificações por regra. */
+    obterConfigVerificacao(): Promise<Resultado<ConfigVerificacaoDTO>>;
+    /** Só administrador. */
+    salvarConfigVerificacao(entrada: ConfigVerificacaoDTO): Promise<Resultado<ConfigVerificacaoDTO>>;
     /** Abre uma pasta (rede/local) no explorador de arquivos, ou uma URL no navegador padrão. */
     abrirCaminho(caminho: string): Promise<Resultado<null>>;
     /** Abre o seletor de arquivos do SO e devolve o caminho escolhido; `null` se o usuário cancelar. */

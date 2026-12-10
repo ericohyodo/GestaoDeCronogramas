@@ -1134,3 +1134,19 @@ export interface JustificarAlertasEntrada {
   /** De 1 a 100 alertas. */
   itens: ItemJustificativaEntrada[];
 }
+
+/** Tolerâncias das verificações por regra (Configurações das AVs, só administrador altera). */
+export interface ConfigVerificacaoDTO {
+  /** Faixa de pç/h em torno da mediana das similares, em % (padrão 40). */
+  toleranciaPecasHoraPct: number;
+  /** Diferença aceita entre a eficiência e a do SAFER, em p.p. (padrão 10). */
+  diferencaEficienciaPp: number;
+  /** Faixa do custo unitário de material e das taxas, em % (padrão 25). */
+  toleranciaMaterialPct: number;
+  /** Faixa do custo total por peça, em % (padrão 50). */
+  toleranciaCustoTotalPct: number;
+  /** Mínimo de AVs similares para as comparações estatísticas (padrão 3). */
+  minimoReferencias: number;
+  /** % das similares que precisam ter um item para a falta dele virar alerta (padrão 60). */
+  presencaMinimaPct: number;
+}
