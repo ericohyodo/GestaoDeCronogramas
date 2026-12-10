@@ -3,8 +3,14 @@
 import { Ban, Save, SkipForward } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AvDetalheDTO } from '@contratos/avs.contrato';
-import { mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
+import {
+  type AlertaDTO,
+  type AvDetalheDTO,
+  type ItemJustificativaEntrada,
+  SECOES_VERIFICADAS,
+  type SecaoVerificadaDTO,
+} from '@contratos/avs.contrato';
+import { ErroDaApi, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
@@ -21,6 +27,8 @@ import { DeclinarModal } from './DeclinarModal';
 import { EquipePanel } from './EquipePanel';
 import { EtapaBadge } from './EtapaBadge';
 import { HistoricoPanel } from './HistoricoPanel';
+import { ModalAlertasAbertos } from './ModalAlertasAbertos';
+import { agruparAlertas } from '../verificacao/agrupar';
 import { PastaDaAv } from './PastaDaAv';
 import { useAvsStore } from '../store/use-avs-store';
 import { AbaPcpPortfolio } from './portfolio/AbaPcpPortfolio';
@@ -38,12 +46,18 @@ function abreNoResumo(av: AvDetalheDTO): boolean {
   return av.etapaAtual.terminal || av.etapaAtual.chave === 'proposta_enviada' || av.etapaAtual.chave === 'sd_aberta';
 }
 
+/** Abas que passam pela verificação (Produto, Processo, PCP, Custo). */
+const ehSecaoVerificada = (aba: AbaAv): aba is SecaoVerificadaDTO =>
+  (SECOES_VERIFICADAS as readonly string[]).includes(aba);
+
 /** Quem chama isto precisa montar com `key={av.id}`, pra reiniciar a aba selecionada e os
  * formulários ao trocar de AV (ver `pagina-detalhe-av.tsx`). */
 export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const avancarEtapa = useAvsStore((estado) => estado.avancarEtapa);
   const carregarGrupos = useAvsStore((estado) => estado.carregarGrupos);
   const aplicarAoGrupo = useAvsStore((estado) => estado.aplicarAoGrupo);
+  const verificar = useAvsStore((estado) => estado.verificar);
+  const justificarAlertas = useAvsStore((estado) => estado.justificarAlertas);
   const grupos = useAvsStore((estado) => estado.grupos);
   const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
   const carregarMeuPerfil = useMeuPerfilAv((estado) => estado.carregar);
@@ -60,6 +74,9 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const recarregarAba = useCallback(() => setRecarga((n) => n + 1), []);
   // Quantas outras AVs abertas do grupo receberiam os dados; `null` = sem pergunta em andamento.
   const [perguntaGrupo, setPerguntaGrupo] = useState<number | null>(null);
+  // Alertas de atenção sem justificativa da aba ativa; `null` = modal fechado.
+  const [alertasAbertos, setAlertasAbertos] = useState<AlertaDTO[] | null>(null);
+  const [erroAlertas, setErroAlertas] = useState<string | null>(null);
 
   // A aba aberta se registra aqui: é ela quem sabe se há edição pendente e como gravá-la.
   const abaRegistrada = useRef<RegistroDaAba | null>(null);
@@ -109,6 +126,46 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
     setAbaAtiva(abreNoResumo(atualizada) ? 'resumo' : (atualizada.etapaAtual.area ?? 'resumo'));
   };
 
+  /**
+   * Verifica a seção da aba ativa (com SAFER) e abre o modal se houver atenção sem justificativa.
+   * @returns true quando há alerta aberto (o avanço deve esperar o modal)
+   */
+  const abrirAlertasSeHouver = async (): Promise<boolean> => {
+    if (!ehSecaoVerificada(abaAtiva)) return false;
+    const { abertos } = agruparAlertas((await verificar({ avId: av.id, secao: abaAtiva })).alertas);
+    setAlertasAbertos(abertos.length > 0 ? abertos : null);
+    return abertos.length > 0;
+  };
+
+  /** Avança; se o servidor ainda vê alerta aberto (verificação velha), verifica de novo e reabre o modal. */
+  const avancarConferindoAlertas = async () => {
+    try {
+      await avancar();
+    } catch (falha) {
+      if (falha instanceof ErroDaApi && falha.codigo === 'ALERTAS_SEM_JUSTIFICATIVA' && (await abrirAlertasSeHouver())) {
+        setErroAlertas('Os valores mudaram desde a última verificação. Confira os alertas de novo.');
+        return;
+      }
+      throw falha;
+    }
+  };
+
+  const justificarELiberar = async (itens: ItemJustificativaEntrada[]) => {
+    setOperando('liberar');
+    setErroAlertas(null);
+    try {
+      await justificarAlertas({ avId: av.id, itens });
+      setAlertasAbertos(null);
+      await avancarConferindoAlertas();
+    } catch (falha) {
+      // "O alerta mudou" ou outro erro: mostra no modal e atualiza a lista (motivos de alertas iguais ficam).
+      setErroAlertas(mensagemDeErro(falha));
+      await abrirAlertasSeHouver().catch(() => undefined);
+    } finally {
+      setOperando(null);
+    }
+  };
+
   const salvarELiberar = async () => {
     setOperando('liberar');
     setAviso(null);
@@ -120,6 +177,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
         setErroAvanco(`Antes de liberar, falta: ${pendencias.join('; ')}.`);
         return;
       }
+      setErroAlertas(null);
+      if (await abrirAlertasSeHouver()) return;
       // Comercial de uma AV em grupo: oferece levar os dados para as demais antes de liberar.
       if (abaAtiva === 'comercial' && av.grupo) {
         const grupoId = av.grupo.id;
@@ -130,7 +189,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
           return;
         }
       }
-      await avancar();
+      await avancarConferindoAlertas();
     } catch (falha) {
       setErroAvanco(mensagemDeErro(falha));
     } finally {
@@ -150,7 +209,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
             (ignoradas.length ? `; ignoradas: ${ignoradas.map((i) => `${i.numero} (${i.motivo})`).join(', ')}.` : '.'),
         );
       }
-      await avancar();
+      await avancarConferindoAlertas();
     } catch (falha) {
       setErroAvanco(mensagemDeErro(falha));
     } finally {
@@ -334,6 +393,18 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
           </div>
         </div>
       </div>
+
+      <ModalAlertasAbertos
+        key={(alertasAbertos ?? []).map((alerta) => `${alerta.chave}=${alerta.assinatura}`).join('&')}
+        alertas={alertasAbertos}
+        enviando={operando === 'liberar'}
+        erro={erroAlertas}
+        aoFechar={() => {
+          setAlertasAbertos(null);
+          setErroAlertas(null);
+        }}
+        aoConfirmar={(itens) => void justificarELiberar(itens)}
+      />
 
       <Modal
         aberto={perguntaGrupo !== null}
