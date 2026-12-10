@@ -45,6 +45,7 @@ import { AceiteDoDesenho } from './AceiteDoDesenho';
 import { podeEditarAreaDaAv } from '../store/use-meu-perfil-av';
 import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
+import { PainelDeVerificacao } from './PainelDeVerificacao';
 
 /** O bloco de estrutura inclui tudo menos embalagem (que tem bloco próprio). */
 const TIPOS_DOS_MATERIAIS = TIPOS_NO_ESTRUTURA.filter((tipo) => tipo !== 'embalagem');
@@ -331,6 +332,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         void salvar();
       }}
       className="flex flex-col gap-5">
+      <PainelDeVerificacao avId={av.id} secao="produto" versaoSalva={versao} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ProgressoDaAba estados={estadosBlocos} rotulos={['Dados de entrada', 'Desenhos', 'Estrutura', 'Embalagem', 'Riscos e premissas', 'Investimentos']} />
         <ClonarDeAv

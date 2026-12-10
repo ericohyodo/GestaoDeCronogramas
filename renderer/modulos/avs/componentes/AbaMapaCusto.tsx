@@ -36,6 +36,7 @@ import { TabelaDeProcesso } from './TabelaDeProcesso';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta, tabelaOpcionalCompleta } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, type TomSecao, ProgressoDaAba } from './SecaoAv';
+import { PainelDeVerificacao } from './PainelDeVerificacao';
 
 const TOM_MATERIAL: Record<SecaoCustoMaterialDTO, TomSecao> = {
   materia_prima: 'verde',
@@ -336,6 +337,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         void salvar();
       }}
       className="flex flex-col gap-5">
+      <PainelDeVerificacao avId={av.id} secao="custo" versaoSalva={versao} />
       <ProgressoDaAba estados={estadosBlocos} rotulos={['Condições', 'Matéria-prima', 'Outros insumos', 'Embalagem', 'Processo']} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao

@@ -43,6 +43,7 @@ import { BlocoDeProcesso, type CampoDaOperacao } from './processo/BlocoDeProcess
 import { PainelItemSimilar } from './processo/PainelItemSimilar';
 import { ClonarDeAv } from './ClonarDeAv';
 import { ResumoInvestimentosProcesso } from './processo/ResumoInvestimentosProcesso';
+import { PainelDeVerificacao } from './PainelDeVerificacao';
 
 const ID_LISTA_OPERACOES = 'av-processo-operacoes';
 const ID_LISTA_MAQUINAS = 'av-processo-maquinas';
@@ -307,6 +308,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5"
     >
+      <PainelDeVerificacao avId={av.id} secao="processo" versaoSalva={versao} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Layout', 'Prazo']} />
         <ClonarDeAv

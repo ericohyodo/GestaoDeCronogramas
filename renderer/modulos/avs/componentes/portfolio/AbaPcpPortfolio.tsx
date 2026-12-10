@@ -15,6 +15,7 @@ import { AvisoDeEstouro } from '../AbaPcp';
 import { ProgressoDaAba, SecaoAv } from '../SecaoAv';
 import { type LinhaCargaEditavel, novaLinhaCarga, TabelaDeCargas } from '../TabelaDeCargas';
 import { ChecagemDaArea, checagemCompleta, checagemInicial } from './comum';
+import { PainelDeVerificacao } from '../PainelDeVerificacao';
 
 let contador = 0;
 const chaveLocal = () => `local-${Date.now()}-${contador++}`;
@@ -144,6 +145,7 @@ function Formulario({
 
   return (
     <div className="flex flex-col gap-5">
+      <PainelDeVerificacao avId={av.id} secao="pcp" versaoSalva={versao} />
       <ProgressoDaAba estados={estados} />
       <AvisoDeEstouro maquinas={estourosAvisados} />
       <SecaoAv estado={estados[0]} tom="azul" className="p-5">
