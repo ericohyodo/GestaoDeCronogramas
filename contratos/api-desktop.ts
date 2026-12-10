@@ -39,6 +39,7 @@ import type {
 } from './sds.contrato';
 import type {
   AnexoAvDTO,
+  JustificarAlertasEntrada,
   VerificacaoAvDTO,
   VerificarAvEntrada,
   AplicarAoGrupoEntrada,
@@ -338,6 +339,8 @@ export interface ApiDesktop {
     obterEficienciasSafer(maquinas: string[]): Promise<Resultado<EficienciaMaquinaDTO[]>>;
     /** Verificação por regra da AV: alertas comparando com AVs similares e com o SAFER. */
     verificar(entrada: VerificarAvEntrada): Promise<Resultado<VerificacaoAvDTO>>;
+    /** Registra o motivo para seguir com alertas de atenção (exige editar a área); devolve a verificação nova. */
+    justificarAlertas(entrada: JustificarAlertasEntrada): Promise<Resultado<VerificacaoAvDTO>>;
     /** Abre uma pasta (rede/local) no explorador de arquivos, ou uma URL no navegador padrão. */
     abrirCaminho(caminho: string): Promise<Resultado<null>>;
     /** Abre o seletor de arquivos do SO e devolve o caminho escolhido; `null` se o usuário cancelar. */

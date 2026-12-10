@@ -13,6 +13,7 @@ import type {
   DashboardAvDTO,
   DeclinarAvEntrada,
   CandidatoDaEquipeDTO,
+  JustificarAlertasEntrada,
   VerificacaoAvDTO,
   VerificarAvEntrada,
 } from '@contratos/avs.contrato';
@@ -38,6 +39,7 @@ interface EstadoAvs {
   avancarEtapa(entrada: AvancarEtapaEntrada): Promise<AvDetalheDTO>;
   /** Verificação por regra (não muda a AV: nada vai para o cache). */
   verificar(entrada: VerificarAvEntrada): Promise<VerificacaoAvDTO>;
+  justificarAlertas(entrada: JustificarAlertasEntrada): Promise<VerificacaoAvDTO>;
   declinar(entrada: DeclinarAvEntrada): Promise<AvDetalheDTO>;
   /** Cria as AVs de exemplo (administrador) e recarrega a lista; devolve quantas foram criadas. */
   gerarExemplos(): Promise<{ criadas: number; jaExistiam: boolean }>;
@@ -128,6 +130,10 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
 
     async verificar(entrada) {
       return clienteDesktop.avs.verificar(entrada);
+    },
+
+    async justificarAlertas(entrada) {
+      return clienteDesktop.avs.justificarAlertas(entrada);
     },
 
     async declinar(entrada) {

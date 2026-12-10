@@ -137,7 +137,8 @@ import { RepositorioConfigCapacidadeSqlite, RepositorioSecaoPcpSqlite } from './
 import { RepositorioVerificacoesSqlite } from './infraestrutura/repositorio-verificacoes-sqlite';
 import { ConsultaDeSimilaridadeSqlite } from './infraestrutura/consulta-similaridade-sqlite';
 import { BuscarAvsSimilares } from './aplicacao/casos-de-uso/avs-similares';
-import { VerificarAv } from './aplicacao/casos-de-uso/verificar-av';
+import { type DependenciasVerificarAv, VerificarAv } from './aplicacao/casos-de-uso/verificar-av';
+import { JustificarAlertas } from './aplicacao/casos-de-uso/justificar-alertas';
 import { RepositorioSecaoProcessoSqlite } from './infraestrutura/repositorio-secao-processo-sqlite';
 import { RepositorioSecaoProdutoSqlite } from './infraestrutura/repositorio-secao-produto-sqlite';
 import { RepositorioTemplatesAvSqlite } from './infraestrutura/repositorio-templates-av-sqlite';
@@ -332,7 +333,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
   };
   // Verificação por regra (0.16.0): similares + SAFER, sem IA.
   const obterEficienciasSafer = new ObterEficienciasDasMaquinas(depsSafer);
-  const verificarAv = new VerificarAv({
+  const depsVerificacao: DependenciasVerificarAv = {
     avs: repositorio,
     similares: new BuscarAvsSimilares(new ConsultaDeSimilaridadeSqlite(deps.db)),
     produto: repositorioSecaoProduto,
@@ -343,7 +344,8 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     verificacoes: repositorioVerificacoes,
     safer: obterEficienciasSafer,
     usuarios: deps.consultaDeUsuarios,
-  });
+  };
+  const verificarAv = new VerificarAv(depsVerificacao);
   const avancarEtapa = new AvancarEtapa(
     repositorio,
     repositorioHistorico,
@@ -355,6 +357,21 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     notificador,
     repositorioPrazos,
     repositorioPropostaDesign,
+  );
+  // O avanço pela tela trava com alerta de atenção sem justificativa. A trava roda dentro da transação
+  // (BEGIN IMMEDIATE no banco da rede): não consulta o SAFER, que leva segundos; a tela verifica com SAFER antes.
+  const avancarEtapaComTrava = new AvancarEtapa(
+    repositorio,
+    repositorioHistorico,
+    autorizacao,
+    deps.relogio,
+    deps.geradorDeId,
+    deps.consultaDeUsuarios,
+    versoes,
+    notificador,
+    repositorioPrazos,
+    repositorioPropostaDesign,
+    new VerificarAv({ ...depsVerificacao, safer: null }),
   );
   const declinarAv = new DeclinarAv(
     repositorio,
@@ -470,7 +487,8 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     enviarPropostaDesign: new EnviarPropostaDesign(depsProposta),
     decidirPropostaDesign: new DecidirPropostaDesign(depsProposta),
     anexarDocumentosDoCliente: new AnexarDocumentosDoCliente(depsPasta),
-    avancarEtapa: transacional(avancarEtapa, transacao),
+    avancarEtapa: transacional(avancarEtapaComTrava, transacao),
+    justificarAlertas: new JustificarAlertas(repositorio, verificarAv, repositorioVerificacoes, autorizacao, deps.relogio),
     declinar: declinarAv,
     listarHistorico: new ListarHistoricoAv(repositorioHistorico, deps.consultaDeUsuarios),
     obterCatalogoCusto: new ObterCatalogoCusto(repositorioCatalogoCusto),

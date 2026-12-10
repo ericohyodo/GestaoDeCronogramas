@@ -1120,3 +1120,17 @@ export interface VerificarAvEntrada {
   /** Só os alertas desta seção; sem ela, todas. */
   secao?: SecaoVerificadaDTO;
 }
+
+/** Um alerta justificado: a chave e a assinatura são as que a verificação devolveu. */
+export interface ItemJustificativaEntrada {
+  chave: string;
+  assinatura: string;
+  /** De 5 a 500 caracteres. */
+  motivo: string;
+}
+
+export interface JustificarAlertasEntrada {
+  avId: string;
+  /** De 1 a 100 alertas. */
+  itens: ItemJustificativaEntrada[];
+}

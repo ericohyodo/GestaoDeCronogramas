@@ -20,6 +20,7 @@ import { esquemaId, esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
 import type { AbrirCaminho } from '../aplicacao/casos-de-uso/abrir-caminho';
 import type { VerificarAv } from '../aplicacao/casos-de-uso/verificar-av';
+import type { JustificarAlertas } from '../aplicacao/casos-de-uso/justificar-alertas';
 import type { AtualizarComercial } from '../aplicacao/casos-de-uso/atualizar-comercial';
 import type { ListarPerfisAv, ObterMeuPerfilAv, SalvarPerfilAv } from '../aplicacao/casos-de-uso/perfis-av';
 import type { AtualizarEquipe } from '../aplicacao/casos-de-uso/atualizar-equipe';
@@ -138,6 +139,7 @@ export interface CasosDeUsoAvs {
   carregarRoteiroSafer: CarregarRoteiroSafer;
   obterEficienciasSafer: ObterEficienciasDasMaquinas;
   verificar: Pick<VerificarAv, 'executar'>;
+  justificarAlertas: Pick<JustificarAlertas, 'executar'>;
   abrirCaminho: AbrirCaminho;
   selecionarCaminho: SelecionarCaminho;
   listarAnexos: ListarAnexos;
@@ -556,6 +558,18 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
     'leitura',
     z.object({ avId: z.string().min(1).max(64), secao: z.enum(SECOES_VERIFICADAS).optional() }),
     (entrada) => casos.verificar.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.avs.justificarAlertas,
+    'tarefas',
+    z.object({
+      avId: z.string().min(1).max(64),
+      itens: z
+        .array(z.object({ chave: z.string().min(1).max(300), assinatura: z.string().min(1).max(2000), motivo: z.string().max(500) }))
+        .min(1)
+        .max(100),
+    }),
+    (entrada) => casos.justificarAlertas.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.abrirCaminho, 'leitura', esquemaId, (caminho) =>
     casos.abrirCaminho.executar(caminho),

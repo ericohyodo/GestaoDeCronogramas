@@ -41,8 +41,11 @@ export interface DependenciasVerificarAv {
   custo: RepositorioSecaoCusto;
   capacidade: RepositorioConfigCapacidade;
   verificacoes: RepositorioVerificacoes;
-  /** Pç/h padrão e eficiência das máquinas no SAFER (`ObterEficienciasDasMaquinas`). */
-  safer: { executar(maquinas: string[]): Promise<EficienciaMaquinaDTO[]> };
+  /**
+   * Pç/h padrão e eficiência das máquinas no SAFER (`ObterEficienciasDasMaquinas`). `null` = não consultar:
+   * usado pela trava do avanço, que roda dentro da transação e não pode esperar o PowerShell.
+   */
+  safer: { executar(maquinas: string[]): Promise<EficienciaMaquinaDTO[]> } | null;
   usuarios: ConsultaDeUsuarios;
 }
 
@@ -75,9 +78,9 @@ export class VerificarAv {
         : [];
     }
 
-    let safer: Map<string, MaquinaNoSafer> | null = new Map();
-    let saferDisponivel = true;
-    if (secoes.includes('processo') && processo) {
+    let safer: Map<string, MaquinaNoSafer> | null = this.deps.safer ? new Map() : null;
+    let saferDisponivel = this.deps.safer !== null;
+    if (this.deps.safer && secoes.includes('processo') && processo) {
       try {
         safer = await this.lerSafer(processo.operacoes.map((op) => op.maquina ?? ''));
       } catch {
@@ -143,7 +146,7 @@ export class VerificarAv {
 
   /** Máquinas da AV no SAFER, por nome normalizado. */
   private async lerSafer(maquinas: string[]): Promise<Map<string, MaquinaNoSafer>> {
-    const respostas = await this.deps.safer.executar(maquinas.filter((m) => m.trim() !== ''));
+    const respostas = await (this.deps.safer?.executar(maquinas.filter((m) => m.trim() !== '')) ?? []);
     return new Map(
       respostas.map((r) => [
         normalizarNome(r.maquina),
