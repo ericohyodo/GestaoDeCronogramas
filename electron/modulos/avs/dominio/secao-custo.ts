@@ -70,3 +70,18 @@ export function validarDescricaoDoItem(descricao: string): string {
 export function normalizarTextoDoItem(valor: string | null | undefined): string | null {
   return normalizarTextoOpcional(valor);
 }
+
+/**
+ * Custo por peça do Mapa de Custo: soma dos custos totais de materiais e de processo.
+ * @param dados listas do Mapa de Custo (ou `null` quando ainda não gravado)
+ * @returns a soma, ou `null` quando nenhuma linha tem custo total
+ */
+export function custoPorPeca(
+  dados: { materiais: readonly ItemCustoMaterial[]; processo: readonly ItemCustoProcesso[] } | null,
+): number | null {
+  if (!dados) return null;
+  const valores = [...dados.materiais, ...dados.processo]
+    .map((item) => item.custoTotal)
+    .filter((valor): valor is number => valor != null);
+  return valores.length ? valores.reduce((total, valor) => total + valor, 0) : null;
+}

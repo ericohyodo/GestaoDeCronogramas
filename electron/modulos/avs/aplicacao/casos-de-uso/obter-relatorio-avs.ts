@@ -10,6 +10,7 @@ import type { RepositorioSecaoCusto } from '../../dominio/repositorio-secao-cust
 import type { RepositorioSecaoProcesso } from '../../dominio/repositorio-secao-processo';
 import type { RepositorioSecaoProduto } from '../../dominio/repositorio-secao-produto';
 import { totalDosInvestimentos } from '../../dominio/operacao';
+import { custoPorPeca } from '../../dominio/secao-custo';
 import { construirMapaDeNomes } from '../mapeador-dto';
 import { ROTULO_DA_AREA } from '../notificacoes-av';
 import type { ConsultaDeUsuarios } from '../portas';
@@ -93,10 +94,8 @@ export class ObterRelatorioAvs implements CasoDeUso<void, LinhaRelatorioAvDTO[]>
           ...(dadosProcesso?.investimentos ?? []).map((item) => item.valor),
           ...(dadosProcesso?.operacoes ?? []).map((operacao) => totalDosInvestimentos(operacao.investimentos)),
         ]),
-        custoPorPeca: soma([
-          ...(dadosCusto?.materiais ?? []).map((item) => item.custoTotal),
-          ...(dadosCusto?.processo ?? []).map((item) => item.custoTotal),
-        ]),
+        // Sem nenhum custo total lançado, o relatório mostra 0 (como antes).
+        custoPorPeca: custoPorPeca(dadosCusto) ?? 0,
         areaComPrazo: prazo ? ROTULO_DA_AREA[prazo.area] : null,
         prazoArea: prazo?.dataLimite ?? null,
         situacaoPrazoArea:
