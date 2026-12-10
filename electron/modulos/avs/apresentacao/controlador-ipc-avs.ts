@@ -13,11 +13,13 @@ import {
   SECOES_CUSTO_MATERIAL,
   PAPEIS_AV,
   PAPEIS_ESPECIAIS,
+  SECOES_VERIFICADAS,
 } from '@contratos/avs.contrato';
 import { CANAIS } from '@contratos/canais';
 import { esquemaId, esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
 import type { AbrirCaminho } from '../aplicacao/casos-de-uso/abrir-caminho';
+import type { VerificarAv } from '../aplicacao/casos-de-uso/verificar-av';
 import type { AtualizarComercial } from '../aplicacao/casos-de-uso/atualizar-comercial';
 import type { ListarPerfisAv, ObterMeuPerfilAv, SalvarPerfilAv } from '../aplicacao/casos-de-uso/perfis-av';
 import type { AtualizarEquipe } from '../aplicacao/casos-de-uso/atualizar-equipe';
@@ -135,6 +137,7 @@ export interface CasosDeUsoAvs {
   listarSugestoesItemSimilar: ListarSugestoesItemSimilar;
   carregarRoteiroSafer: CarregarRoteiroSafer;
   obterEficienciasSafer: ObterEficienciasDasMaquinas;
+  verificar: Pick<VerificarAv, 'executar'>;
   abrirCaminho: AbrirCaminho;
   selecionarCaminho: SelecionarCaminho;
   listarAnexos: ListarAnexos;
@@ -547,6 +550,12 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.obterEficienciasSafer, 'leitura', z.array(z.string().max(100)).max(500), (maquinas) =>
     casos.obterEficienciasSafer.executar(maquinas),
+  );
+  ipc.registrar(
+    CANAIS.avs.verificar,
+    'leitura',
+    z.object({ avId: z.string().min(1).max(64), secao: z.enum(SECOES_VERIFICADAS).optional() }),
+    (entrada) => casos.verificar.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.abrirCaminho, 'leitura', esquemaId, (caminho) =>
     casos.abrirCaminho.executar(caminho),

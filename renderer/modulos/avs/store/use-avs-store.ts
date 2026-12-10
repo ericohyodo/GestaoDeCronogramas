@@ -13,6 +13,8 @@ import type {
   DashboardAvDTO,
   DeclinarAvEntrada,
   CandidatoDaEquipeDTO,
+  VerificacaoAvDTO,
+  VerificarAvEntrada,
 } from '@contratos/avs.contrato';
 import type { SdDTO } from '@contratos/sds.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
@@ -34,6 +36,8 @@ interface EstadoAvs {
   atualizarComercial(entrada: AtualizarComercialEntrada): Promise<AvDetalheDTO>;
   atualizarEquipe(entrada: AtualizarEquipeEntrada): Promise<AvDetalheDTO>;
   avancarEtapa(entrada: AvancarEtapaEntrada): Promise<AvDetalheDTO>;
+  /** Verificação por regra (não muda a AV: nada vai para o cache). */
+  verificar(entrada: VerificarAvEntrada): Promise<VerificacaoAvDTO>;
   declinar(entrada: DeclinarAvEntrada): Promise<AvDetalheDTO>;
   /** Cria as AVs de exemplo (administrador) e recarrega a lista; devolve quantas foram criadas. */
   gerarExemplos(): Promise<{ criadas: number; jaExistiam: boolean }>;
@@ -120,6 +124,10 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
 
     async avancarEtapa(entrada) {
       return aplicar(await clienteDesktop.avs.avancarEtapa(entrada));
+    },
+
+    async verificar(entrada) {
+      return clienteDesktop.avs.verificar(entrada);
     },
 
     async declinar(entrada) {

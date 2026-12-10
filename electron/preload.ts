@@ -145,6 +145,7 @@ const api: ApiDesktop = {
     listarSugestoesItemSimilar: (entrada) => invocar(CANAIS.avs.listarSugestoesItemSimilar, entrada),
     carregarRoteiroSafer: (entrada) => invocar(CANAIS.avs.carregarRoteiroSafer, entrada),
     obterEficienciasSafer: (maquinas) => invocar(CANAIS.avs.obterEficienciasSafer, maquinas),
+    verificar: (entrada) => invocar(CANAIS.avs.verificar, entrada),
     abrirCaminho: (caminho) => invocar(CANAIS.avs.abrirCaminho, caminho),
     selecionarCaminho: () => invocar(CANAIS.avs.selecionarCaminho),
     listarAnexos: (avId) => invocar(CANAIS.avs.listarAnexos, avId),

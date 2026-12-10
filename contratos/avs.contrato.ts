@@ -1063,3 +1063,60 @@ export interface LinhaRelatorioAvDTO {
   /** Dias úteis de atraso do prazo da área (0 se não atrasado). */
   diasUteisDeAtraso: number;
 }
+
+// --- Verificação da AV por similares e SAFER (0.16.0) ---
+
+/** Seções da AV que passam por verificação por regra. */
+export const SECOES_VERIFICADAS = ['produto', 'processo', 'pcp', 'custo'] as const;
+export type SecaoVerificadaDTO = (typeof SECOES_VERIFICADAS)[number];
+
+export interface JustificativaDoAlertaDTO {
+  motivo: string;
+  /** Nome de quem justificou (`null` se o usuário não está mais ativo). */
+  por: string | null;
+  /** ISO 8601. */
+  em: string;
+}
+
+export interface AlertaDTO {
+  /** Regra + alvo (estável entre salvamentos). */
+  chave: string;
+  secao: SecaoVerificadaDTO;
+  regra: string;
+  /** Só `atencao` exige justificativa para avançar. */
+  gravidade: 'atencao' | 'info';
+  mensagem: string;
+  alvo: string | null;
+  /** Números das AVs similares usadas na comparação, ou "SAFER". */
+  referencias: string[];
+  /** Impressão dos valores medidos; devolvida ao justificar. */
+  assinatura: string;
+  /** Justificativa válida (mesma chave e mesma assinatura), ou `null`. */
+  justificativa: JustificativaDoAlertaDTO | null;
+}
+
+export interface SimilarDTO {
+  avId: string;
+  numero: string;
+  descricao: string;
+  pontos: number;
+  /** Por que é parecida ("mesma família", "item similar indicado"…). */
+  motivos: string[];
+}
+
+export interface VerificacaoAvDTO {
+  avId: string;
+  alertas: AlertaDTO[];
+  /** As AVs mais parecidas (até 5), em qualquer etapa. */
+  similares: SimilarDTO[];
+  /** Quantas similares serviram de referência em cada seção (só as que já passaram da etapa). */
+  referenciasPorSecao: Record<SecaoVerificadaDTO, number>;
+  /** `false` quando o SAFER não respondeu: as regras dele não rodaram. */
+  saferDisponivel: boolean;
+}
+
+export interface VerificarAvEntrada {
+  avId: string;
+  /** Só os alertas desta seção; sem ela, todas. */
+  secao?: SecaoVerificadaDTO;
+}

@@ -134,6 +134,10 @@ import { ajustarPrazosDeExemplo } from './aplicacao/prazos/prazos-de-exemplo';
 import { RepositorioPerfisAvSqlite } from './infraestrutura/repositorio-perfis-av-sqlite';
 import { RepositorioSecaoCustoSqlite } from './infraestrutura/repositorio-secao-custo-sqlite';
 import { RepositorioConfigCapacidadeSqlite, RepositorioSecaoPcpSqlite } from './infraestrutura/repositorio-secao-pcp-sqlite';
+import { RepositorioVerificacoesSqlite } from './infraestrutura/repositorio-verificacoes-sqlite';
+import { ConsultaDeSimilaridadeSqlite } from './infraestrutura/consulta-similaridade-sqlite';
+import { BuscarAvsSimilares } from './aplicacao/casos-de-uso/avs-similares';
+import { VerificarAv } from './aplicacao/casos-de-uso/verificar-av';
 import { RepositorioSecaoProcessoSqlite } from './infraestrutura/repositorio-secao-processo-sqlite';
 import { RepositorioSecaoProdutoSqlite } from './infraestrutura/repositorio-secao-produto-sqlite';
 import { RepositorioTemplatesAvSqlite } from './infraestrutura/repositorio-templates-av-sqlite';
@@ -216,6 +220,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
   const repositorioGrupos = new RepositorioGruposAvSqlite(deps.db);
   const repositorioContatos = new RepositorioContatosAvSqlite(deps.db);
   const repositorioSecaoPcp = new RepositorioSecaoPcpSqlite(deps.db);
+  const repositorioVerificacoes = new RepositorioVerificacoesSqlite(deps.db);
   const autorizacao = new AutorizacaoAv(deps.consultaDeUsuarios, repositorioPerfis);
   const abridorDeCaminho = new AbridorDeCaminhoElectron();
   const seletorDeArquivos = new SeletorDeArquivosElectron();
@@ -325,6 +330,20 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     relogio: deps.relogio,
     notificador,
   };
+  // Verificação por regra (0.16.0): similares + SAFER, sem IA.
+  const obterEficienciasSafer = new ObterEficienciasDasMaquinas(depsSafer);
+  const verificarAv = new VerificarAv({
+    avs: repositorio,
+    similares: new BuscarAvsSimilares(new ConsultaDeSimilaridadeSqlite(deps.db)),
+    produto: repositorioSecaoProduto,
+    processo: repositorioSecaoProcesso,
+    pcp: repositorioSecaoPcp,
+    custo: repositorioSecaoCusto,
+    capacidade: repositorioConfigCapacidade,
+    verificacoes: repositorioVerificacoes,
+    safer: obterEficienciasSafer,
+    usuarios: deps.consultaDeUsuarios,
+  });
   const avancarEtapa = new AvancarEtapa(
     repositorio,
     repositorioHistorico,
@@ -467,7 +486,8 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     buscarItemSimilar: new BuscarItemSimilar(depsSafer),
     listarSugestoesItemSimilar: new ListarSugestoesItemSimilar(depsSafer),
     carregarRoteiroSafer: new CarregarRoteiroSafer(depsSafer),
-    obterEficienciasSafer: new ObterEficienciasDasMaquinas(depsSafer),
+    obterEficienciasSafer,
+    verificar: verificarAv,
     abrirCaminho: new AbrirCaminho(abridorDeCaminho),
     selecionarCaminho: new SelecionarCaminho(seletorDeArquivos),
     listarAnexos: new ListarAnexos(repositorioAnexos, deps.consultaDeUsuarios),
