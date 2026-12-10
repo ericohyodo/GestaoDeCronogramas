@@ -77,6 +77,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   // Alertas de atenção sem justificativa da aba ativa; `null` = modal fechado.
   const [alertasAbertos, setAlertasAbertos] = useState<AlertaDTO[] | null>(null);
   const [erroAlertas, setErroAlertas] = useState<string | null>(null);
+  // Alertas justificados (contados pelo Resumo); `null` enquanto o Resumo não verificou a AV.
+  const [justificados, setJustificados] = useState<number | null>(null);
 
   // A aba aberta se registra aqui: é ela quem sabe se há edição pendente e como gravá-la.
   const abaRegistrada = useRef<RegistroDaAba | null>(null);
@@ -347,7 +349,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                   {abaAtiva === 'processo' && <AbaProcessoPortfolio av={av} />}
                   {abaAtiva === 'pcp' && <AbaPcpPortfolio av={av} />}
                   {abaAtiva === 'custo' && <AbaCustoPortfolio av={av} />}
-                  {abaAtiva === 'resumo' && <AbaResumoPortfolio av={av} />}
+                  {abaAtiva === 'resumo' && <AbaResumoPortfolio av={av} aoContarJustificados={setJustificados} />}
                 </>
               ) : (
                 <>
@@ -356,7 +358,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                   {abaAtiva === 'processo' && <AbaEngProcesso av={av} />}
                   {abaAtiva === 'pcp' && <AbaPcp av={av} />}
                   {abaAtiva === 'custo' && <AbaMapaCusto av={av} />}
-                  {abaAtiva === 'resumo' && <AbaResumo av={av} />}
+                  {abaAtiva === 'resumo' && <AbaResumo av={av} aoContarJustificados={setJustificados} />}
                 </>
               )}
 
@@ -389,7 +391,11 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
             <div data-tour="equipe-av">
               <EquipePanel av={av} />
             </div>
-            <HistoricoPanel avId={av.id} />
+            <HistoricoPanel
+              avId={av.id}
+              alertasJustificados={justificados}
+              aoVerAlertas={() => selecionarAba('resumo')}
+            />
           </div>
         </div>
       </div>

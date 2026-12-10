@@ -69,6 +69,8 @@ Sem ela não dá para cumprir o teto de US$ 50.
 - Modelo: **Opus 5.5** com `effort: high`, porque é a tarefa que mais exige raciocínio e a menos frequente.
 
 ### Fase 2: completar seções da AV, cerca de 3 dias
+
+> **Substituída por [2026-12-10-ia-nas-avs-design.md](2026-12-10-ia-nas-avs-design.md)** (verificação por regras na 0.16.0; sugestões com IA na 0.17.0).
 - Um botão **"Sugerir com IA"** por seção:
   - Produto: riscos, premissas, recursos, restrições, escopo, estrutura, investimentos;
   - Processo: operações e investimentos;

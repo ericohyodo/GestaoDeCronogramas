@@ -23,6 +23,7 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAvsStore } from '../store/use-avs-store';
 import { ROTULO_AREA, ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
+import { AlertasJustificados } from './AlertasJustificados';
 import { SecaoAv, TituloSecao } from './SecaoAv';
 
 /** Etapa do fluxo que corresponde a cada aba: a aba está "liberada" quando a AV já saiu dessa etapa. */
@@ -45,7 +46,14 @@ interface Dados {
 const somar = (valores: (number | null | undefined)[]) => valores.reduce<number>((total, v) => total + (v ?? 0), 0);
 const somarInvestimentos = (itens: InvestimentoDTO[]) => somar(itens.map((item) => item.valor));
 
-export function AbaResumo({ av }: { av: AvDetalheDTO }) {
+export function AbaResumo({
+  av,
+  aoContarJustificados,
+}: {
+  av: AvDetalheDTO;
+  /** Repassado ao bloco "Alertas justificados" (contador do Histórico). */
+  aoContarJustificados?: (total: number) => void;
+}) {
   const finalizar = useAvsStore((estado) => estado.finalizarECriarPreSd);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -125,6 +133,8 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
           })}
         </ul>
       </SecaoAv>
+
+      <AlertasJustificados avId={av.id} aoContar={aoContarJustificados} />
 
       <SecaoAv tom="verde" className="flex flex-col gap-4 p-5">
         <TituloSecao>Valores consolidados</TituloSecao>

@@ -1,5 +1,38 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.16.0 — 10/12/2026
+
+### Novidades
+- **Material e processo principal (Eng. Produto):** dois campos novos, com listas fixas (aço carbono, inox,
+  alumínio...; estampagem, usinagem, soldagem...). São usados para achar AVs de produtos parecidos.
+  Migração 0069.
+- **Painel "Verificação" nas abas Produto, Processo, PCP e Custo** (e no PCP das AVPs): compara a seção com
+  até 5 AVs de produtos parecidos que já passaram daquela etapa (mesmo item similar, família, processo,
+  material, linha, cliente, programa e palavras da descrição) e com o SAFER. Mostra com quais AVs comparou
+  e por quê. Roda ao abrir a aba, depois de salvar e no botão "Verificar de novo". O que ele confere:
+  - **Processo:** pç/h muito longe das AVs parecidas na mesma máquina ou acima do padrão da máquina no SAFER;
+    eficiência digitada diferente da eficiência de custo do SAFER; operação que as AVs parecidas costumam ter
+    e esta não tem; peça da estrutura sem operações; operação sem máquina ou com pç/h zero; máquina que a
+    família nunca usou (só informa).
+  - **PCP:** operação do Processo sem carga no PCP; pç/h diferente da do Processo; eficiência do PCP
+    diferente da do Processo (só informa); **máquina acima de 3 turnos**; eficiência zerada no Processo.
+  - **Custo:** matéria-prima da estrutura sem linha no custo; pç/h ou operadores diferentes do Processo;
+    custo de material longe das AVs parecidas; taxas MOD/MOI/GGF diferentes do catálogo (só informa);
+    custo por peça muito longe das AVs parecidas.
+  - **Produto:** componente que as AVs parecidas costumam ter e esta não (só informa); riscos ou premissas
+    vazios (só informa); peça com quantidade zero.
+  Comparações com AVs parecidas só rodam com pelo menos 3 referências; com menos, o painel avisa
+  "referência insuficiente". Sem SAFER, o painel avisa e segue com o resto.
+- **Justificativa obrigatória:** "Salvar e Liberar" com alerta de **atenção** aberto abre a janela "Alertas
+  abertos", com um motivo por alerta (5 a 500 caracteres). Só quem edita a área justifica. Se o valor mudar
+  depois, a justificativa deixa de valer e o alerta volta. Alertas informativos nunca travam. O servidor
+  também trava o avanço (o que depende do SAFER é cobrado na tela, antes de liberar).
+- **Resumo e Histórico:** o Resumo ganha o bloco "Alertas justificados" (seção, alerta, motivo, quem e
+  quando); o Histórico mostra quantos são, com atalho para o Resumo.
+- **Tolerâncias nas Configurações** (só administrador): faixa de pç/h (40%), diferença de eficiência
+  (10 p.p.), faixa de material e taxas (25%), faixa do custo por peça (50%), mínimo de AVs parecidas (3) e
+  presença nas parecidas (60%), com "Restaurar padrões". Migração 0070 (tolerâncias e justificativas).
+
 ## 0.15.0 — 10/12/2026
 
 ### Novidades

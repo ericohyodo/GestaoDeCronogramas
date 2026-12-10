@@ -17,6 +17,7 @@ import { RESULTADO_VISUAL, ROTULO_AREA } from '../../rotulos';
 import { useAvsStore } from '../../store/use-avs-store';
 import { TituloSecao } from '../SecaoAv';
 import { CartaoDoItem } from './comum';
+import { AlertasJustificados } from '../AlertasJustificados';
 
 const PERGUNTA_DA_AREA: Record<AreaChecagemDTO, string> = {
   produto: 'Desenho confere com o item?',
@@ -35,7 +36,14 @@ interface Dados {
  * Resumo da AV de portfólio para a cotação: item, conclusões das áreas, capacidade (turnos) e custo por
  * peça. Na Proposta Enviada, o Comercial conclui a AV (não há SD).
  */
-export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
+export function AbaResumoPortfolio({
+  av,
+  aoContarJustificados,
+}: {
+  av: AvDetalheDTO;
+  /** Repassado ao bloco "Alertas justificados" (contador do Histórico). */
+  aoContarJustificados?: (total: number) => void;
+}) {
   const carregarUm = useAvsStore((estado) => estado.carregarUm);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -71,6 +79,7 @@ export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
 
   return (
     <div className="flex flex-col gap-5">
+      <AlertasJustificados avId={av.id} aoContar={aoContarJustificados} />
       <PainelVidro className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
         {item && <CartaoDoItem item={item} />}
         <div className="flex flex-col gap-2">

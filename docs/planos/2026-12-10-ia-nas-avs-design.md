@@ -39,6 +39,21 @@ A outra implementação mudou partes que este plano usa. Os ajustes já estão a
 
 **Pré-requisito:** commitar a 0.15.0 inteira antes de começar. Isso inclui as migrações 0066 a 0068, `AceiteDoDesenho.tsx` e os testes novos.
 
+## Ajustes da execução da 0.16.0
+
+- As regras ficaram em `electron/modulos/avs/aplicacao/verificacoes/` (não em `dominio/`): dependem de tipos dos
+  contratos (`capacidade-pcp.ts`), que a camada de domínio não pode importar.
+- **P6 (layout) e E1 (estrutura sem embalagem) retiradas:** a aba Processo já mostra o progresso do bloco Layout,
+  e a embalagem já é pendência obrigatória para liberar o Produto; repetir viraria ruído. A parte "nó com
+  quantidade zero" da E1 ficou como E4 (atenção, fora a embalagem).
+- **P3** usa a presença mínima configurável (60%) por máquina; **P5** ignora máquina em aquisição; **C4** só roda
+  com o mínimo de referências.
+- **Trava no servidor sem SAFER:** o avanço roda em transação (`BEGIN IMMEDIATE`) no banco da rede, e o SAFER leva
+  segundos. Por isso a trava do servidor não consulta o SAFER: P1b e P2 de atenção são cobradas pela verificação da
+  tela antes de liberar. Geradores de exemplo e o declínio não passam pela trava.
+- Os similares de cada seção só contam AVs que já passaram da etapa dessa seção; a justificativa vale para a
+  chave e a assinatura (valores da própria AV).
+
 ## Objetivos, não objetivos e antiobjetivos
 
 - **Objetivos:** pegar erros antes de a AV avançar; reduzir digitação nas operações, estrutura e custos; cada sugestão e cada alerta mostra a origem ("AV 26-012", "SAFER").

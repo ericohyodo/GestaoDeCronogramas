@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, Info, RefreshCw, ShieldCheck 
 import { useCallback, useEffect, useState } from 'react';
 import type { AlertaDTO, SecaoVerificadaDTO, VerificacaoAvDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
+import { formatarDataHora } from '@/compartilhado/formatacao';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { Etiqueta } from '@/compartilhado/ui/Etiqueta';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
@@ -17,10 +18,6 @@ interface Props {
   /** Versão gravada da seção: quando muda (depois de salvar), a verificação roda de novo. */
   versaoSalva: number | null;
 }
-
-/** Data e hora curtas (dd/mm/aaaa hh:mm). */
-const quando = (iso: string) =>
-  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** Uma linha de alerta: mensagem, de onde veio a comparação e, se houver, a justificativa. */
 function LinhaDeAlerta({ alerta }: { alerta: AlertaDTO }) {
@@ -41,7 +38,7 @@ function LinhaDeAlerta({ alerta }: { alerta: AlertaDTO }) {
         )}
         {alerta.justificativa && (
           <p className="mt-0.5 text-xs text-texto-secundario">
-            Justificado por {alerta.justificativa.por ?? 'usuário inativo'} em {quando(alerta.justificativa.em)}: “
+            Justificado por {alerta.justificativa.por ?? 'usuário inativo'} em {formatarDataHora(alerta.justificativa.em)}: “
             {alerta.justificativa.motivo}”
           </p>
         )}
