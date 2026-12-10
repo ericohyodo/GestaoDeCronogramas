@@ -40,7 +40,7 @@ describe('Operações da Eng. Processo', () => {
   it('persiste a sequência na ordem e passa a sugerir os nomes usados', async () => {
     const repositorio = new RepositorioSecaoProcessoSqlite(db);
     await repositorio.salvar({
-      secao: { avId: 'av1', prazoProducaoDias: null, atualizadoEm: agora, atualizadoPor: null },
+      secao: { avId: 'av1', prazoProducaoDias: null, layoutSemAlteracoes: false, atualizadoEm: agora, atualizadoPor: null },
       blocos: [],
       operacoes: [
         { ...operacaoBase, id: 'o1', ordem: 0, descricao: 'Corte a laser', maquina: 'LASER-9', pecasHora: 300 },

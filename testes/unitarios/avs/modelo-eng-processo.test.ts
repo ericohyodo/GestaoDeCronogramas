@@ -1,8 +1,10 @@
 /** Modelo da aba Eng. Processo: blocos da estrutura, pç/h OEE, gargalo e totais (funções puras da tela). */
 import { describe, expect, it } from 'vitest';
-import type { NoEstruturaDTO } from '@contratos/avs.contrato';
+import type { EficienciaMaquinaDTO, NoEstruturaDTO } from '@contratos/avs.contrato';
 import {
   agruparPorBloco,
+  aplicarDadosDaMaquina,
+  aplicarEficienciaEmLote,
   chaveDoNo,
   definirBlocos,
   gargaloDoBloco,
@@ -119,5 +121,35 @@ describe('Cálculos da Eng. Processo', () => {
     expect(paraEntrada(l, 'raiz', false).investimentos).toBeNull();
     expect(paraNumero(' 1,5 ')).toBe(1.5);
     expect(paraNumero('abc')).toBeNull();
+  });
+});
+
+describe('dados da máquina do SAFER na operação', () => {
+  const LIDA = '2026-12-10T14:00:00.000Z';
+  const safer: EficienciaMaquinaDTO = {
+    maquina: 'MU-002', maquinaSafer: 'MU-002', pecasHora: 1020, eficiencia: 54.66, eficienciaOrigem: 'safer', referencia: '2026-07',
+  };
+  const padrao: EficienciaMaquinaDTO = {
+    maquina: 'XYZ-1', maquinaSafer: null, pecasHora: null, eficiencia: 65, eficienciaOrigem: 'padrao', referencia: null,
+  };
+  const digitada = { ...novaLinhaOperacao('k'), maquina: 'MU-002', pecasHora: '500', eficiencia: '80', eficienciaOrigem: 'manual' as const };
+
+  it('botão da linha: traz pçs/h padrão e eficiência, mesmo sobre valor digitado', () => {
+    expect(aplicarDadosDaMaquina(digitada, safer, LIDA)).toMatchObject({
+      pecasHora: '1020', eficiencia: '54.66', eficienciaOrigem: 'safer', eficienciaLidaEm: LIDA,
+    });
+  });
+
+  it('botão da linha: máquina sem dados no SAFER mantém as pçs/h e usa o padrão de 65%', () => {
+    expect(aplicarDadosDaMaquina(digitada, padrao, LIDA)).toMatchObject({
+      pecasHora: '500', eficiencia: '65', eficienciaOrigem: 'padrao', eficienciaLidaEm: LIDA,
+    });
+  });
+
+  it('em lote: SAFER atualiza a eficiência; o padrão de 65% não passa por cima de valor digitado', () => {
+    expect(aplicarEficienciaEmLote(digitada, safer, LIDA)).toMatchObject({ pecasHora: '500', eficiencia: '54.66', eficienciaOrigem: 'safer' });
+    expect(aplicarEficienciaEmLote(digitada, padrao, LIDA)).toBe(digitada);
+    const vazia = { ...novaLinhaOperacao('v'), maquina: 'XYZ-1' };
+    expect(aplicarEficienciaEmLote(vazia, padrao, LIDA)).toMatchObject({ eficiencia: '65', eficienciaOrigem: 'padrao' });
   });
 });

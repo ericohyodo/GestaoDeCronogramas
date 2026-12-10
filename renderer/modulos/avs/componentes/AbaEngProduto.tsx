@@ -39,6 +39,7 @@ import { estadosDosBlocos, investimentosCompletos, preenchido, todosPreenchidos 
 import { CabecalhoDaSecao, SecaoAv, ProgressoDaAba } from './SecaoAv';
 import { BlocoEmbalagem, embalagemCompleta } from './BlocoEmbalagem';
 import { PropostaDeDesign, propostaLiberada } from './PropostaDeDesign';
+import { AceiteDoDesenho } from './AceiteDoDesenho';
 import { podeEditarAreaDaAv } from '../store/use-meu-perfil-av';
 import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
@@ -144,6 +145,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Anexos já gravados na seção (o bloco de anexos conta como completo com ao menos um).
   const [qtdAnexos, setQtdAnexos] = useState(0);
+  /** Anexos da aba Comercial (desenho do cliente): sem eles, não há o que aceitar. */
+  const [qtdDesenhosDoCliente, setQtdDesenhosDoCliente] = useState(0);
   // Proposta Ferkoda de design (gravação própria; a liberação depende da aprovação do Comercial).
   const [proposta, setProposta] = useState<PropostaDesignDTO | null>(null);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
@@ -195,6 +198,9 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           decididaEm: null,
           decididaPorNome: null,
           motivoReprovacao: null,
+          desenhoAceito: false,
+          desenhoAceitoEm: null,
+          desenhoAceitoPorNome: null,
         }),
       );
     clienteDesktop.avs
@@ -207,7 +213,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       .finally(() => setCarregando(false));
   }, [av.id]);
 
-  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '' } }, !carregando && proposta !== null);
+  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '', aceito: proposta.desenhoAceito } }, !carregando && proposta !== null);
 
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
@@ -245,6 +251,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
             avId: av.id,
             haProposta: proposta.haProposta,
             justificativa: proposta.justificativa,
+            desenhoAceito: proposta.desenhoAceito,
           }),
         );
       }
@@ -301,7 +308,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   ];
   const estadosBlocos = estadosDosBlocos([
     pendenciasDadosDeEntrada.length === 0,
-    qtdAnexos > 0 && propostaLiberada(proposta),
+    // Desenho Ferkoda anexado ou desenho do cliente aceito como veio (e a proposta, se houver, aprovada).
+    (qtdAnexos > 0 || proposta?.desenhoAceito === true) && propostaLiberada(proposta),
     estrutura.length > 0,
     embalagens.length > 0 && embalagens.every(embalagemCompleta),
     todosPreenchidos(riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, prazoPrototipoDias, complexidade),
@@ -440,9 +448,29 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           secao="comercial"
           titulo="Desenho do cliente (aba Comercial)"
           somenteLeitura
+          aoMudarQuantidade={setQtdDesenhosDoCliente}
           textoVazio="O Comercial ainda não anexou o desenho do cliente."
           ajuda="Desenho recebido do cliente, anexado na aba Comercial. Só para consulta aqui."
         />
+        {proposta && (
+          <AceiteDoDesenho
+            proposta={proposta}
+            podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.produto?.id, 'produto')}
+            qtdDesenhosDoCliente={qtdDesenhosDoCliente}
+            // Exclusivo com a proposta: aceitar desmarca a proposta (o texto da justificativa fica guardado).
+            aoMudar={(aceito) =>
+              setProposta((atual) =>
+                atual && {
+                  ...atual,
+                  desenhoAceito: aceito,
+                  haProposta: aceito ? false : atual.haProposta,
+                  desenhoAceitoEm: aceito ? atual.desenhoAceitoEm : null,
+                  desenhoAceitoPorNome: aceito ? atual.desenhoAceitoPorNome : null,
+                },
+              )
+            }
+          />
+        )}
         <AnexosGaleria
           key={versaoDaGaleria}
           aoMudarQuantidade={setQtdAnexos}
@@ -455,7 +483,10 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           <PropostaDeDesign
             avId={av.id}
             proposta={proposta}
-            aoMudar={setProposta}
+            // Marcar a proposta derruba o aceite do desenho do cliente (são exclusivos).
+            aoMudar={(nova) =>
+              setProposta(nova.haProposta ? { ...nova, desenhoAceito: false, desenhoAceitoEm: null, desenhoAceitoPorNome: null } : nova)
+            }
             podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.produto?.id, 'produto')}
             podeDecidir={podeEditarAreaDaAv(meuPerfil, av.membros.comercial?.id, 'comercial')}
             qtdDesenhosFerkoda={qtdAnexos}

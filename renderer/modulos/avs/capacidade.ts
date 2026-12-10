@@ -6,13 +6,17 @@
 // anual ÷ 12, em peças do produto) é dividida pela conversão.
 // =====================================================================================================
 
-export interface ParametrosCapacidade {
-  horasPorTurno: number;
-  diasProdutivosMes: number;
-}
+import {
+  eficienciaEfetiva,
+  type ParametrosCapacidade,
+  TURNOS_MAXIMOS_POR_DIA,
+  turnosPorDia,
+} from '@contratos/capacidade-pcp';
 
-/** Acima disso a operação não cabe num dia (3 turnos). */
-export const TURNOS_MAXIMOS_POR_DIA = 3;
+export { TURNOS_MAXIMOS_POR_DIA, type ParametrosCapacidade };
+
+/** Eficiência aceita na carga do PCP (%): maior que zero e no máximo 150. */
+export const EFICIENCIA_MAXIMA = 150;
 
 const numero = (texto: string): number | null => {
   if (texto.trim() === '') return null;
@@ -38,43 +42,90 @@ export function cargaFuturaMensal(volumeAnual: number | null | undefined, conver
  * @param cargaMensal unidades da operação por mês
  * @param pecasHora texto de peças/hora da operação
  * @param parametros horas por turno e dias produtivos por mês
+ * @param eficienciaPct eficiência efetiva em % (padrão 100)
  * @returns turnos (decimal), ou `null` sem peças/hora válidas
  */
-export function turnosNecessarios(cargaMensal: number, pecasHora: string, parametros: ParametrosCapacidade): number | null {
-  const porHora = numero(pecasHora);
-  if (porHora === null || porHora <= 0) return null;
-  return cargaMensal / (porHora * parametros.horasPorTurno * parametros.diasProdutivosMes);
+export function turnosNecessarios(
+  cargaMensal: number,
+  pecasHora: string,
+  parametros: ParametrosCapacidade,
+  eficienciaPct = 100,
+): number | null {
+  return turnosPorDia(cargaMensal, numero(pecasHora), eficienciaPct, parametros);
 }
 
 /**
  * Turnos de hoje e com o item novo, para a coluna "Turnos" da carga de máquina.
- * @param linha textos da linha (peças/hora, conversão, carga atual)
+ * @param linha textos da linha (peças/hora, conversão, carga atual e eficiência própria)
  * @param volumeAnual volume anual da AV
  * @param parametros horas por turno e dias produtivos por mês
+ * @param eficienciaReferencia eficiência da Eng. Processo (%), usada quando a própria está vazia
  * @returns carga futura (unidades/mês) e turnos antes/depois; campos `null` quando faltam dados
  */
 export function capacidadeDaLinha(
-  linha: { pecasHora: string; conversao: string; cargaAtual: string },
+  linha: { pecasHora: string; conversao: string; cargaAtual: string; eficiencia?: string },
   volumeAnual: number | null | undefined,
   parametros: ParametrosCapacidade,
+  eficienciaReferencia: number | null = null,
 ): { cargaFutura: number | null; turnosAtuais: number | null; turnosComItem: number | null } {
   const cargaFutura = cargaFuturaMensal(volumeAnual, linha.conversao);
   const atual = numero(linha.cargaAtual);
-  const turnosAtuais = atual === null ? null : turnosNecessarios(atual, linha.pecasHora, parametros);
+  const eficiencia = eficienciaEfetiva(numero(linha.eficiencia ?? ''), eficienciaReferencia);
+  const turnosAtuais = atual === null ? null : turnosNecessarios(atual, linha.pecasHora, parametros, eficiencia);
   const turnosComItem =
-    atual === null || cargaFutura === null ? null : turnosNecessarios(atual + cargaFutura, linha.pecasHora, parametros);
+    atual === null || cargaFutura === null
+      ? null
+      : turnosNecessarios(atual + cargaFutura, linha.pecasHora, parametros, eficiencia);
   return { cargaFutura, turnosAtuais, turnosComItem };
 }
 
 /**
- * Linha da carga completa: operação com peças/hora > 0, conversão > 0 e carga atual informada.
+ * O que fica travado numa linha da carga.
+ * @param daEngenharia a linha veio da Eng. Processo ("Trazer operações" ou já ligada ao abrir a aba)
+ * @param situacao ligação com a Eng. Processo e máquina em aquisição
+ * @returns `identidade`: operação e máquina só leitura (só em linha vinda da Eng. Processo, para não travar
+ *   quem digita uma linha à mão); `valores`: pç/h, eficiência, conversão e carga desabilitados (máquina nova)
+ */
+export function travasDaLinha(
+  daEngenharia: boolean,
+  situacao: { ligadaAoProcesso: boolean; maquinaNova: boolean },
+): { identidade: boolean; valores: boolean } {
+  return { identidade: daEngenharia, valores: situacao.maquinaNova };
+}
+
+/**
+ * Eficiência própria do PCP válida: vazia (usa a referência) ou maior que zero e no máximo 150%.
+ * @param texto eficiência digitada
+ */
+export function eficienciaDaCargaValida(texto: string | undefined): boolean {
+  if (!texto || texto.trim() === '') return true;
+  const valor = numero(texto);
+  return valor !== null && valor > 0 && valor <= EFICIENCIA_MAXIMA;
+}
+
+/**
+ * Linha da carga completa: operação com peças/hora > 0, conversão > 0, carga atual informada e eficiência
+ * própria vazia ou válida.
  * @param linha textos da linha
  */
-export function linhaDeCargaCompleta(linha: { pecasHora: string; conversao: string; cargaAtual: string }): boolean {
+export function linhaDeCargaCompleta(linha: {
+  pecasHora: string;
+  conversao: string;
+  cargaAtual: string;
+  eficiencia?: string;
+}): boolean {
   const porHora = numero(linha.pecasHora);
   const conversao = linha.conversao.trim() === '' ? 1 : numero(linha.conversao);
   const atual = numero(linha.cargaAtual);
-  return porHora !== null && porHora > 0 && conversao !== null && conversao > 0 && atual !== null && atual >= 0;
+  return (
+    porHora !== null &&
+    porHora > 0 &&
+    conversao !== null &&
+    conversao > 0 &&
+    atual !== null &&
+    atual >= 0 &&
+    eficienciaDaCargaValida(linha.eficiencia)
+  );
 }
 
 /**

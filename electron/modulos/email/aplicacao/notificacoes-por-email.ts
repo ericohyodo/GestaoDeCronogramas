@@ -54,6 +54,7 @@ const CATEGORIA_POR_TIPO: Record<string, { categoria: AvisoDoEmail['categoria'];
   'av.etapa_liberada': { categoria: 'atribuicao' },
   'tarefa.atribuida': { categoria: 'atribuicao' },
   'av.proposta_design': { categoria: 'aprovacao' },
+  'av.capacidade_estourada': { categoria: 'alerta' },
   'av.area_vencendo': { categoria: 'prazo', situacao: 'vencendo' },
   'av.area_atrasada': { categoria: 'prazo', situacao: 'atrasada' },
   'av.prazo_proximo': { categoria: 'prazo', situacao: 'vencendo' },
@@ -62,10 +63,11 @@ const CATEGORIA_POR_TIPO: Record<string, { categoria: AvisoDoEmail['categoria'];
   'tarefa.atrasada': { categoria: 'prazo', situacao: 'atrasada' },
 };
 
-/** Modelo que liga/desliga cada seção (aprovação segue o de atribuição). */
+/** Modelo que liga/desliga cada seção (aprovação e alerta seguem o de atribuição). */
 const MODELO_DA_CATEGORIA: Record<AvisoDoEmail['categoria'], ModeloDeEmail> = {
   atribuicao: 'atribuicao',
   aprovacao: 'atribuicao',
+  alerta: 'atribuicao',
   prazo: 'prazos',
 };
 

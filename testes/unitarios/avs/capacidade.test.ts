@@ -3,6 +3,7 @@ import {
   capacidadeDaLinha,
   cargaFuturaMensal,
   linhaDeCargaCompleta,
+  travasDaLinha,
   turnosNecessarios,
 } from '../../../renderer/modulos/avs/capacidade';
 import { validarConfigCapacidade } from '../../../electron/modulos/avs/dominio/capacidade';
@@ -28,7 +29,7 @@ describe('capacidade do PCP', () => {
   });
 
   it('turnos de hoje e com o item somam a carga atual e a futura', () => {
-    const resultado = capacidadeDaLinha({ pecasHora: '100', conversao: '2', cargaAtual: '8800' }, 211_200, PARAMETROS);
+    const resultado = capacidadeDaLinha({ pecasHora: '100', conversao: '2', cargaAtual: '8800', eficiencia: '100' }, 211_200, PARAMETROS);
     // 211.200 ÷ 12 ÷ 2 = 8.800/mês → 0,5 turno a mais.
     expect(resultado).toEqual({ cargaFutura: 8_800, turnosAtuais: 0.5, turnosComItem: 1 });
     expect(capacidadeDaLinha({ pecasHora: '100', conversao: '1', cargaAtual: '' }, 12_000, PARAMETROS)).toEqual({
@@ -36,6 +37,32 @@ describe('capacidade do PCP', () => {
       turnosAtuais: null,
       turnosComItem: null,
     });
+  });
+
+  it('turnos usam a eficiência própria, senão a de referência, senão o padrão de 65%', () => {
+    const base = { pecasHora: '100', conversao: '1', cargaAtual: '8800' };
+    expect(capacidadeDaLinha({ ...base, eficiencia: '50' }, null, PARAMETROS).turnosAtuais).toBe(1);
+    expect(capacidadeDaLinha({ ...base, eficiencia: '' }, null, PARAMETROS, 50).turnosAtuais).toBe(1);
+    // 8.800 ÷ (100 × 65% × 8 × 22) = 0,769 turno.
+    expect(capacidadeDaLinha({ ...base, eficiencia: '' }, null, PARAMETROS).turnosAtuais).toBeCloseTo(0.7692, 4);
+    expect(turnosNecessarios(8_800, '100', PARAMETROS, 50)).toBe(1);
+  });
+
+  it('eficiência própria inválida deixa a linha incompleta', () => {
+    const base = { pecasHora: '100', conversao: '1', cargaAtual: '10' };
+    expect(linhaDeCargaCompleta({ ...base, eficiencia: '0' })).toBe(false);
+    expect(linhaDeCargaCompleta({ ...base, eficiencia: '151' })).toBe(false);
+    expect(linhaDeCargaCompleta({ ...base, eficiencia: '72,5'.replace(',', '.') })).toBe(true);
+    expect(linhaDeCargaCompleta({ ...base, eficiencia: '' })).toBe(true);
+  });
+
+  it('travas: só linha vinda da Eng. Processo fixa operação e máquina; máquina nova trava os valores', () => {
+    const livre = { ligadaAoProcesso: false, maquinaNova: false };
+    // Linha digitada à mão que passa a coincidir com a Eng. Processo no meio da digitação: continua editável.
+    expect(travasDaLinha(false, { ligadaAoProcesso: true, maquinaNova: true })).toEqual({ identidade: false, valores: true });
+    expect(travasDaLinha(false, { ligadaAoProcesso: true, maquinaNova: false })).toEqual({ identidade: false, valores: false });
+    expect(travasDaLinha(true, livre)).toEqual({ identidade: true, valores: false });
+    expect(travasDaLinha(true, { ligadaAoProcesso: true, maquinaNova: true })).toEqual({ identidade: true, valores: true });
   });
 
   it('linha completa exige pçs/h > 0, conversão > 0 e carga atual', () => {

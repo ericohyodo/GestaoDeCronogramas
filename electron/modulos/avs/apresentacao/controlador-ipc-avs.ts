@@ -338,7 +338,7 @@ const esquemaOperacao = z.object({
   setor: z.string().max(200).nullish(),
   qtdeOperadores: z.number().nullish(),
   eficiencia: z.number().nullish(),
-  eficienciaOrigem: z.enum(['safer', 'manual']).nullish(),
+  eficienciaOrigem: z.enum(['safer', 'manual', 'padrao']).nullish(),
   eficienciaLidaEm: z.string().max(40).nullish(),
   // ~3 MB de imagem em base64; o domínio valida o formato.
   croqui: z.string().max(4_000_000).nullish(),
@@ -369,6 +369,7 @@ const esquemaSalvarSecaoProcesso = z.object({
   avId: esquemaId,
   versaoEsperada: esquemaVersao,
   prazoProducaoDias: z.number().nullish(),
+  layoutSemAlteracoes: z.boolean().optional(),
   blocos: z.array(esquemaBlocoProcesso).max(200).optional(),
   operacoes: z.array(esquemaOperacao).max(500),
   investimentos: z.array(esquemaInvestimento),
@@ -439,7 +440,7 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   ipc.registrar(
     CANAIS.avs.salvarPropostaDesign,
     'tarefas',
-    z.object({ avId: esquemaId, haProposta: z.boolean(), justificativa: z.string().max(4000).nullish() }),
+    z.object({ avId: esquemaId, haProposta: z.boolean(), justificativa: z.string().max(4000).nullish(), desenhoAceito: z.boolean().optional() }),
     (entrada) => casos.salvarPropostaDesign.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.enviarPropostaDesign, 'tarefas', esquemaId, (avId) => casos.enviarPropostaDesign.executar(avId));
@@ -608,10 +609,10 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
           pecasHora: z.number().min(0).nullish(),
           conversao: z.number().positive().nullish(),
           cargaAtualPecas: z.number().min(0).nullish(),
+          eficiencia: z.number().positive().max(150).nullish(),
         }),
       ),
       custos: z.array(z.object({ descricao: z.string(), valor: z.number().nullish() })),
-      layoutSemAlteracoes: z.boolean().optional(),
       custosSemAlteracoes: z.boolean().optional(),
       observacoesSemAlteracoes: z.boolean().optional(),
     }),

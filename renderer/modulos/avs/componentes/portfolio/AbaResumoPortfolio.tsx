@@ -127,7 +127,12 @@ export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
             <ul className="flex flex-col gap-1 text-sm">
               {pcp.cargas.map((carga) => {
                 const { turnosAtuais, turnosComItem } = capacidadeDaLinha(
-                  { pecasHora: String(carga.pecasHora ?? ''), conversao: String(carga.conversao), cargaAtual: String(carga.cargaAtualPecas ?? '') },
+                  {
+                    pecasHora: String(carga.pecasHora ?? ''),
+                    conversao: String(carga.conversao),
+                    cargaAtual: String(carga.cargaAtualPecas ?? ''),
+                    eficiencia: String(carga.eficiencia ?? ''),
+                  },
                   av.volumeAnual,
                   capacidade,
                 );

@@ -9,6 +9,7 @@ import { type Notificador, semNotificacao } from '../../../../nucleo/aplicacao/p
 import type { Av } from '../../dominio/av';
 import {
   decidirProposta,
+  definirAceiteDoDesenho,
   editarProposta,
   enviarProposta,
   type PropostaDesign,
@@ -54,6 +55,9 @@ async function paraDto(deps: DependenciasPropostaDesign, proposta: PropostaDesig
     decididaEm: proposta.decididaEm?.toISOString() ?? null,
     decididaPorNome: nome(proposta.decididaPor),
     motivoReprovacao: proposta.motivoReprovacao,
+    desenhoAceito: proposta.desenhoAceitoEm !== null,
+    desenhoAceitoEm: proposta.desenhoAceitoEm?.toISOString() ?? null,
+    desenhoAceitoPorNome: nome(proposta.desenhoAceitoPor),
   };
 }
 
@@ -70,14 +74,22 @@ export class ObterPropostaDesign {
   }
 }
 
-/** Eng. Produto marca se há proposta e escreve a justificativa (gravado com a aba ou à parte). */
+/**
+ * Eng. Produto marca se há proposta e escreve a justificativa (gravado com a aba ou à parte), e aceita (ou não)
+ * o desenho do cliente como veio. `desenhoAceito` ausente não mexe no aceite.
+ */
 export class SalvarPropostaDesign {
   constructor(private readonly deps: DependenciasPropostaDesign) {}
 
   async executar(entrada: SalvarPropostaDesignEntrada): Promise<PropostaDesignDTO> {
     const { av, proposta } = await carregar(this.deps, entrada.avId);
-    await this.deps.autorizacao.exigirEdicaoDaArea(av, 'produto');
-    const editada = editarProposta(proposta, entrada.haProposta, entrada.justificativa, this.deps.relogio.agora());
+    const usuario = await this.deps.autorizacao.exigirEdicaoDaArea(av, 'produto');
+    const agora = this.deps.relogio.agora();
+    let editada = editarProposta(proposta, entrada.haProposta, entrada.justificativa, agora);
+    if (entrada.desenhoAceito !== undefined) {
+      const doCliente = (await this.deps.anexos.listar(av.id)).filter((anexo) => anexo.secao === 'comercial').length;
+      editada = definirAceiteDoDesenho(editada, entrada.desenhoAceito, doCliente, usuario.id, agora);
+    }
     if (editada !== proposta) await this.deps.propostas.salvar(editada);
     return paraDto(this.deps, editada);
   }

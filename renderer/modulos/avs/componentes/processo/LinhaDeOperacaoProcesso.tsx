@@ -2,7 +2,7 @@
 
 import { CroquiDaPeca } from './CroquiDaPeca';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, CircleCheck, Trash2, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, CircleCheck, DatabaseArrowDown, Trash2, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CATEGORIAS_INVESTIMENTO_OPERACAO } from '@contratos/avs.contrato';
 import { formatarDataHora, formatarMoeda } from '@/compartilhado/formatacao';
@@ -147,6 +147,8 @@ export function OperacaoDaTabela({
   aoAlternar,
   aoMover,
   aoRemover,
+  aoPuxarDaMaquina,
+  puxando = false,
 }: {
   linha: LinhaOperacaoProcesso;
   indice: number;
@@ -164,6 +166,10 @@ export function OperacaoDaTabela({
   aoAlternar: () => void;
   aoMover: (direcao: -1 | 1) => void;
   aoRemover: () => void;
+  /** Busca no SAFER as pçs/h padrão e a eficiência da máquina da linha (ausente = sem o botão). */
+  aoPuxarDaMaquina?: () => void;
+  /** Consulta ao SAFER desta linha em andamento. */
+  puxando?: boolean;
 }) {
   const oee = pecasHoraOee(linha);
   const totalInvestido = totalDaOperacao(linha);
@@ -245,6 +251,14 @@ export function OperacaoDaTabela({
             value={linha.eficiencia}
             onChange={(e) => aoMudar('eficiencia', e.target.value)}
           />
+          {linha.eficienciaOrigem === 'padrao' && (
+            <span
+              className="mt-0.5 block text-right text-[10px] font-semibold text-alerta"
+              title="O SAFER não tem eficiência de custo robusta para esta máquina (sem valor, zero ou máquina desconhecida): usado o padrão de 65%."
+            >
+              PADRÃO
+            </span>
+          )}
           {linha.eficienciaOrigem === 'safer' && (
             <span
               className="mt-0.5 block text-right text-[10px] font-semibold text-primaria"
@@ -263,6 +277,19 @@ export function OperacaoDaTabela({
         {/* Ações à direita, fora da grade: ocupam a altura da operação inteira (valores + investimentos). */}
         <td rowSpan={aberta ? 3 : 2} className="pt-1.5 pl-1.5 align-top">
           <div className="flex flex-col items-center gap-0.5">
+            {aoPuxarDaMaquina && (
+              <BotaoIcone
+                icone={DatabaseArrowDown}
+                rotulo={
+                  linha.maquina.trim()
+                    ? `Puxar do SAFER as pçs/h e a eficiência da máquina ${linha.maquina.trim()} (operação ${numero})`
+                    : `Informe a máquina da operação ${numero} para puxar os dados do SAFER`
+                }
+                tamanho="xs"
+                disabled={!linha.maquina.trim() || puxando}
+                onClick={aoPuxarDaMaquina}
+              />
+            )}
             <BotaoIcone icone={ArrowUp} rotulo={`Subir a operação ${numero}`} tamanho="xs" disabled={indice === 0} onClick={() => aoMover(-1)} />
             <BotaoIcone
               icone={ArrowDown}

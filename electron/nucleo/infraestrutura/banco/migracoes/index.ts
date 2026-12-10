@@ -64,6 +64,9 @@ import { migracao0062 } from './0062-proposta-design-ferkoda';
 import { migracao0063 } from './0063-email-notificacoes';
 import { migracao0064 } from './0064-custo-processo-eficiencia';
 import { migracao0065 } from './0065-email-por-segmento';
+import { migracao0066 } from './0066-pcp-eficiencia-layout-alertas';
+import { migracao0067 } from './0067-eficiencia-padrao';
+import { migracao0068 } from './0068-aceite-desenho-cliente';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -131,4 +134,7 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0063,
   migracao0064,
   migracao0065,
+  migracao0066,
+  migracao0067,
+  migracao0068,
 ];

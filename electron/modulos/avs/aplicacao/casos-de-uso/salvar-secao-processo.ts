@@ -91,6 +91,7 @@ export class SalvarSecaoProcesso implements CasoDeUso<AtualizarSecaoProcessoEntr
       secao: {
         avId: av.id,
         prazoProducaoDias: entrada.prazoProducaoDias ?? null,
+        layoutSemAlteracoes: entrada.layoutSemAlteracoes ?? false,
         atualizadoEm: agora,
         atualizadoPor: usuario.id,
       },

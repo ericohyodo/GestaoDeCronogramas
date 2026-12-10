@@ -173,6 +173,7 @@ export function paraSecaoProcessoDTO(dados: DadosSecaoProcesso | null, versao: n
   if (!dados) {
     return {
       prazoProducaoDias: null,
+      layoutSemAlteracoes: false,
       blocos: [],
       operacoes: [],
       investimentos: [],
@@ -183,6 +184,7 @@ export function paraSecaoProcessoDTO(dados: DadosSecaoProcesso | null, versao: n
   }
   return {
     prazoProducaoDias: dados.secao.prazoProducaoDias,
+    layoutSemAlteracoes: dados.secao.layoutSemAlteracoes,
     blocos: dados.blocos.map((bloco) => ({ ...bloco })),
     operacoes: dados.operacoes.map(paraOperacaoDTO),
     investimentos: dados.investimentos.map(paraInvestimentoDTO),

@@ -13,7 +13,7 @@ export type CategoriaInvestimentoOperacao = (typeof CATEGORIAS_INVESTIMENTO_OPER
 export const PAGADORES_INVESTIMENTO = ['ferkoda', 'cliente'] as const;
 export type PagadorInvestimento = (typeof PAGADORES_INVESTIMENTO)[number];
 
-export type OrigemEficiencia = 'safer' | 'manual';
+export type OrigemEficiencia = 'safer' | 'manual' | 'padrao';
 
 /** Um investimento de uma categoria dentro da operação. Valor `null` = existente (não precisa investir). */
 export interface InvestimentoDaOperacao {

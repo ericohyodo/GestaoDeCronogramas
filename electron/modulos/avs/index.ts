@@ -391,7 +391,14 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     deps.avancarSdDeExemplo,
   );
 
-  const salvarSecaoPcp = new SalvarSecaoPcp(repositorio, repositorioSecaoPcp, autorizacao, deps.relogio, deps.geradorDeId, versoes);
+  // O PCP confere a Eng. Processo (máquina nova, eficiência) e avisa a equipe em estouro novo de 3 turnos.
+  const extrasDoPcp = { processo: repositorioSecaoProcesso, capacidade: repositorioConfigCapacidade };
+  const salvarSecaoPcp = new SalvarSecaoPcp(repositorio, repositorioSecaoPcp, autorizacao, deps.relogio, deps.geradorDeId, versoes, {
+    ...extrasDoPcp,
+    notificador,
+  });
+  // AV vitrine (demonstração): mesma gravação, sem aviso de estouro.
+  const salvarSecaoPcpSemAviso = new SalvarSecaoPcp(repositorio, repositorioSecaoPcp, autorizacao, deps.relogio, deps.geradorDeId, versoes, extrasDoPcp);
   const salvarContatos = new SalvarContatosAv(repositorio, repositorioContatos, autorizacao, deps.geradorDeId);
   const gerarVitrine = new GerarAvVitrine(
     autorizacao,
@@ -402,7 +409,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     salvarContatos,
     salvarSecaoProduto,
     salvarSecaoProcesso,
-    salvarSecaoPcp,
+    salvarSecaoPcpSemAviso,
     salvarSecaoCusto,
     avancarEtapa,
     finalizar,

@@ -92,6 +92,28 @@ describe('notificações por e-mail', () => {
     expect(await processar().executar()).toBe(0);
   });
 
+  it('estouro de capacidade vira e-mail na seção "Alertas", antes das atribuições', async () => {
+    await registrar().executar({ tipo: 'av.designado', titulo: 'Você é responsável pelo PCP', mensagem: 'ACME' }, ['u1']);
+    await registrar().executar(
+      { tipo: 'av.capacidade_estourada', titulo: '26-050: capacidade estourada no PCP', mensagem: 'Prensa — 3,98 turnos', chave: 'av1:t1' },
+      ['u1'],
+    );
+    const evento = db.prepare("SELECT categoria FROM email_eventos_av WHERE tipo = 'av.capacidade_estourada'").get();
+    expect(evento).toEqual({ categoria: 'alerta' });
+    avancar(31);
+    expect(await processar().executar()).toBe(1);
+    const html = saida()[0]!.html;
+    expect(html).toContain('Alertas');
+    expect(html.indexOf('Alertas')).toBeLessThan(html.indexOf('Novas atribuições'));
+    expect(html).toContain('Prensa — 3,98 turnos');
+  });
+
+  it('alerta de capacidade desliga junto com o modelo de atribuição', async () => {
+    await modelos.salvar({ atribuicao: false, prazos: true, resumo_diario: true });
+    await registrar().executar({ tipo: 'av.capacidade_estourada', titulo: 'x', mensagem: 'y', chave: 'k' }, ['u1']);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM email_eventos_av').get()).toEqual({ n: 0 });
+  });
+
   it('modelo desligado não gera e-mail', async () => {
     await modelos.salvar({ atribuicao: false, prazos: true, resumo_diario: true });
     await registrar().executar({ tipo: 'av.designado', titulo: 'x', mensagem: 'y' }, ['u1']);

@@ -1,7 +1,8 @@
 'use client';
 
-import { ListOrdered } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { AlertTriangle, ListOrdered } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { classificarLinha, referenciaDoProcesso } from '@contratos/capacidade-pcp';
 import type {
   AvDetalheDTO,
   CapacidadeConfigDTO,
@@ -15,11 +16,14 @@ import { AreaTexto } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
-import { AnexosGaleria } from './AnexosGaleria';
 import { blocoOuDeclarado, estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta } from '../blocos';
-import { linhaDeCargaCompleta } from '../capacidade';
 import { CabecalhoDaSecao, CaixaSemAlteracoes, SecaoAv, ProgressoDaAba } from './SecaoAv';
-import { novaLinhaCarga, TabelaDeCargas, type LinhaCargaEditavel } from './TabelaDeCargas';
+import {
+  linhaCompletaOuMaquinaNova,
+  novaLinhaCarga,
+  TabelaDeCargas,
+  type LinhaCargaEditavel,
+} from './TabelaDeCargas';
 import {
   novaLinhaCustoLogistico,
   TabelaDeCustosLogisticos,
@@ -40,6 +44,7 @@ function aplicarOperacoes(linhas: LinhaCargaEditavel[], operacoes: OperacaoDTO[]
     operacao: operacao.descricao,
     maquina: operacao.maquina ?? '',
     pecasHora: textoDe(operacao.pecasHora),
+    daEngenharia: true,
   }));
   return [...atualizadas, ...linhas.slice(operacoes.length)];
 }
@@ -53,7 +58,40 @@ function cargasParaEnvio(linhas: LinhaCargaEditavel[]): CargaMaquinaEntrada[] {
       pecasHora: numeroOuNull(linha.pecasHora),
       conversao: numeroOuNull(linha.conversao),
       cargaAtualPecas: numeroOuNull(linha.cargaAtual),
+      eficiencia: numeroOuNull(linha.eficiencia),
     }));
+}
+
+/**
+ * Operações da Eng. Processo preparadas para o PCP (máquinas em aquisição e eficiências).
+ * @param operacoes operações da seção de processo
+ */
+function referenciaDaEngenharia(operacoes: OperacaoDTO[]) {
+  return referenciaDoProcesso(
+    operacoes.map((operacao) => ({
+      descricao: operacao.descricao,
+      maquina: operacao.maquina,
+      eficiencia: operacao.eficiencia,
+      investimentoMaquina: operacao.investimentos.maquina.valor,
+    })),
+  );
+}
+
+/**
+ * Faixa mostrada depois do salvamento que avisou a equipe de um estouro novo.
+ * @param maquinas máquinas acima de 3 turnos avisadas agora
+ */
+export function AvisoDeEstouro({ maquinas }: { maquinas: string[] }) {
+  if (maquinas.length === 0) return null;
+  return (
+    <div role="status" className="flex gap-2 rounded-lg border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm">
+      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-alerta" />
+      <p>
+        Capacidade acima de 3 turnos em: <strong>{maquinas.join(', ')}</strong>. A equipe da AV foi avisada para avaliar
+        em conjunto como proceder.
+      </p>
+    </div>
+  );
 }
 
 function custosParaEnvio(linhas: LinhaCustoLogisticoEditavel[]): CustoLogisticoEntrada[] {
@@ -72,7 +110,6 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
   const [custos, setCustos] = useState<LinhaCustoLogisticoEditavel[]>([]);
   const [observacoes, setObservacoes] = useState('');
   // Declarações "Sem alterações significativas" de cada bloco opcional.
-  const [layoutSemAlteracoes, setLayoutSemAlteracoes] = useState(false);
   const [custosSemAlteracoes, setCustosSemAlteracoes] = useState(false);
   const [observacoesSemAlteracoes, setObservacoesSemAlteracoes] = useState(false);
   const [operacoesDaEngenharia, setOperacoesDaEngenharia] = useState<OperacaoDTO[]>([]);
@@ -82,8 +119,8 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
   // Horas por turno e dias produtivos por mês (Configurações); padrão até a leitura chegar.
   const [capacidade, setCapacidade] = useState<CapacidadeConfigDTO>({ horasPorTurno: 8, diasProdutivosMes: 22 });
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
-  // Anexos já gravados na seção (o bloco de anexos conta como completo com ao menos um).
-  const [qtdAnexos, setQtdAnexos] = useState(0);
+  // Máquinas acima de 3 turnos avisadas à equipe no último salvamento.
+  const [estourosAvisados, setEstourosAvisados] = useState<string[]>([]);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
 
@@ -98,7 +135,6 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         setCapacidade(parametros);
         setVersao(secao.versao);
         setObservacoes(secao.observacoes ?? '');
-        setLayoutSemAlteracoes(secao.layoutSemAlteracoes);
         setCustosSemAlteracoes(secao.custosSemAlteracoes);
         setObservacoesSemAlteracoes(secao.observacoesSemAlteracoes);
         setCustos(
@@ -112,7 +148,14 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
           pecasHora: textoDe(carga.pecasHora),
           conversao: textoDe(carga.conversao),
           cargaAtual: textoDe(carga.cargaAtualPecas),
+          eficiencia: textoDe(carga.eficiencia),
         }));
+        // Linhas gravadas que já casam com a Eng. Processo abrem com operação e máquina travadas.
+        const referenciaInicial = referenciaDaEngenharia(processo.operacoes);
+        for (const linha of salvas) {
+          const situacao = classificarLinha({ operacao: linha.operacao, maquina: linha.maquina || null }, referenciaInicial);
+          linha.daEngenharia = situacao.ligadaAoProcesso || situacao.maquinaNova;
+        }
         // Sem carga salva, já nasce com as operações definidas pela Eng. Processo.
         setCargas(salvas.length === 0 && processo.operacoes.length > 0 ? aplicarOperacoes([], processo.operacoes) : salvas);
         setSugestoesOperacao(catalogo.operacoes);
@@ -122,8 +165,11 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       .finally(() => setCarregando(false));
   }, [av.id]);
 
+  // Máquinas em aquisição e eficiências da Eng. Processo (o servidor usa a mesma regra ao salvar).
+  const referencia = useMemo(() => referenciaDaEngenharia(operacoesDaEngenharia), [operacoesDaEngenharia]);
+
   const { sujo, marcarLimpo } = useAlteracoes(
-    { cargas, custos, observacoes, layoutSemAlteracoes, custosSemAlteracoes, observacoesSemAlteracoes },
+    { cargas, custos, observacoes, custosSemAlteracoes, observacoesSemAlteracoes },
     !carregando,
   );
 
@@ -136,11 +182,11 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         observacoes: observacoes || null,
         cargas: cargasParaEnvio(cargas),
         custos: custosParaEnvio(custos),
-        layoutSemAlteracoes,
         custosSemAlteracoes,
         observacoesSemAlteracoes,
       });
       setVersao(salva.versao);
+      setEstourosAvisados(salva.estourosAvisadosAgora);
       marcarLimpo();
       return true;
     } catch (falha) {
@@ -154,13 +200,17 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
-  // Liberação fracionada: Cargas → Layout da fábrica → Custos logísticos → Observações. As cargas pedem o
-  // volume anual (aba Comercial) para calcular a futura; os três últimos ficam completos com conteúdo OU com
-  // a declaração "Sem alterações significativas".
+  // Liberação fracionada: Cargas → Custos logísticos → Observações (o layout da fábrica é da Eng. Processo).
+  // As cargas pedem o volume anual (aba Comercial) para calcular a futura; linha de máquina em aquisição conta
+  // como completa. Os dois últimos ficam completos com conteúdo OU com "Sem alterações significativas".
   const temVolumeAnual = av.volumeAnual != null && av.volumeAnual > 0;
   const estadosBlocos = estadosDosBlocos([
-    temVolumeAnual && tabelaObrigatoriaCompleta(cargas, (carga) => preenchido(carga.operacao), linhaDeCargaCompleta),
-    blocoOuDeclarado(qtdAnexos > 0, layoutSemAlteracoes),
+    temVolumeAnual &&
+      tabelaObrigatoriaCompleta(
+        cargas,
+        (carga) => preenchido(carga.operacao),
+        (carga) => linhaCompletaOuMaquinaNova(carga, referencia),
+      ),
     blocoOuDeclarado(
       tabelaObrigatoriaCompleta(custos, (custo) => preenchido(custo.descricao), (custo) => preenchido(custo.valor)),
       custosSemAlteracoes,
@@ -176,10 +226,12 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5"
     >
-      <ProgressoDaAba estados={estadosBlocos} rotulos={['Carga de máquina', 'Layout', 'Custos', 'Observações']} />
+      <ProgressoDaAba estados={estadosBlocos} rotulos={['Carga de máquina', 'Custos', 'Observações']} />
+      <AvisoDeEstouro maquinas={estourosAvisados} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="p-5">
         <TabelaDeCargas
           linhas={cargas}
+          referencia={referencia}
           operacoes={sugestoesOperacao}
           maquinas={sugestoesMaquina}
           volumeAnual={av.volumeAnual}
@@ -214,19 +266,7 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-3 p-5">
-        <AnexosGaleria
-          aoMudarQuantidade={setQtdAnexos}
-          avId={av.id}
-          secao="pcp"
-          desabilitado={layoutSemAlteracoes}
-          titulo="Layout da fábrica"
-          ajuda="Anexe uma imagem ou PDF do layout da fábrica indicando o local onde o item será implantado (máquinas, áreas de armazenagem e fluxo). Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
-        />
-        <CaixaSemAlteracoes marcada={layoutSemAlteracoes} bloqueada={qtdAnexos > 0} aoMudar={setLayoutSemAlteracoes} />
-      </SecaoAv>
-
-      <SecaoAv estado={estadosBlocos[2]} tom="ambar" className="flex flex-col gap-3 p-5">
+      <SecaoAv estado={estadosBlocos[1]} tom="ambar" className="flex flex-col gap-3 p-5">
         <TabelaDeCustosLogisticos
           linhas={custos}
           desabilitado={custosSemAlteracoes}
@@ -240,7 +280,7 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         <CaixaSemAlteracoes marcada={custosSemAlteracoes} bloqueada={custos.length > 0} aoMudar={setCustosSemAlteracoes} />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[3]} tom="lilas" className="flex flex-col gap-3 p-5">
+      <SecaoAv estado={estadosBlocos[2]} tom="lilas" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao titulo="Observações" aoLimpar={() => setObservacoes('')} />
         <AreaTexto
           rotulo="Observações do PCP"

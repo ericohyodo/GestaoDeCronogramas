@@ -114,6 +114,54 @@ describe('proposta Ferkoda e documentos do cliente', () => {
     expect((await avancar.executar({ avId })).etapaAtual.chave).toBe('eng_processo');
   });
 
+  describe('aceite do desenho do cliente', () => {
+    const desenhoDoCliente = () =>
+      new RepositorioAnexosSqlite(db).inserir({
+        id: 'cli1', avId, secao: 'comercial', nomeArquivo: 'cliente.pdf', nomeArmazenado: 'cliente.pdf',
+        tipoMime: 'application/pdf', tamanhoBytes: 10, usuarioId: 'com', criadoEm: new Date('2026-12-10T12:00:00Z'),
+      });
+
+    it('registra quem aceitou e quando; salvar de novo mantém o primeiro registro; desmarcar limpa', async () => {
+      await desenhoDoCliente();
+      logado = engProduto;
+      const aceito = await new SalvarPropostaDesign(deps).executar({ avId, haProposta: false, desenhoAceito: true });
+      expect(aceito).toMatchObject({ desenhoAceito: true, desenhoAceitoPorNome: 'Eng Produto' });
+      expect(aceito.desenhoAceitoEm).toBeTruthy();
+      const quando = aceito.desenhoAceitoEm;
+      deps.relogio = new RelogioFixo(new Date('2027-01-01T00:00:00Z'));
+      expect((await new SalvarPropostaDesign(deps).executar({ avId, haProposta: false, desenhoAceito: true })).desenhoAceitoEm).toBe(quando);
+      // Ausente = não mexe no aceite (cliente antigo).
+      expect((await new SalvarPropostaDesign(deps).executar({ avId, haProposta: false })).desenhoAceito).toBe(true);
+      const desmarcado = await new SalvarPropostaDesign(deps).executar({ avId, haProposta: false, desenhoAceito: false });
+      expect(desmarcado).toMatchObject({ desenhoAceito: false, desenhoAceitoPorNome: null, desenhoAceitoEm: null });
+    });
+
+    it('não aceita sem o desenho do cliente anexado pelo Comercial', async () => {
+      logado = engProduto;
+      await expect(new SalvarPropostaDesign(deps).executar({ avId, haProposta: false, desenhoAceito: true })).rejects.toThrow(
+        /Comercial ainda não anexou o desenho do cliente/,
+      );
+    });
+
+    it('aceite e proposta de design não andam juntos', async () => {
+      await desenhoDoCliente();
+      logado = engProduto;
+      await expect(
+        new SalvarPropostaDesign(deps).executar({ avId, haProposta: true, justificativa: 'Raio maior', desenhoAceito: true }),
+      ).rejects.toThrow(/proposta/i);
+      await new SalvarPropostaDesign(deps).executar({ avId, haProposta: false, desenhoAceito: true });
+      // Marcar a proposta sem mandar o aceite derruba o aceite (são exclusivos).
+      const comProposta = await new SalvarPropostaDesign(deps).executar({ avId, haProposta: true, justificativa: 'Raio maior' });
+      expect(comProposta).toMatchObject({ haProposta: true, desenhoAceito: false });
+    });
+
+    it('só a Eng. Produto aceita', async () => {
+      await desenhoDoCliente();
+      logado = vendedor;
+      await expect(new SalvarPropostaDesign(deps).executar({ avId, haProposta: false, desenhoAceito: true })).rejects.toThrow();
+    });
+  });
+
   it('sem proposta marcada o fluxo segue normal', async () => {
     logado = engProduto;
     expect((await avancar.executar({ avId })).etapaAtual.chave).toBe('eng_processo');

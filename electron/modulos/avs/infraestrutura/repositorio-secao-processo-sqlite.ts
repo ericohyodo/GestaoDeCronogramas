@@ -13,6 +13,7 @@ import type { SecaoProcesso } from '../dominio/secao-processo';
 interface LinhaSecaoProcesso {
   av_id: string;
   prazo_producao_dias: number | null;
+  layout_sem_alteracoes: number;
   atualizado_em: string | null;
   atualizado_por: string | null;
 }
@@ -83,10 +84,11 @@ export class RepositorioSecaoProcessoSqlite implements RepositorioSecaoProcesso 
         VALUES (@av_id, @chave, @codigo_ferkoda, @croqui, @base_origem)
       `),
       salvarSecao: db.prepare<[LinhaSecaoProcesso]>(`
-        INSERT INTO av_secao_processo (av_id, prazo_producao_dias, atualizado_em, atualizado_por)
-        VALUES (@av_id, @prazo_producao_dias, @atualizado_em, @atualizado_por)
+        INSERT INTO av_secao_processo (av_id, prazo_producao_dias, layout_sem_alteracoes, atualizado_em, atualizado_por)
+        VALUES (@av_id, @prazo_producao_dias, @layout_sem_alteracoes, @atualizado_em, @atualizado_por)
         ON CONFLICT (av_id) DO UPDATE SET
           prazo_producao_dias = excluded.prazo_producao_dias,
+          layout_sem_alteracoes = excluded.layout_sem_alteracoes,
           atualizado_em        = excluded.atualizado_em,
           atualizado_por       = excluded.atualizado_por
       `),
@@ -144,6 +146,7 @@ function paraSecaoEntidade(linha: LinhaSecaoProcesso): SecaoProcesso {
   return {
     avId: linha.av_id,
     prazoProducaoDias: linha.prazo_producao_dias,
+    layoutSemAlteracoes: linha.layout_sem_alteracoes === 1,
     atualizadoEm: linha.atualizado_em ? new Date(linha.atualizado_em) : null,
     atualizadoPor: linha.atualizado_por,
   };
@@ -153,6 +156,7 @@ function paraSecaoLinha(secao: SecaoProcesso): LinhaSecaoProcesso {
   return {
     av_id: secao.avId,
     prazo_producao_dias: secao.prazoProducaoDias,
+    layout_sem_alteracoes: secao.layoutSemAlteracoes ? 1 : 0,
     atualizado_em: secao.atualizadoEm ? secao.atualizadoEm.toISOString() : null,
     atualizado_por: secao.atualizadoPor,
   };

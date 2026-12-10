@@ -95,8 +95,8 @@ describe('PCP e complexidade', () => {
   });
 
   it('grava as declarações "Sem alterações significativas" e recusa declaração com conteúdo', async () => {
+    expect(await obterPcp.executar(avId)).not.toHaveProperty('layoutSemAlteracoes');
     expect(await obterPcp.executar(avId)).toMatchObject({
-      layoutSemAlteracoes: false,
       custosSemAlteracoes: false,
       observacoesSemAlteracoes: false,
     });
@@ -104,12 +104,10 @@ describe('PCP e complexidade', () => {
       avId,
       cargas: [],
       custos: [],
-      layoutSemAlteracoes: true,
       custosSemAlteracoes: true,
       observacoesSemAlteracoes: true,
     });
     expect(await obterPcp.executar(avId)).toMatchObject({
-      layoutSemAlteracoes: true,
       custosSemAlteracoes: true,
       observacoesSemAlteracoes: true,
     });

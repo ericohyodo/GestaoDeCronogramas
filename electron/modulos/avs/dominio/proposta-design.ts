@@ -22,6 +22,9 @@ export interface PropostaDesign {
   decididaEm: Date | null;
   decididaPor: string | null;
   motivoReprovacao: string | null;
+  /** Aceite do desenho do cliente como veio (exclusivo com a proposta): quando e por quem. */
+  desenhoAceitoEm: Date | null;
+  desenhoAceitoPor: string | null;
   atualizadoEm: Date;
 }
 
@@ -42,8 +45,40 @@ export function propostaVazia(avId: string, agora: Date): PropostaDesign {
     decididaEm: null,
     decididaPor: null,
     motivoReprovacao: null,
+    desenhoAceitoEm: null,
+    desenhoAceitoPor: null,
     atualizadoEm: agora,
   };
+}
+
+/**
+ * Aceite do desenho do cliente pela Eng. Produto (libera o bloco Desenhos sem o desenho Ferkoda).
+ * Exclusivo com a proposta Ferkoda de design. Aceitar de novo mantém o primeiro registro; desmarcar limpa.
+ * @param atual proposta da AV (já com a edição de `haProposta` aplicada)
+ * @param aceito caixa marcada
+ * @param qtdDesenhosDoCliente anexos da aba Comercial
+ * @param usuarioId quem marcou
+ * @param agora instante do aceite
+ * @returns a proposta com o aceite (ou a mesma, se nada mudou)
+ */
+export function definirAceiteDoDesenho(
+  atual: PropostaDesign,
+  aceito: boolean,
+  qtdDesenhosDoCliente: number,
+  usuarioId: string,
+  agora: Date,
+): PropostaDesign {
+  if (!aceito) {
+    return atual.desenhoAceitoEm ? { ...atual, desenhoAceitoEm: null, desenhoAceitoPor: null, atualizadoEm: agora } : atual;
+  }
+  if (atual.desenhoAceitoEm) return atual;
+  if (atual.haProposta) {
+    throw new ErroDeValidacao('Há proposta Ferkoda de design marcada: desmarque-a para aceitar o desenho do cliente como veio.');
+  }
+  if (qtdDesenhosDoCliente === 0) {
+    throw new ErroDeValidacao('O Comercial ainda não anexou o desenho do cliente: não há o que aceitar.');
+  }
+  return { ...atual, desenhoAceitoEm: agora, desenhoAceitoPor: usuarioId, atualizadoEm: agora };
 }
 
 /** A proposta impede a AV de sair do Eng. Produto? (existe e ainda não foi aprovada) */
@@ -65,7 +100,9 @@ export function editarProposta(atual: PropostaDesign, haProposta: boolean, justi
   if (atual.status === 'pendente') {
     throw new ErroDeDominio('PROPOSTA_EM_APROVACAO', 'A proposta está com o Comercial para aprovação. Aguarde a decisão para alterá-la.');
   }
-  return { ...atual, haProposta, justificativa: texto, status: 'rascunho', atualizadoEm: agora };
+  // Proposta marcada derruba o aceite do desenho do cliente (são exclusivos).
+  const aceite = haProposta ? { desenhoAceitoEm: null, desenhoAceitoPor: null } : {};
+  return { ...atual, ...aceite, haProposta, justificativa: texto, status: 'rascunho', atualizadoEm: agora };
 }
 
 /** Envio para aprovação: precisa da justificativa e do desenho Ferkoda anexado. */

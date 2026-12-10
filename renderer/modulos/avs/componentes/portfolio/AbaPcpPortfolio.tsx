@@ -11,6 +11,7 @@ import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta } from '../../blocos';
 import { linhaDeCargaCompleta } from '../../capacidade';
 import { ErroDaAba, useAlteracoes, useRegistrarAba } from '../alteracoes-da-aba';
+import { AvisoDeEstouro } from '../AbaPcp';
 import { ProgressoDaAba, SecaoAv } from '../SecaoAv';
 import { type LinhaCargaEditavel, novaLinhaCarga, TabelaDeCargas } from '../TabelaDeCargas';
 import { ChecagemDaArea, checagemCompleta, checagemInicial } from './comum';
@@ -57,6 +58,7 @@ export function AbaPcpPortfolio({ av }: { av: AvDetalheDTO }) {
           pecasHora: texto(carga.pecasHora),
           conversao: texto(carga.conversao),
           cargaAtual: texto(carga.cargaAtualPecas),
+          eficiencia: texto(carga.eficiencia),
         }));
         // Sem carga salva, já nasce com as operações do item.
         setCargasSalvas({
@@ -92,6 +94,8 @@ function Formulario({
   const [versao, setVersao] = useState<number | null>(inicial.versao);
   const [checagem, setChecagem] = useState(() => checagemInicial(dados, 'pcp'));
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
+  // Máquinas acima de 3 turnos avisadas à equipe no último salvamento.
+  const [estourosAvisados, setEstourosAvisados] = useState<string[]>([]);
   const { sujo, marcarLimpo } = useAlteracoes({ cargas, checagem }, true);
 
   const salvar = async (): Promise<boolean> => {
@@ -108,10 +112,12 @@ function Formulario({
             pecasHora: numeroOuNull(linha.pecasHora),
             conversao: numeroOuNull(linha.conversao),
             cargaAtualPecas: numeroOuNull(linha.cargaAtual),
+            eficiencia: numeroOuNull(linha.eficiencia),
           })),
         custos: [],
       });
       setVersao(salva.versao);
+      setEstourosAvisados(salva.estourosAvisadosAgora);
       if (checagem.resultado !== '') {
         await clienteDesktop.portfolio.salvarChecagem({
           avId: av.id,
@@ -139,6 +145,7 @@ function Formulario({
   return (
     <div className="flex flex-col gap-5">
       <ProgressoDaAba estados={estados} />
+      <AvisoDeEstouro maquinas={estourosAvisados} />
       <SecaoAv estado={estados[0]} tom="azul" className="p-5">
         <TabelaDeCargas
           linhas={cargas}

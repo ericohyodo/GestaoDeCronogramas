@@ -5,9 +5,10 @@ export interface SecaoPcp {
   avId: string;
   observacoes: string | null;
   /** "Sem alterações significativas" declarado em cada bloco opcional. */
-  layoutSemAlteracoes: boolean;
   custosSemAlteracoes: boolean;
   observacoesSemAlteracoes: boolean;
+  /** Identificadores das máquinas acima de 3 turnos já avisadas à equipe (para avisar só estouro novo). */
+  estourosAvisados: string[];
   atualizadoEm: Date | null;
   atualizadoPor: string | null;
 }
@@ -29,6 +30,8 @@ export interface CargaMaquina {
   conversao: number;
   /** Carga atual da máquina, em unidades da operação por mês. */
   cargaAtualPecas: number | null;
+  /** Eficiência própria do PCP (%); nula = a da Eng. Processo (ou 100%). */
+  eficiencia: number | null;
 }
 
 export interface CustoLogistico {
@@ -49,6 +52,8 @@ export interface RepositorioSecaoPcp {
   obter(avId: string): Promise<DadosSecaoPcp | null>;
   /** Substitui a seção inteira (observações, cargas e custos), como nas demais seções. */
   salvar(dados: DadosSecaoPcp): Promise<void>;
+  /** Regrava só a lista de máquinas já avisadas (usado quando o aviso não pôde ser entregue). */
+  salvarEstourosAvisados(avId: string, identificadores: string[]): Promise<void>;
 }
 
 /**
@@ -94,6 +99,20 @@ export function validarQuantidadeDaCarga(valor: number | null | undefined, campo
   if (valor === null || valor === undefined) return null;
   if (!Number.isFinite(valor) || valor < 0) {
     throw new ErroDeValidacao(`${campo} deve ser um número igual ou maior que zero.`);
+  }
+  return valor;
+}
+
+/**
+ * Eficiência própria do PCP numa carga (%). Vazia usa a da Eng. Processo.
+ * @param valor número informado ou vazio
+ * @returns a eficiência, ou `null` quando vazia
+ * @throws ErroDeValidacao se zero, negativa, acima de 150 ou inválida
+ */
+export function validarEficienciaDaCarga(valor: number | null | undefined): number | null {
+  if (valor === null || valor === undefined) return null;
+  if (!Number.isFinite(valor) || valor <= 0 || valor > 150) {
+    throw new ErroDeValidacao('A eficiência deve ser maior que zero e no máximo 150%.');
   }
   return valor;
 }

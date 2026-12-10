@@ -505,7 +505,11 @@ export type CategoriaInvestimentoOperacaoDTO = (typeof CATEGORIAS_INVESTIMENTO_O
 export const PAGADORES_INVESTIMENTO = ['ferkoda', 'cliente'] as const;
 export type PagadorInvestimentoDTO = (typeof PAGADORES_INVESTIMENTO)[number];
 
-export type OrigemEficienciaDTO = 'safer' | 'manual';
+/**
+ * De onde veio a eficiência da operação: `safer` (eficiência de custo vigente), `manual` (digitada) ou `padrao`
+ * (65%: o SAFER não tem valor robusto para a máquina — sem valor, zero ou máquina que ele não conhece).
+ */
+export type OrigemEficienciaDTO = 'safer' | 'manual' | 'padrao';
 
 /** Bloco da peça principal / montagem final. */
 export const BLOCO_PROCESSO_RAIZ = 'raiz';
@@ -565,6 +569,8 @@ export type BlocoProcessoEntrada = BlocoProcessoDTO;
 
 export interface SecaoProcessoDTO {
   prazoProducaoDias: number | null;
+  /** Layout da fábrica (bloco da Eng. Processo): "Sem alterações significativas" declarado. */
+  layoutSemAlteracoes: boolean;
   /** Blocos com dados próprios (código Ferkoda, croqui, origem). */
   blocos: BlocoProcessoDTO[];
   /** Sequência de operações de todos os blocos, na ordem em que acontecem dentro de cada bloco. */
@@ -586,6 +592,8 @@ export interface AtualizarSecaoProcessoEntrada {
   /** Versão que a tela leu; se outro usuário gravou depois, o salvamento é recusado. */
   versaoEsperada?: number | null;
   prazoProducaoDias?: number | null;
+  /** Ausente = não declarado. */
+  layoutSemAlteracoes?: boolean;
   blocos?: BlocoProcessoEntrada[];
   operacoes: OperacaoEntrada[];
   /** Investimentos do formato anterior que continuam valendo (lista vazia descarta). */
@@ -671,15 +679,20 @@ export interface RoteiroSaferDTO {
   lidoEm: string;
 }
 
+/** Dados de uma máquina no SAFER (tabela de OEE vigente), para preencher a operação. */
 export interface EficienciaMaquinaDTO {
   /** Máquina como veio na pergunta. */
   maquina: string;
-  /** Máquina como está no SAFER. */
-  maquinaSafer: string;
-  /** Eficiência de custo em %. */
+  /** Máquina como está no SAFER; `null` quando o SAFER não a conhece. */
+  maquinaSafer: string | null;
+  /** Peças por hora padrão da máquina (a 100%); `null` sem valor no SAFER. */
+  pecasHora: number | null;
+  /** Eficiência em %: a de custo do SAFER, ou 65 quando ela não é robusta. */
   eficiencia: number;
-  /** Mês de referência (AAAA-MM). */
-  referencia: string;
+  /** `safer` ou `padrao` (65%). */
+  eficienciaOrigem: 'safer' | 'padrao';
+  /** Mês de referência (AAAA-MM); `null` quando o SAFER não conhece a máquina. */
+  referencia: string | null;
 }
 
 // --- Anexos (desenhos, PDFs, fotos) ---
@@ -814,6 +827,8 @@ export interface CargaMaquinaDTO {
   conversao: number;
   /** Carga atual da máquina, em unidades da operação por mês. */
   cargaAtualPecas: number | null;
+  /** Eficiência própria do PCP (%); nula = a da Eng. Processo (ou 100%). */
+  eficiencia: number | null;
 }
 
 export interface CargaMaquinaEntrada {
@@ -822,6 +837,8 @@ export interface CargaMaquinaEntrada {
   pecasHora?: number | null;
   conversao?: number | null;
   cargaAtualPecas?: number | null;
+  /** Eficiência própria do PCP (%), maior que zero e no máximo 150; vazia = referência. */
+  eficiencia?: number | null;
 }
 
 export interface CustoLogisticoDTO {
@@ -837,7 +854,6 @@ export interface CustoLogisticoEntrada {
 
 /** Declarações "Sem alterações significativas" do PCP: cada uma libera o bloco sem conteúdo. */
 export interface DeclaracoesPcpDTO {
-  layoutSemAlteracoes: boolean;
   custosSemAlteracoes: boolean;
   observacoesSemAlteracoes: boolean;
 }
@@ -849,6 +865,11 @@ export interface SecaoPcpDTO extends DeclaracoesPcpDTO {
   atualizadoEm: string | null;
   /** Versão lida (gravação otimista): devolvida em `versaoEsperada` ao salvar. */
   versao: number;
+  /**
+   * Máquinas acima de 3 turnos avisadas à equipe NESTE salvamento (estouro novo); vazio no obter e quando
+   * não houve aviso.
+   */
+  estourosAvisadosAgora: string[];
 }
 
 export interface AtualizarSecaoPcpEntrada {
@@ -858,7 +879,6 @@ export interface AtualizarSecaoPcpEntrada {
   observacoes?: string | null;
   cargas: CargaMaquinaEntrada[];
   custos: CustoLogisticoEntrada[];
-  layoutSemAlteracoes?: boolean;
   custosSemAlteracoes?: boolean;
   observacoesSemAlteracoes?: boolean;
 }
@@ -895,12 +915,18 @@ export interface PropostaDesignDTO {
   decididaEm: string | null;
   decididaPorNome: string | null;
   motivoReprovacao: string | null;
+  /** A Eng. Produto aceitou o desenho do cliente como veio (exclusivo com a proposta; libera o bloco Desenhos). */
+  desenhoAceito: boolean;
+  desenhoAceitoEm: string | null;
+  desenhoAceitoPorNome: string | null;
 }
 
 export interface SalvarPropostaDesignEntrada {
   avId: string;
   haProposta: boolean;
   justificativa?: string | null;
+  /** Aceite do desenho do cliente; ausente = não mexe. */
+  desenhoAceito?: boolean;
 }
 
 export interface DecidirPropostaDesignEntrada {

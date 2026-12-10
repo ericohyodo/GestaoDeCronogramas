@@ -54,6 +54,8 @@ export function BlocoDeProcesso({
   aoAdicionar,
   aoMover,
   aoRemover,
+  aoPuxarDaMaquina,
+  linhaPuxando = null,
 }: {
   definicao: DefinicaoDeBloco;
   bloco: BlocoEditavel;
@@ -66,6 +68,10 @@ export function BlocoDeProcesso({
   aoAdicionar: () => void;
   aoMover: (chave: string, direcao: -1 | 1) => void;
   aoRemover: (chave: string) => void;
+  /** Puxa do SAFER as pçs/h e a eficiência da máquina da operação. */
+  aoPuxarDaMaquina?: (chave: string) => void;
+  /** Operação cuja máquina está sendo consultada no SAFER. */
+  linhaPuxando?: string | null;
 }) {
   const [recolhido, setRecolhido] = useState(false);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
@@ -166,6 +172,8 @@ export function BlocoDeProcesso({
                       aoAlternar={() => alternar(linha)}
                       aoMover={(direcao) => aoMover(linha.chave, direcao)}
                       aoRemover={() => aoRemover(linha.chave)}
+                      aoPuxarDaMaquina={aoPuxarDaMaquina ? () => aoPuxarDaMaquina(linha.chave) : undefined}
+                      puxando={linhaPuxando === linha.chave}
                     />
                   ))}
               </Tabela>

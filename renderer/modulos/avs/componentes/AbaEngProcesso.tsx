@@ -7,23 +7,28 @@ import {
   type AvResumoDTO,
   BLOCO_PROCESSO_RAIZ,
   type BlocoProcessoEntrada,
+  type EficienciaMaquinaDTO,
   type InvestimentoDTO,
   type NoEstruturaDTO,
   type OperacaoEntrada,
 } from '@contratos/avs.contrato';
+import { EFICIENCIA_PADRAO } from '@contratos/capacidade-pcp';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
-import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta } from '../blocos';
-import { CabecalhoDaSecao, SecaoAv, ProgressoDaAba, TituloSecao } from './SecaoAv';
+import { blocoOuDeclarado, estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta } from '../blocos';
+import { AnexosGaleria } from './AnexosGaleria';
+import { CabecalhoDaSecao, CaixaSemAlteracoes, SecaoAv, ProgressoDaAba, TituloSecao } from './SecaoAv';
 import { AcaoComAjuda, BarraDeTemplates } from './BarraDeTemplates';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import {
   agruparPorBloco,
+  aplicarDadosDaMaquina,
+  aplicarEficienciaEmLote,
   type BlocoEditavel,
   blocoVazio,
   chaveLocal,
@@ -63,6 +68,9 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
   const [prazoProducaoDias, setPrazoProducaoDias] = useState('');
+  // Layout da fábrica: anexos (contados pela galeria) ou a declaração "Sem alterações significativas".
+  const [layoutSemAlteracoes, setLayoutSemAlteracoes] = useState(false);
+  const [qtdAnexosLayout, setQtdAnexosLayout] = useState(0);
   const [blocos, setBlocos] = useState<Blocos>({});
   const [estrutura, setEstrutura] = useState<NoEstruturaDTO[]>([]);
   const [anteriores, setAnteriores] = useState<InvestimentoDTO[]>([]);
@@ -74,6 +82,8 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   // Itens similares indicados pela Eng. de Produto (aba Produto, bloco de anexos).
   const [similaresDoProduto, setSimilaresDoProduto] = useState<string[]>([]);
   const [atualizando, setAtualizando] = useState(false);
+  /** Operação cuja máquina está sendo consultada no SAFER (botão da linha). */
+  const [linhaPuxando, setLinhaPuxando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
 
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
@@ -102,6 +112,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     ])
       .then(([secao, produto, catalogo]) => {
         setVersao(secao.versao);
+        setLayoutSemAlteracoes(secao.layoutSemAlteracoes);
         setPrazoProducaoDias(secao.prazoProducaoDias != null ? String(secao.prazoProducaoDias) : '');
         setBlocos(Object.fromEntries(agruparPorBloco(secao.blocos, secao.operacoes)));
         setEstrutura(produto.estrutura);
@@ -129,7 +140,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     [estrutura, av, blocos],
   );
 
-  const { sujo, marcarLimpo } = useAlteracoes({ prazoProducaoDias, blocos, anteriores }, !carregando);
+  const { sujo, marcarLimpo } = useAlteracoes({ prazoProducaoDias, layoutSemAlteracoes, blocos, anteriores }, !carregando);
 
   const blocoDe = (chave: string): BlocoEditavel => blocos[chave] ?? blocoVazio(chave);
   const todasAsOperacoes = definicoes.flatMap((definicao) => blocoDe(definicao.chave).operacoes);
@@ -171,6 +182,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     try {
       const eficiencias = await clienteDesktop.avs.obterEficienciasSafer(maquinas);
       const porMaquina = new Map(eficiencias.map((item) => [item.maquina, item]));
+      const doSafer = eficiencias.filter((item) => item.eficienciaOrigem === 'safer');
       const lidaEm = new Date().toISOString();
       setBlocos((atual) =>
         Object.fromEntries(
@@ -180,19 +192,20 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
               ...bloco,
               operacoes: bloco.operacoes.map((linha) => {
                 const achada = porMaquina.get(linha.maquina.trim());
-                if (!achada) return linha;
-                return { ...linha, eficiencia: String(achada.eficiencia), eficienciaOrigem: 'safer' as const, eficienciaLidaEm: lidaEm };
+                return achada ? aplicarEficienciaEmLote(linha, achada, lidaEm) : linha;
               }),
             },
           ]),
         ),
       );
-      const semEficiencia = maquinas.filter((maquina) => !porMaquina.has(maquina));
-      const referencia = eficiencias[0]?.referencia;
+      const semEficiencia = eficiencias.filter((item) => item.eficienciaOrigem === 'padrao').map((item) => item.maquina);
+      const referencia = doSafer[0]?.referencia;
       setAviso({
         texto:
           `Eficiências atualizadas do SAFER${referencia ? ` (referência ${referencia.split('-').reverse().join('/')})` : ''}.` +
-          (semEficiencia.length > 0 ? ` Sem eficiência no SAFER: ${semEficiencia.join(', ')}.` : '') +
+          (semEficiencia.length > 0
+            ? ` Sem eficiência robusta no SAFER, padrão de ${EFICIENCIA_PADRAO}% (valores digitados mantidos): ${semEficiencia.join(', ')}.`
+            : '') +
           ' Salve a aba para gravar.',
         erro: false,
       });
@@ -200,6 +213,33 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       setAviso({ texto: mensagemDeErro(falha), erro: true });
     } finally {
       setAtualizando(false);
+    }
+  };
+
+  /**
+   * Botão da linha: busca no SAFER as pçs/h padrão e a eficiência da máquina digitada (sem eficiência robusta,
+   * o padrão de 65%) e grava na operação.
+   * @param chaveBloco bloco da operação
+   * @param chaveLinha operação
+   */
+  const puxarDadosDaMaquina = async (chaveBloco: string, chaveLinha: string) => {
+    const maquina = blocoDe(chaveBloco).operacoes.find((linha) => linha.chave === chaveLinha)?.maquina.trim();
+    if (!maquina) return;
+    setAviso(null);
+    setLinhaPuxando(chaveLinha);
+    try {
+      const [dados] = await clienteDesktop.avs.obterEficienciasSafer([maquina]);
+      if (!dados) return;
+      const lidaEm = new Date().toISOString();
+      mudarBloco(chaveBloco, (bloco) => ({
+        ...bloco,
+        operacoes: bloco.operacoes.map((linha) => (linha.chave === chaveLinha ? aplicarDadosDaMaquina(linha, dados, lidaEm) : linha)),
+      }));
+      setAviso({ texto: textoDosDadosDaMaquina(dados), erro: false });
+    } catch (falha) {
+      setAviso({ texto: mensagemDeErro(falha), erro: true });
+    } finally {
+      setLinhaPuxando(null);
     }
   };
 
@@ -225,6 +265,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
         avId: av.id,
         versaoEsperada: versao,
         prazoProducaoDias: prazoProducaoDias.trim() ? Number(prazoProducaoDias) : null,
+        layoutSemAlteracoes,
         blocos: blocosEntrada,
         operacoes,
         investimentos: anteriores.map((item) => ({ descricao: item.descricao, classificacao: item.classificacao, valor: item.valor })),
@@ -246,9 +287,10 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
-  // Liberação fracionada: Operações → Prazo.
+  // Liberação fracionada: Operações → Layout → Prazo. O layout fica completo com anexo OU com a declaração.
   const estadosBlocos = estadosDosBlocos([
     tabelaObrigatoriaCompleta(todasAsOperacoes, (linha) => preenchido(linha.descricao), operacaoCompleta),
+    blocoOuDeclarado(qtdAnexosLayout > 0, layoutSemAlteracoes),
     preenchido(prazoProducaoDias),
   ]);
   const definicaoDestino = definicoes.find((definicao) => definicao.chave === destino) ?? definicoes[0];
@@ -266,7 +308,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       className="flex flex-col gap-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Prazo']} />
+        <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Layout', 'Prazo']} />
         <ClonarDeAv
           avAtualId={av.id}
           aba="Processo"
@@ -419,6 +461,8 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
                   operacoes: bloco.operacoes.filter((linha) => linha.chave !== chave),
                 }))
               }
+              aoPuxarDaMaquina={(chave) => void puxarDadosDaMaquina(definicao.chave, chave)}
+              linhaPuxando={linhaPuxando}
             />
           ))}
         </div>
@@ -433,7 +477,23 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
         </PainelVidro>
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[1]} tom="ambar" className="flex flex-col gap-3 p-5">
+      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-3 p-5">
+        <AnexosGaleria
+          aoMudarQuantidade={setQtdAnexosLayout}
+          avId={av.id}
+          secao="processo"
+          desabilitado={layoutSemAlteracoes}
+          titulo="Layout"
+          ajuda="Anexe uma imagem ou PDF do layout da fábrica indicando o local onde o item será implantado (máquinas, áreas de armazenagem e fluxo). Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
+        />
+        <CaixaSemAlteracoes
+          marcada={layoutSemAlteracoes}
+          bloqueada={qtdAnexosLayout > 0}
+          aoMudar={setLayoutSemAlteracoes}
+        />
+      </SecaoAv>
+
+      <SecaoAv estado={estadosBlocos[2]} tom="ambar" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao
           titulo="Prazo"
           ajuda="Tempo que a fábrica precisa, depois do protótipo aprovado, para ficar pronta para produzir em série (ferramental, ajustes, ensaios)."
@@ -465,4 +525,20 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       <ErroDaAba erro={erroSalvar} />
     </form>
   );
+}
+
+/**
+ * Aviso depois do botão "Puxar dados da máquina".
+ * @param dados resposta do SAFER para a máquina
+ * @returns texto com o que foi trazido (ou por que veio o padrão de 65%)
+ */
+function textoDosDadosDaMaquina(dados: EficienciaMaquinaDTO): string {
+  const numero = (valor: number) => valor.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  const pecas = dados.pecasHora != null ? `${numero(dados.pecasHora)} pç/h padrão` : 'sem pç/h padrão no SAFER (mantida a da linha)';
+  if (dados.eficienciaOrigem === 'safer') {
+    const referencia = dados.referencia ? ` (referência ${dados.referencia.split('-').reverse().join('/')})` : '';
+    return `${dados.maquinaSafer ?? dados.maquina}: ${pecas} e eficiência ${numero(dados.eficiencia)}% do SAFER${referencia}. Salve a aba para gravar.`;
+  }
+  const motivo = dados.maquinaSafer ? 'sem eficiência de custo no SAFER' : 'máquina não encontrada no SAFER';
+  return `${dados.maquinaSafer ?? dados.maquina}: ${motivo}; eficiência padrão de ${EFICIENCIA_PADRAO}%, ${pecas}. Salve a aba para gravar.`;
 }

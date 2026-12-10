@@ -3,6 +3,7 @@ import {
   CATEGORIAS_INVESTIMENTO_OPERACAO,
   type BlocoProcessoDTO,
   type CategoriaInvestimentoOperacaoDTO,
+  type EficienciaMaquinaDTO,
   type NoEstruturaDTO,
   type OperacaoDTO,
   type OperacaoEntrada,
@@ -326,3 +327,34 @@ export function matrizDeInvestimentos(linhas: readonly LinhaOperacaoProcesso[]):
 /** Operação completa para a liberação do bloco: descrição, máquina e pç/h. */
 export const operacaoCompleta = (linha: LinhaOperacaoProcesso): boolean =>
   !!linha.descricao.trim() && !!linha.maquina.trim() && paraNumero(linha.pecasHora) != null;
+
+/**
+ * Botão "Puxar dados da máquina" da linha: grava as pçs/h padrão e a eficiência do SAFER (ou o padrão de 65%),
+ * mesmo sobre valores digitados, porque é um pedido explícito para aquela operação.
+ * @param linha operação da tela
+ * @param dados resposta do SAFER para a máquina da linha
+ * @param lidaEm instante da leitura (ISO)
+ * @returns a linha atualizada; sem pçs/h no SAFER, mantém as da linha
+ */
+export function aplicarDadosDaMaquina(linha: LinhaOperacaoProcesso, dados: EficienciaMaquinaDTO, lidaEm: string): LinhaOperacaoProcesso {
+  return {
+    ...linha,
+    pecasHora: dados.pecasHora != null ? String(dados.pecasHora) : linha.pecasHora,
+    eficiencia: String(dados.eficiencia),
+    eficienciaOrigem: dados.eficienciaOrigem,
+    eficienciaLidaEm: lidaEm,
+  };
+}
+
+/**
+ * Botão "Atualizar eficiências" (todas as operações): a eficiência do SAFER substitui o que houver; o padrão
+ * de 65% só preenche operação sem eficiência digitada (valor manual é escolha de quem digitou).
+ * @param linha operação da tela
+ * @param dados resposta do SAFER para a máquina da linha
+ * @param lidaEm instante da leitura (ISO)
+ * @returns a linha atualizada, ou a mesma linha quando nada muda
+ */
+export function aplicarEficienciaEmLote(linha: LinhaOperacaoProcesso, dados: EficienciaMaquinaDTO, lidaEm: string): LinhaOperacaoProcesso {
+  if (dados.eficienciaOrigem === 'padrao' && linha.eficienciaOrigem === 'manual') return linha;
+  return { ...linha, eficiencia: String(dados.eficiencia), eficienciaOrigem: dados.eficienciaOrigem, eficienciaLidaEm: lidaEm };
+}

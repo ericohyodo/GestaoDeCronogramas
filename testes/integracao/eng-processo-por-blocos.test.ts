@@ -127,6 +127,22 @@ describe('Eng. Processo por blocos', () => {
     expect(secao.investimentos.map((i) => i.valor)).toEqual([1000]);
   });
 
+  it('grava a declaração "sem alterações" do layout (ausente = não declarada)', async () => {
+    await salvar.executar({ avId: 'av1', operacoes: [], investimentos: [], layoutSemAlteracoes: true });
+    expect((await obter.executar('av1')).layoutSemAlteracoes).toBe(true);
+    await salvar.executar({ avId: 'av1', operacoes: [], investimentos: [] });
+    expect((await obter.executar('av1')).layoutSemAlteracoes).toBe(false);
+  });
+
+  it('grava a eficiência padrão de 65% marcada como "padrao"', async () => {
+    await salvar.executar({
+      avId: 'av1',
+      operacoes: [{ bloco: 'raiz', descricao: 'Usinar', maquina: 'XYZ-1', eficiencia: 65, eficienciaOrigem: 'padrao' }],
+      investimentos: [],
+    });
+    expect((await obter.executar('av1')).operacoes[0]).toMatchObject({ eficiencia: 65, eficienciaOrigem: 'padrao' });
+  });
+
   it('recusa croqui que não é imagem e eficiência fora do limite', async () => {
     const base = { avId: 'av1', operacoes: [], investimentos: [] };
     await expect(
@@ -151,9 +167,10 @@ class AccessFalso implements ConsultaAccess {
     if (this.falhar) throw Object.assign(new Error('Banco do SAFER não encontrado ou inacessível: X'), { name: 'ErroDeDominio' });
     if (sql.includes('tblHistoricoOEE_Vigente')) {
       return [
-        { idMaquina: 45, txtMaquina: 'PR-046', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7287 },
-        { idMaquina: 52, txtMaquina: 'PR-054', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7948 },
-        { idMaquina: 188, txtMaquina: 'MU-001 (B)', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7075 },
+        { idMaquina: 45, txtMaquina: 'PR-046', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7287, intProducaoHoraPadrao: 1800 },
+        { idMaquina: 52, txtMaquina: 'PR-054', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7948, intProducaoHoraPadrao: 1500 },
+        { idMaquina: 188, txtMaquina: 'MU-001 (B)', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7075, intProducaoHoraPadrao: 1000 },
+        { idMaquina: 259, txtMaquina: 'MU-004', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0, intProducaoHoraPadrao: 972 },
       ];
     }
     if (sql.includes('GROUP BY f.CLIENTE')) {
@@ -259,7 +276,8 @@ describe('SAFER na Eng. Processo', () => {
     expect(roteiro.operacoes).toEqual([
       expect.objectContaining({ descricao: 'Forjamento', maquina: 'PR-046', setor: 'FORJAMENTO', eficiencia: 72.87, eficienciaOrigem: 'safer' }),
       expect.objectContaining({ descricao: 'Usinar', setor: 'USINAGEM', eficiencia: 70.75 }),
-      expect.objectContaining({ descricao: 'Embalar', eficiencia: null, eficienciaOrigem: null }),
+      // Máquina fora da tabela de OEE do SAFER: padrão de 65%.
+      expect.objectContaining({ descricao: 'Embalar', eficiencia: 65, eficienciaOrigem: 'padrao' }),
     ]);
   });
 
@@ -292,11 +310,15 @@ describe('SAFER na Eng. Processo', () => {
     expect(semSafer.avs).toHaveLength(1);
   });
 
-  it('acha a eficiência pela máquina escrita de outro jeito', async () => {
-    const eficiencias = await new ObterEficienciasDasMaquinas(deps).executar(['PR46', 'MU-001 B', 'XYZ-1']);
-    expect(eficiencias).toEqual([
-      { maquina: 'PR46', maquinaSafer: 'PR-046', eficiencia: 72.87, referencia: '2026-07' },
-      { maquina: 'MU-001 B', maquinaSafer: 'MU-001 (B)', eficiencia: 70.75, referencia: '2026-07' },
+  it('acha a máquina escrita de outro jeito, com pçs/h padrão e eficiência de custo; sem valor robusto, 65%', async () => {
+    const dados = await new ObterEficienciasDasMaquinas(deps).executar(['PR46', 'MU-001 B', 'MU-04', 'XYZ-1']);
+    expect(dados).toEqual([
+      { maquina: 'PR46', maquinaSafer: 'PR-046', pecasHora: 1800, eficiencia: 72.87, eficienciaOrigem: 'safer', referencia: '2026-07' },
+      { maquina: 'MU-001 B', maquinaSafer: 'MU-001 (B)', pecasHora: 1000, eficiencia: 70.75, eficienciaOrigem: 'safer', referencia: '2026-07' },
+      // Eficiência de custo 0 no SAFER: as pçs/h padrão valem, a eficiência vira o padrão.
+      { maquina: 'MU-04', maquinaSafer: 'MU-004', pecasHora: 972, eficiencia: 65, eficienciaOrigem: 'padrao', referencia: '2026-07' },
+      // Máquina que o SAFER não conhece.
+      { maquina: 'XYZ-1', maquinaSafer: null, pecasHora: null, eficiencia: 65, eficienciaOrigem: 'padrao', referencia: null },
     ]);
   });
 });

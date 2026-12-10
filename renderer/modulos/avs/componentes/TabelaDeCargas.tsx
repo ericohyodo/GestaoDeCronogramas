@@ -6,7 +6,16 @@ import type { ReactNode } from 'react';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
-import { capacidadeDaLinha, formatarNumero, type ParametrosCapacidade, TURNOS_MAXIMOS_POR_DIA } from '../capacidade';
+import { classificarLinha, type ClassificacaoDaLinha, EFICIENCIA_PADRAO, type ReferenciaDoProcesso } from '@contratos/capacidade-pcp';
+import {
+  capacidadeDaLinha,
+  EFICIENCIA_MAXIMA,
+  formatarNumero,
+  linhaDeCargaCompleta,
+  type ParametrosCapacidade,
+  travasDaLinha,
+  TURNOS_MAXIMOS_POR_DIA,
+} from '../capacidade';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
 
@@ -20,10 +29,50 @@ export interface LinhaCargaEditavel {
   conversao: string;
   /** Carga atual da máquina em unidades da operação por mês. */
   cargaAtual: string;
+  /** Eficiência própria do PCP (%); vazia = a da Eng. Processo (ou o padrão de 65%). */
+  eficiencia: string;
+  /** Veio da Eng. Processo (operação e máquina ficam só leitura); linha digitada à mão fica livre. */
+  daEngenharia?: boolean;
 }
 
 export function novaLinhaCarga(chave: string): LinhaCargaEditavel {
-  return { chave, operacao: '', maquina: '', pecasHora: '', conversao: '1', cargaAtual: '' };
+  return { chave, operacao: '', maquina: '', pecasHora: '', conversao: '1', cargaAtual: '', eficiencia: '' };
+}
+
+/**
+ * Situação da linha diante da Eng. Processo (ligada, máquina nova, eficiência de referência).
+ * @param linha linha da tela
+ * @param referencia operações da Eng. Processo preparadas (`null` na AVP)
+ */
+export function classificarLinhaEditavel(
+  linha: LinhaCargaEditavel,
+  referencia: ReferenciaDoProcesso | null | undefined,
+): ClassificacaoDaLinha {
+  return classificarLinha({ operacao: linha.operacao, maquina: linha.maquina.trim() || null }, referencia ?? null);
+}
+
+/**
+ * Linha conta como completa no progresso: máquina em aquisição (fora da análise) ou carga preenchida.
+ * @param linha linha da tela
+ * @param referencia operações da Eng. Processo preparadas (`null` na AVP)
+ */
+export function linhaCompletaOuMaquinaNova(
+  linha: LinhaCargaEditavel,
+  referencia: ReferenciaDoProcesso | null | undefined,
+): boolean {
+  return classificarLinhaEditavel(linha, referencia).maquinaNova || linhaDeCargaCompleta(linha);
+}
+
+/** Origem da eficiência mostrada abaixo do campo quando o PCP não digitou a própria. */
+function OrigemDaEficiencia({ linha, referencia }: { linha: LinhaCargaEditavel; referencia: ClassificacaoDaLinha }) {
+  if (linha.eficiencia.trim() !== '') return null;
+  if (referencia.eficienciaReferencia !== null) {
+    return <span className="block text-[11px] text-texto-secundario">Eng. Processo</span>;
+  }
+  if (referencia.eficienciaReferenciaZerada) {
+    return <span className="block text-[11px] font-medium text-alerta">Eficiência 0 na Eng. Processo — informe aqui</span>;
+  }
+  return <span className="block text-[11px] text-texto-secundario">{EFICIENCIA_PADRAO}% (padrão)</span>;
 }
 
 /**
@@ -41,6 +90,7 @@ export function TabelaDeCargas({
   aoRemover,
   aoLimpar,
   acoes,
+  referencia,
 }: {
   linhas: LinhaCargaEditavel[];
   /** Sugestões já usadas (o texto continua livre). */
@@ -54,6 +104,8 @@ export function TabelaDeCargas({
   aoRemover: (chave: string) => void;
   aoLimpar: () => void;
   acoes?: ReactNode;
+  /** Operações da Eng. Processo preparadas: máquinas em aquisição e eficiência de referência (`null` na AVP). */
+  referencia?: ReferenciaDoProcesso | null;
 }) {
   const demandaMensal = volumeAnual && volumeAnual > 0 ? volumeAnual / 12 : null;
 
@@ -62,7 +114,7 @@ export function TabelaDeCargas({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <TituloSecao>Carga de máquina</TituloSecao>
-          <Ajuda texto="Para cada operação, informe a carga atual da máquina em peças por mês (na unidade da operação). A carga futura é a demanda do item novo: volume anual da aba Comercial ÷ 12 ÷ conversão. Com as peças por hora, o app calcula os turnos por dia de hoje e com o item." />
+          <Ajuda texto="Para cada operação, informe a carga atual da máquina em peças por mês (na unidade da operação). A carga futura é a demanda do item novo: volume anual da aba Comercial ÷ 12 ÷ conversão. Com as peças por hora e a eficiência, o app calcula os turnos por dia de hoje e com o item. Acima de 3 turnos, a equipe da AV é avisada ao salvar." />
         </div>
         <div className="flex items-center gap-2">
           <BotaoLimparCampos aoLimpar={aoLimpar} disabled={linhas.length === 0} />
@@ -94,6 +146,12 @@ export function TabelaDeCargas({
                 Pçs/hora
               </CelulaCabecalho>
               <CelulaCabecalho
+                className="w-28"
+                ajuda={`Eficiência real da operação (%). Vazia usa a da Eng. Processo (SAFER, manual ou padrão); sem ela, o padrão de ${EFICIENCIA_PADRAO}%. A edição aqui vale só para o PCP. Aceita de 0,01 a ${EFICIENCIA_MAXIMA}%.`}
+              >
+                Eficiência (%)
+              </CelulaCabecalho>
+              <CelulaCabecalho
                 className="w-24"
                 ajuda="Quantas peças do produto final saem de uma unidade da operação. Ex.: a fundição faz uma placa que vira 8 peças → 8. Use 1 quando a operação trabalha a própria peça."
               >
@@ -107,7 +165,7 @@ export function TabelaDeCargas({
               </CelulaCabecalho>
               <CelulaCabecalho
                 className="w-36"
-                ajuda={`Turnos por dia necessários hoje → com o item: carga ÷ (pçs/hora × horas por turno × dias produtivos). Acima de ${TURNOS_MAXIMOS_POR_DIA} turnos a operação não cabe no dia.`}
+                ajuda={`Turnos por dia necessários hoje → com o item: carga ÷ (pçs/hora × eficiência × horas por turno × dias produtivos). Acima de ${TURNOS_MAXIMOS_POR_DIA} turnos a operação não cabe no dia.`}
               >
                 Turnos
               </CelulaCabecalho>
@@ -118,18 +176,37 @@ export function TabelaDeCargas({
           </thead>
           <tbody>
             {linhas.map((linha, indice) => {
-              const { cargaFutura, turnosAtuais, turnosComItem } = capacidadeDaLinha(linha, volumeAnual, parametros);
-              const estoura = turnosComItem !== null && turnosComItem > TURNOS_MAXIMOS_POR_DIA;
+              const situacao = classificarLinhaEditavel(linha, referencia);
+              const { cargaFutura, turnosAtuais, turnosComItem } = capacidadeDaLinha(
+                linha,
+                volumeAnual,
+                parametros,
+                situacao.eficienciaReferencia,
+              );
+              const novaMaquina = situacao.maquinaNova;
+              const estoura = !novaMaquina && turnosComItem !== null && turnosComItem > TURNOS_MAXIMOS_POR_DIA;
+              // Vinda da Eng. Processo: operação e máquina ficam como lá (é por elas que o app liga as duas abas).
+              const travas = travasDaLinha(linha.daEngenharia ?? false, situacao);
+              const daEngenharia = travas.identidade;
+              const tituloDaEngenharia = daEngenharia ? 'Vem da Eng. Processo' : undefined;
               return (
-                <LinhaTabela key={linha.chave}>
+                <LinhaTabela key={linha.chave} className={novaMaquina ? 'opacity-70' : undefined}>
                   <CelulaTabela className="pl-3">
                     <input
                       list="av-pcp-operacoes"
                       aria-label={`Operação ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
                       value={linha.operacao}
+                      readOnly={daEngenharia}
+                      title={tituloDaEngenharia}
                       onChange={(e) => aoMudar(linha.chave, 'operacao', e.target.value)}
                     />
+                    {novaMaquina && (
+                      <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-alerta/15 px-1.5 py-0.5 text-[11px] font-medium text-alerta">
+                        Máquina nova (em aquisição)
+                        <Ajuda texto="A Eng. Processo previu a compra desta máquina para atender o item; ela fica fora da análise de carga do PCP." />
+                      </span>
+                    )}
                   </CelulaTabela>
                   <CelulaTabela>
                     <input
@@ -137,6 +214,8 @@ export function TabelaDeCargas({
                       aria-label={`Máquina da operação ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
                       value={linha.maquina}
+                      readOnly={daEngenharia}
+                      title={tituloDaEngenharia}
                       onChange={(e) => aoMudar(linha.chave, 'maquina', e.target.value)}
                     />
                   </CelulaTabela>
@@ -148,8 +227,24 @@ export function TabelaDeCargas({
                       aria-label={`Peças por hora da operação ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
                       value={linha.pecasHora}
+                      disabled={travas.valores}
                       onChange={(e) => aoMudar(linha.chave, 'pecasHora', e.target.value)}
                     />
+                  </CelulaTabela>
+                  <CelulaTabela>
+                    <input
+                      type="number"
+                      min={0.01}
+                      max={EFICIENCIA_MAXIMA}
+                      step="any"
+                      aria-label={`Eficiência da operação ${indice + 1}, em %`}
+                      className={CLASSE_CELULA_EDITAVEL}
+                      value={linha.eficiencia}
+                      placeholder={String(situacao.eficienciaReferencia ?? EFICIENCIA_PADRAO)}
+                      disabled={travas.valores}
+                      onChange={(e) => aoMudar(linha.chave, 'eficiencia', e.target.value)}
+                    />
+                    {!novaMaquina && <OrigemDaEficiencia linha={linha} referencia={situacao} />}
                   </CelulaTabela>
                   <CelulaTabela>
                     <input
@@ -159,6 +254,7 @@ export function TabelaDeCargas({
                       aria-label={`Conversão da operação ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
                       value={linha.conversao}
+                      disabled={travas.valores}
                       onChange={(e) => aoMudar(linha.chave, 'conversao', e.target.value)}
                     />
                   </CelulaTabela>
@@ -170,6 +266,7 @@ export function TabelaDeCargas({
                       aria-label={`Carga atual da operação ${indice + 1}, em peças por mês`}
                       className={CLASSE_CELULA_EDITAVEL}
                       value={linha.cargaAtual}
+                      disabled={travas.valores}
                       onChange={(e) => aoMudar(linha.chave, 'cargaAtual', e.target.value)}
                     />
                   </CelulaTabela>
@@ -177,7 +274,7 @@ export function TabelaDeCargas({
                     {formatarNumero(cargaFutura)}
                   </CelulaTabela>
                   <CelulaTabela className={clsx('text-sm tabular-nums', estoura ? 'font-semibold text-perigo' : 'text-texto-secundario')}>
-                    {turnosAtuais === null && turnosComItem === null
+                    {novaMaquina || (turnosAtuais === null && turnosComItem === null)
                       ? '—'
                       : `${formatarNumero(turnosAtuais, 2)} → ${formatarNumero(turnosComItem, 2)}`}
                   </CelulaTabela>

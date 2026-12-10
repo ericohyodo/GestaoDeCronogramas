@@ -13,7 +13,8 @@ export type Situacao = 'atrasada' | 'vencendo' | 'no_prazo';
 
 /** Aviso de um evento (designação, prazo, aprovação), agrupado no e-mail da janela de 30 min. */
 export interface AvisoDoEmail {
-  categoria: 'atribuicao' | 'prazo' | 'aprovacao';
+  /** `alerta`: estouro de capacidade no PCP (avaliação conjunta da equipe). */
+  categoria: 'atribuicao' | 'prazo' | 'aprovacao' | 'alerta';
   titulo: string;
   mensagem: string;
   /** Prazos: atrasado pinta o cabeçalho de vermelho. */
@@ -126,8 +127,9 @@ const ROTULO_CATEGORIA: Record<AvisoDoEmail['categoria'], string> = {
   atribuicao: 'Novas atribuições',
   prazo: 'Prazos',
   aprovacao: 'Aguardando sua aprovação',
+  alerta: 'Alertas',
 };
-const ORDEM_CATEGORIA: AvisoDoEmail['categoria'][] = ['aprovacao', 'prazo', 'atribuicao'];
+const ORDEM_CATEGORIA: AvisoDoEmail['categoria'][] = ['alerta', 'aprovacao', 'prazo', 'atribuicao'];
 
 // ─── Modelos ──────────────────────────────────────────────────────────────────────────────────
 

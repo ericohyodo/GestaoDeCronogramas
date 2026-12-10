@@ -11,9 +11,9 @@ import type {
 interface LinhaSecaoPcp {
   av_id: string;
   observacoes: string | null;
-  layout_sem_alteracoes: number;
   custos_sem_alteracoes: number;
   observacoes_sem_alteracoes: number;
+  estouros_avisados: string | null;
   atualizado_em: string | null;
   atualizado_por: string | null;
 }
@@ -27,6 +27,7 @@ interface LinhaCarga {
   pecas_hora: number | null;
   conversao: number;
   carga_atual_pecas: number | null;
+  eficiencia: number | null;
 }
 
 interface LinhaCusto {
@@ -76,30 +77,33 @@ export class RepositorioSecaoPcpSqlite implements RepositorioSecaoPcp {
       obterSecao: db.prepare<[string], LinhaSecaoPcp>('SELECT * FROM av_secao_pcp WHERE av_id = ?'),
       // As colunas antigas em % (carga_atual, carga_futura) ficam de fora: legado da 0025.
       listarCargas: db.prepare<[string], LinhaCarga>(
-        'SELECT id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas FROM av_pcp_cargas WHERE av_id = ? ORDER BY ordem',
+        'SELECT id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas, eficiencia FROM av_pcp_cargas WHERE av_id = ? ORDER BY ordem',
       ),
       listarCustos: db.prepare<[string], LinhaCusto>('SELECT * FROM av_pcp_custos WHERE av_id = ? ORDER BY ordem'),
       salvarSecao: db.prepare<[LinhaSecaoPcp]>(`
         INSERT INTO av_secao_pcp (
-          av_id, observacoes, layout_sem_alteracoes, custos_sem_alteracoes, observacoes_sem_alteracoes,
+          av_id, observacoes, custos_sem_alteracoes, observacoes_sem_alteracoes, estouros_avisados,
           atualizado_em, atualizado_por
         )
         VALUES (
-          @av_id, @observacoes, @layout_sem_alteracoes, @custos_sem_alteracoes, @observacoes_sem_alteracoes,
+          @av_id, @observacoes, @custos_sem_alteracoes, @observacoes_sem_alteracoes, @estouros_avisados,
           @atualizado_em, @atualizado_por
         )
         ON CONFLICT (av_id) DO UPDATE SET
           observacoes    = excluded.observacoes,
-          layout_sem_alteracoes      = excluded.layout_sem_alteracoes,
           custos_sem_alteracoes      = excluded.custos_sem_alteracoes,
           observacoes_sem_alteracoes = excluded.observacoes_sem_alteracoes,
+          estouros_avisados          = excluded.estouros_avisados,
           atualizado_em  = excluded.atualizado_em,
           atualizado_por = excluded.atualizado_por
       `),
+      salvarEstourosAvisados: db.prepare<[string, string]>(
+        'UPDATE av_secao_pcp SET estouros_avisados = ? WHERE av_id = ?',
+      ),
       excluirCargas: db.prepare<[string]>('DELETE FROM av_pcp_cargas WHERE av_id = ?'),
       inserirCarga: db.prepare<[LinhaCarga]>(`
-        INSERT INTO av_pcp_cargas (id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas)
-        VALUES (@id, @av_id, @ordem, @operacao, @maquina, @pecas_hora, @conversao, @carga_atual_pecas)
+        INSERT INTO av_pcp_cargas (id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas, eficiencia)
+        VALUES (@id, @av_id, @ordem, @operacao, @maquina, @pecas_hora, @conversao, @carga_atual_pecas, @eficiencia)
       `),
       excluirCustos: db.prepare<[string]>('DELETE FROM av_pcp_custos WHERE av_id = ?'),
       inserirCusto: db.prepare<[LinhaCusto]>(`
@@ -119,15 +123,19 @@ export class RepositorioSecaoPcpSqlite implements RepositorioSecaoPcp {
     };
   }
 
+  async salvarEstourosAvisados(avId: string, identificadores: string[]): Promise<void> {
+    this.sql.salvarEstourosAvisados.run(JSON.stringify(identificadores), avId);
+  }
+
   async salvar(dados: DadosSecaoPcp): Promise<void> {
     const avId = dados.secao.avId;
     this.db.transaction(() => {
       this.sql.salvarSecao.run({
         av_id: avId,
         observacoes: dados.secao.observacoes,
-        layout_sem_alteracoes: dados.secao.layoutSemAlteracoes ? 1 : 0,
         custos_sem_alteracoes: dados.secao.custosSemAlteracoes ? 1 : 0,
         observacoes_sem_alteracoes: dados.secao.observacoesSemAlteracoes ? 1 : 0,
+        estouros_avisados: JSON.stringify(dados.secao.estourosAvisados),
         atualizado_em: dados.secao.atualizadoEm ? dados.secao.atualizadoEm.toISOString() : null,
         atualizado_por: dados.secao.atualizadoPor,
       });
@@ -142,6 +150,7 @@ export class RepositorioSecaoPcpSqlite implements RepositorioSecaoPcp {
           pecas_hora: carga.pecasHora,
           conversao: carga.conversao,
           carga_atual_pecas: carga.cargaAtualPecas,
+          eficiencia: carga.eficiencia,
         });
       }
       this.sql.excluirCustos.run(avId);
@@ -162,9 +171,9 @@ function paraSecao(linha: LinhaSecaoPcp): SecaoPcp {
   return {
     avId: linha.av_id,
     observacoes: linha.observacoes,
-    layoutSemAlteracoes: linha.layout_sem_alteracoes === 1,
     custosSemAlteracoes: linha.custos_sem_alteracoes === 1,
     observacoesSemAlteracoes: linha.observacoes_sem_alteracoes === 1,
+    estourosAvisados: lerEstourosAvisados(linha.estouros_avisados),
     atualizadoEm: linha.atualizado_em ? new Date(linha.atualizado_em) : null,
     atualizadoPor: linha.atualizado_por,
   };
@@ -180,7 +189,23 @@ function paraCarga(linha: LinhaCarga): CargaMaquina {
     pecasHora: linha.pecas_hora,
     conversao: linha.conversao,
     cargaAtualPecas: linha.carga_atual_pecas,
+    eficiencia: linha.eficiencia,
   };
+}
+
+/**
+ * Lista das máquinas já avisadas, gravada em JSON. Nula ou inválida vale lista vazia (AVs anteriores à 0.15.0).
+ * @param texto conteúdo da coluna `estouros_avisados`
+ * @returns identificadores (textos)
+ */
+function lerEstourosAvisados(texto: string | null): string[] {
+  if (!texto) return [];
+  try {
+    const valor: unknown = JSON.parse(texto);
+    return Array.isArray(valor) ? valor.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 function paraCusto(linha: LinhaCusto): CustoLogistico {

@@ -10,6 +10,7 @@ import type {
   SugestaoItemDTO,
   SugestoesItemSimilarDTO,
 } from '@contratos/avs.contrato';
+import { EFICIENCIA_PADRAO } from '@contratos/capacidade-pcp';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
 import { ErroDeDominio, ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
 import {
@@ -105,7 +106,7 @@ const SQL_ROTEIRO = `
   ORDER BY i.itFolhaProcesso, i.SubitFolhaProcesso`;
 
 const SQL_EFICIENCIAS = `
-  SELECT m.idMaquina, m.txtMaquina, o.ANO_BASE, o.MES_BASE, o.IND_EFIC_CUSTO
+  SELECT m.idMaquina, m.txtMaquina, o.ANO_BASE, o.MES_BASE, o.IND_EFIC_CUSTO, o.intProducaoHoraPadrao
   FROM tblMaquina AS m INNER JOIN tblHistoricoOEE_Vigente AS o ON o.idMaquina = m.idMaquina
   WHERE o.TIPO_INFO = 1`;
 
@@ -134,10 +135,24 @@ const dataIso = (valor: unknown): string | null => {
   return Number.isNaN(data.getTime()) ? null : data.toISOString();
 };
 
-interface Eficiencia {
+/** Máquina na tabela de OEE vigente do SAFER. */
+interface DadosDaMaquina {
   maquinaSafer: string;
-  eficiencia: number;
+  /** Eficiência de custo em % (> 0); `null` quando o SAFER não tem valor robusto (vazio ou zero). */
+  eficiencia: number | null;
+  /** Peças por hora padrão (a 100%), `null` sem valor. */
+  pecasHora: number | null;
   referencia: string;
+}
+
+/**
+ * Eficiência a gravar na operação: a de custo do SAFER quando robusta, senão o padrão de 65%.
+ * @param dados máquina achada no SAFER (ou `undefined`, quando ele não a conhece)
+ */
+function eficienciaDaMaquina(dados: DadosDaMaquina | undefined): { eficiencia: number; eficienciaOrigem: 'safer' | 'padrao' } {
+  return dados?.eficiencia != null
+    ? { eficiencia: dados.eficiencia, eficienciaOrigem: 'safer' }
+    : { eficiencia: EFICIENCIA_PADRAO, eficienciaOrigem: 'padrao' };
 }
 
 /** Consultas ao SAFER compartilhadas pelos casos de uso. */
@@ -152,19 +167,21 @@ class LeitorSafer {
     return { folha: config.arquivoFolhaProcesso, produtos: config.arquivoProdutos };
   }
 
-  /** Eficiência de custo vigente de todas as máquinas, pela chave do nome. */
-  async eficiencias(arquivo: string): Promise<Map<string, Eficiencia>> {
+  /** Eficiência de custo e peças/hora padrão vigentes de todas as máquinas, pela chave do nome. */
+  async maquinas(arquivo: string): Promise<Map<string, DadosDaMaquina>> {
     const linhas = await this.deps.access.consultar(arquivo, SQL_EFICIENCIAS);
-    const mapa = new Map<string, Eficiencia>();
+    const mapa = new Map<string, DadosDaMaquina>();
     for (const linha of linhas) {
       const nome = texto(linha.txtMaquina);
+      if (!nome) continue;
       const indice = numero(linha.IND_EFIC_CUSTO);
-      if (!nome || indice == null || indice <= 0) continue;
+      const pecasHora = numero(linha.intProducaoHoraPadrao);
       const ano = numero(linha.ANO_BASE);
       const mes = numero(linha.MES_BASE);
       mapa.set(chaveDaMaquina(nome), {
         maquinaSafer: nome,
-        eficiencia: Math.round(indice * 10000) / 100,
+        eficiencia: indice != null && indice > 0 ? Math.round(indice * 10000) / 100 : null,
+        pecasHora: pecasHora != null && pecasHora > 0 ? pecasHora : null,
         referencia: ano && mes ? `${ano}-${String(mes).padStart(2, '0')}` : '',
       });
     }
@@ -290,7 +307,7 @@ export class CarregarRoteiroSafer {
     const [cabecalho] = await this.deps.access.consultar(folha, SQL_FOLHA_EXATA, [cliente, codigo]);
     if (!cabecalho) throw new ErroDeDominio('NAO_ENCONTRADO', `O item ${codigo} não tem folha de processo no SAFER.`);
     const linhas = await this.deps.access.consultar(folha, SQL_ROTEIRO, [cliente, codigo]);
-    const eficiencias = await this.leitor.eficiencias(folha);
+    const maquinas = await this.leitor.maquinas(folha);
     const produto = produtos ? (await this.deps.access.consultar(produtos, SQL_PRODUTO_EXATO, [cliente, codigo]))[0] : undefined;
 
     const lidoEm = this.deps.relogio.agora().toISOString();
@@ -298,16 +315,16 @@ export class CarregarRoteiroSafer {
       .filter((linha) => texto(linha.Operacao))
       .map((linha) => {
         const maquina = texto(linha.txtMaquina);
-        const eficiencia = maquina ? eficiencias.get(chaveDaMaquina(maquina)) : undefined;
+        const eficiencia = eficienciaDaMaquina(maquina ? maquinas.get(chaveDaMaquina(maquina)) : undefined);
         return {
           descricao: (texto(linha.Operacao) ?? '').slice(0, 200),
           maquina,
           setor: texto(linha.CELULA_ITEM) ?? texto(linha.CELULA_MAQUINA),
           pecasHora: numero(linha.ProducaoHora),
           qtdeOperadores: numero(linha.NumFunc),
-          eficiencia: eficiencia?.eficiencia ?? null,
-          eficienciaOrigem: eficiencia ? 'safer' : null,
-          eficienciaLidaEm: eficiencia ? lidoEm : null,
+          // Sem eficiência de custo robusta no SAFER: padrão de 65%.
+          ...eficiencia,
+          eficienciaLidaEm: lidoEm,
         };
       });
 
@@ -326,7 +343,10 @@ export class CarregarRoteiroSafer {
   }
 }
 
-/** Eficiência de custo vigente das máquinas pedidas (as que o SAFER não conhece ficam de fora). */
+/**
+ * Peças/hora padrão e eficiência das máquinas pedidas, uma resposta por máquina: a eficiência de custo do SAFER
+ * quando robusta, senão o padrão de 65% (também para máquina que o SAFER não conhece).
+ */
 export class ObterEficienciasDasMaquinas {
   private readonly leitor: LeitorSafer;
 
@@ -338,10 +358,16 @@ export class ObterEficienciasDasMaquinas {
     const pedidas = [...new Set(maquinas.map((maquina) => maquina.trim()).filter(Boolean))];
     if (pedidas.length === 0) return [];
     const { folha } = await this.leitor.arquivos();
-    const eficiencias = await this.leitor.eficiencias(folha);
-    return pedidas.flatMap((maquina) => {
-      const achada = eficiencias.get(chaveDaMaquina(maquina));
-      return achada ? [{ maquina, ...achada }] : [];
+    const cadastro = await this.leitor.maquinas(folha);
+    return pedidas.map((maquina) => {
+      const achada = cadastro.get(chaveDaMaquina(maquina));
+      return {
+        maquina,
+        maquinaSafer: achada?.maquinaSafer ?? null,
+        pecasHora: achada?.pecasHora ?? null,
+        ...eficienciaDaMaquina(achada),
+        referencia: achada ? achada.referencia || null : null,
+      };
     });
   }
 }

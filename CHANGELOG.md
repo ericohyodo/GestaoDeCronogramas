@@ -1,5 +1,38 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.15.0 — 10/12/2026
+
+### Novidades
+- **Layout da fábrica na Eng. Processo:** o bloco "Layout" (anexo ou "Sem alterações significativas") saiu da
+  aba PCP e passou para a aba Eng. Processo, entre "Sequência de operações" e "Prazo"; quem anexa é o
+  responsável pelo Processo. A migração 0066 leva os anexos e a declaração de todas as AVs existentes.
+- **Eficiência no PCP:** nova coluna "Eficiência (%)" na carga de máquina (AV e AVP). Vazia, vale a da
+  Eng. Processo (SAFER, manual ou padrão); sem ela, o padrão de 65%. A edição no PCP vale só para o PCP. Os turnos passam a ser
+  carga ÷ (pç/h × eficiência × horas por turno × dias produtivos) — inclusive no Resumo da AVP.
+- **Aviso de estouro de 3 turnos:** ao salvar o PCP, se uma máquina passar de 3 turnos com o item, a equipe
+  da AV (menos quem salvou) recebe aviso no sino, notificação do Windows e e-mail, pedindo avaliação conjunta.
+  Só estouro novo avisa: salvar de novo com o mesmo estouro não repete; resolvido e de volta, avisa outra vez.
+  A AV vitrine não avisa.
+- **E-mail "Alertas":** nova seção, primeira do e-mail de avisos de AV (liga/desliga com o modelo de
+  atribuição). A tabela de eventos de e-mail de AV foi recriada para aceitar a categoria.
+- **Máquina em aquisição:** se a Eng. Processo lançou investimento em "Máquina" em alguma operação, todas as
+  linhas do PCP com essa máquina ficam desabilitadas ("Máquina nova (em aquisição)"), fora da conta de
+  turnos e do aviso, e contam como completas. Linhas trazidas da Eng. Processo têm operação e máquina só
+  leitura (é por elas que o app liga as duas abas).
+- **Puxar dados da máquina:** novo botão em cada operação da Eng. Processo (coluna das setas e da lixeira)
+  que busca no SAFER as pçs/h padrão e a eficiência de custo da máquina digitada, mesmo sobre valores já
+  digitados. Sem pçs/h padrão no SAFER, a da linha é mantida.
+- **Eficiência padrão de 65%:** quando o SAFER não tem eficiência de custo robusta para a máquina (sem valor,
+  zero ou máquina que ele não conhece), a operação recebe 65% com o selo "PADRÃO" — no botão da linha, ao
+  carregar um item similar do SAFER e em "Atualizar eficiências" (que não passa por cima de valor digitado).
+  No PCP, operação sem eficiência nenhuma também usa 65% (antes, 100%). A migração 0067 recria a tabela de
+  operações para aceitar a origem "padrão".
+- **Aceite do desenho do cliente (Eng. Produto):** nova caixa no bloco Desenhos. A Eng. Produto aceita o
+  desenho enviado pelo Comercial como veio, e o aceite libera o bloco seguinte sem o desenho Ferkoda
+  (anexar o desenho Ferkoda continua liberando também). O app registra quem aceitou e quando. Aceite e
+  proposta Ferkoda de design são exclusivos: marcar um desmarca o outro. Só marca quem edita a área de
+  Produto, e só depois que o Comercial anexar o desenho do cliente. Migração 0068.
+
 ## 0.14.0 — 03/12/2026
 
 ### Longevidade
