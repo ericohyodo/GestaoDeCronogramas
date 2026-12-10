@@ -2,13 +2,15 @@
 
 import { FolderOpen, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type {
-  AvDetalheDTO,
-  AvResumoDTO,
-  ClassificacaoInvestimentoDTO,
-  InvestimentoEntrada,
-  PropostaDesignDTO,
-  SecaoProdutoDTO,
+import {
+  type AvDetalheDTO,
+  type AvResumoDTO,
+  type ClassificacaoInvestimentoDTO,
+  type InvestimentoEntrada,
+  MATERIAIS_PRINCIPAIS,
+  PROCESSOS_PRINCIPAIS,
+  type PropostaDesignDTO,
+  type SecaoProdutoDTO,
 } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { AreaTexto, CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
@@ -129,6 +131,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [infoComplementar, setInfoComplementar] = useState('');
   const [prazoPrototipoDias, setPrazoPrototipoDias] = useState('');
   const [complexidade, setComplexidade] = useState('');
+  const [materialPrincipal, setMaterialPrincipal] = useState('');
+  const [processoPrincipal, setProcessoPrincipal] = useState('');
   const [itemSimilar, setItemSimilar] = useState(false);
   const [itensSimilares, setItensSimilares] = useState<string[]>([]);
   const [investimentos, setInvestimentos] = useState<LinhaInvestimentoEditavel[]>([]);
@@ -164,6 +168,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         setInfoComplementar(secao.infoComplementar ?? '');
         setPrazoPrototipoDias(secao.prazoPrototipoDias != null ? String(secao.prazoPrototipoDias) : '');
         setComplexidade(secao.complexidade ?? '');
+        setMaterialPrincipal(secao.materialPrincipal ?? '');
+        setProcessoPrincipal(secao.processoPrincipal ?? '');
         setItemSimilar(secao.itemSimilar === true);
         setItensSimilares(secao.itensSimilares);
         setInvestimentos(linhasIniciais(secao));
@@ -213,7 +219,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       .finally(() => setCarregando(false));
   }, [av.id]);
 
-  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '', aceito: proposta.desenhoAceito } }, !carregando && proposta !== null);
+  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, materialPrincipal, processoPrincipal, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '', aceito: proposta.desenhoAceito } }, !carregando && proposta !== null);
 
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
@@ -239,6 +245,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         infoComplementar: infoComplementar || null,
         prazoPrototipoDias: paraNumeroOuNull(prazoPrototipoDias),
         complexidade: complexidade || null,
+        materialPrincipal: materialPrincipal || null,
+        processoPrincipal: processoPrincipal || null,
         itemSimilar,
         itensSimilares: itemSimilar ? itensSimilares.map((item) => item.trim()).filter(Boolean) : [],
         investimentos: itensInvestimento,
@@ -547,6 +555,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
             setInfoComplementar('');
             setPrazoPrototipoDias('');
             setComplexidade('');
+            setMaterialPrincipal('');
+            setProcessoPrincipal('');
           }}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -602,6 +612,26 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
               ...(complexidade && !['Alta', 'Média', 'Baixa'].includes(complexidade)
                 ? [{ valor: complexidade, rotulo: complexidade }]
                 : []),
+            ]}
+          />
+          <Selecao
+            rotulo="Material principal"
+            ajuda="Material predominante da peça. Junto com a família e o processo principal, é o que o app usa para achar AVs de produtos parecidos e comparar pç/h, custos e itens."
+            value={materialPrincipal}
+            onChange={(e) => setMaterialPrincipal(e.target.value)}
+            opcoes={[
+              { valor: '', rotulo: '— selecione —' },
+              ...MATERIAIS_PRINCIPAIS.map((material) => ({ valor: material, rotulo: material })),
+            ]}
+          />
+          <Selecao
+            rotulo="Processo principal"
+            ajuda="Processo de fabricação que define a peça (o mais importante da sequência). Usado para achar AVs de produtos parecidos."
+            value={processoPrincipal}
+            onChange={(e) => setProcessoPrincipal(e.target.value)}
+            opcoes={[
+              { valor: '', rotulo: '— selecione —' },
+              ...PROCESSOS_PRINCIPAIS.map((processo) => ({ valor: processo, rotulo: processo })),
             ]}
           />
         </div>

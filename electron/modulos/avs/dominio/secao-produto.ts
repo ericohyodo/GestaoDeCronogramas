@@ -40,6 +40,10 @@ export interface SecaoProduto {
   /** Códigos/descrições dos itens similares, um por linha. */
   itensSimilares: string[];
   complexidade: string | null;
+  /** Material principal da peça (lista fixa no contrato); referência para achar AVs parecidas. */
+  materialPrincipal: string | null;
+  /** Processo principal de fabricação (lista fixa no contrato); referência para achar AVs parecidas. */
+  processoPrincipal: string | null;
   atualizadoEm: Date | null;
   atualizadoPor: string | null;
 }

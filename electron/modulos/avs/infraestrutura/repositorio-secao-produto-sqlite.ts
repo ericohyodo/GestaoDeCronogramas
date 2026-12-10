@@ -44,6 +44,8 @@ interface LinhaSecaoProduto {
   item_similar: number | null;
   itens_similares: string | null;
   complexidade: string | null;
+  material_principal: string | null;
+  processo_principal: string | null;
   atualizado_em: string | null;
   atualizado_por: string | null;
 }
@@ -104,7 +106,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           descritivo_tecnico_link, desenho_2d_link, desenho_3d_link, desenho_interfaces_link,
           normas_tecnicas_link, requisitos_cliente_link, requisitos_garantia_link, escopo_tecnico,
           riscos_projeto, premissas_projeto, recursos_projeto, restricoes_projeto,
-          info_complementar, prazo_prototipo_dias, item_similar, itens_similares, complexidade, atualizado_em, atualizado_por
+          info_complementar, prazo_prototipo_dias, item_similar, itens_similares, complexidade, material_principal, processo_principal, atualizado_em, atualizado_por
         ) VALUES (
           @av_id, @descritivo_tecnico_existente, @descritivo_tecnico_disponivel, @desenho_2d_existente,
           @desenho_2d_disponivel, @desenho_3d_existente, @desenho_3d_disponivel,
@@ -115,7 +117,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           @descritivo_tecnico_link, @desenho_2d_link, @desenho_3d_link, @desenho_interfaces_link,
           @normas_tecnicas_link, @requisitos_cliente_link, @requisitos_garantia_link, @escopo_tecnico,
           @riscos_projeto, @premissas_projeto, @recursos_projeto, @restricoes_projeto,
-          @info_complementar, @prazo_prototipo_dias, @item_similar, @itens_similares, @complexidade, @atualizado_em, @atualizado_por
+          @info_complementar, @prazo_prototipo_dias, @item_similar, @itens_similares, @complexidade, @material_principal, @processo_principal, @atualizado_em, @atualizado_por
         )
         ON CONFLICT (av_id) DO UPDATE SET
           descritivo_tecnico_existente  = excluded.descritivo_tecnico_existente,
@@ -156,6 +158,8 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           item_similar         = excluded.item_similar,
           itens_similares      = excluded.itens_similares,
           complexidade         = excluded.complexidade,
+          material_principal   = excluded.material_principal,
+          processo_principal   = excluded.processo_principal,
           atualizado_em       = excluded.atualizado_em,
           atualizado_por       = excluded.atualizado_por
       `),
@@ -298,6 +302,8 @@ function paraSecaoEntidade(linha: LinhaSecaoProduto): SecaoProduto {
     itemSimilar: paraBool(linha.item_similar),
     itensSimilares: lerItensSimilares(linha.itens_similares),
     complexidade: linha.complexidade,
+    materialPrincipal: linha.material_principal,
+    processoPrincipal: linha.processo_principal,
     atualizadoEm: linha.atualizado_em ? new Date(linha.atualizado_em) : null,
     atualizadoPor: linha.atualizado_por,
   };
@@ -344,6 +350,8 @@ function paraSecaoLinha(secao: SecaoProduto): LinhaSecaoProduto {
     item_similar: paraBoolLinha(secao.itemSimilar),
     itens_similares: secao.itensSimilares.length ? JSON.stringify(secao.itensSimilares) : null,
     complexidade: secao.complexidade,
+    material_principal: secao.materialPrincipal,
+    processo_principal: secao.processoPrincipal,
     atualizado_em: secao.atualizadoEm ? secao.atualizadoEm.toISOString() : null,
     atualizado_por: secao.atualizadoPor,
   };

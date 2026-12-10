@@ -1,8 +1,14 @@
-import type { AtualizarSecaoProdutoEntrada, SecaoProdutoDTO } from '@contratos/avs.contrato';
+import {
+  type AtualizarSecaoProdutoEntrada,
+  MATERIAIS_PRINCIPAIS,
+  PROCESSOS_PRINCIPAIS,
+  type SecaoProdutoDTO,
+} from '@contratos/avs.contrato';
 import type { CasoDeUso } from '../../../../nucleo/aplicacao/caso-de-uso';
 import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
+import { ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
 import { normalizarTextoOpcional } from '../../../../nucleo/dominio/texto';
 import { juntarMateriaisEEmbalagens, montarEstrutura, paraEntradas } from '../estrutura-produto';
 import { validarDescricaoDoInvestimento, type Investimento } from '../../dominio/investimento';
@@ -27,6 +33,21 @@ function normalizarItensSimilares(itens: unknown): string[] {
     .map((item) => item.trim().slice(0, MAX_TAMANHO_ITEM_SIMILAR))
     .filter((item) => item.length > 0);
   return [...new Set(limpos)].slice(0, MAX_ITENS_SIMILARES);
+}
+
+/**
+ * Valor de uma lista fixa (material ou processo principal).
+ * @param valor texto vindo da tela (vazio = não informado)
+ * @param opcoes valores aceitos
+ * @param rotulo nome do campo para a mensagem de erro
+ * @returns o valor da lista, ou `null` quando vazio
+ * @throws ErroDeValidacao quando o valor não está na lista
+ */
+function opcaoDaLista(valor: string | null | undefined, opcoes: readonly string[], rotulo: string): string | null {
+  const texto = normalizarTextoOpcional(valor);
+  if (texto === null) return null;
+  if (!opcoes.includes(texto)) throw new ErroDeValidacao(`${rotulo} "${texto}" não está na lista.`);
+  return texto;
 }
 
 export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrada, SecaoProdutoDTO> {
@@ -99,6 +120,8 @@ export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrad
         itemSimilar: entrada.itemSimilar ?? null,
         itensSimilares: entrada.itemSimilar ? normalizarItensSimilares(entrada.itensSimilares) : [],
         complexidade: normalizarTextoOpcional(entrada.complexidade),
+        materialPrincipal: opcaoDaLista(entrada.materialPrincipal, MATERIAIS_PRINCIPAIS, 'O material principal'),
+        processoPrincipal: opcaoDaLista(entrada.processoPrincipal, PROCESSOS_PRINCIPAIS, 'O processo principal'),
         atualizadoEm: agora,
         atualizadoPor: usuario.id,
       },

@@ -67,6 +67,7 @@ import { migracao0065 } from './0065-email-por-segmento';
 import { migracao0066 } from './0066-pcp-eficiencia-layout-alertas';
 import { migracao0067 } from './0067-eficiencia-padrao';
 import { migracao0068 } from './0068-aceite-desenho-cliente';
+import { migracao0069 } from './0069-av-material-processo-principal';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -137,4 +138,5 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0066,
   migracao0067,
   migracao0068,
+  migracao0069,
 ];

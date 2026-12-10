@@ -400,6 +400,33 @@ export interface NoEstruturaEntrada {
 
 // --- Eng. Produto ---
 
+/** Material principal da peça (Eng. Produto): ajuda a achar AVs de produtos parecidos. */
+export const MATERIAIS_PRINCIPAIS = [
+  'Aço carbono',
+  'Aço inox',
+  'Alumínio',
+  'Latão/Cobre',
+  'Ferro fundido',
+  'Zamac',
+  'Plástico',
+  'Outros',
+] as const;
+export type MaterialPrincipalDTO = (typeof MATERIAIS_PRINCIPAIS)[number];
+
+/** Processo principal de fabricação da peça (Eng. Produto): ajuda a achar AVs de produtos parecidos. */
+export const PROCESSOS_PRINCIPAIS = [
+  'Estampagem',
+  'Repuxo/Embutimento',
+  'Usinagem',
+  'Conformação de tubo',
+  'Soldagem',
+  'Fundição',
+  'Injeção plástica',
+  'Montagem',
+  'Outros',
+] as const;
+export type ProcessoPrincipalDTO = (typeof PROCESSOS_PRINCIPAIS)[number];
+
 export interface SecaoProdutoDTO {
   descritivoTecnicoExistente: boolean | null;
   descritivoTecnicoDisponivel: boolean | null;
@@ -443,6 +470,10 @@ export interface SecaoProdutoDTO {
   itensSimilares: string[];
   /** Alta, Média ou Baixa (avaliada pela Engenharia de Produto). */
   complexidade: string | null;
+  /** Um de `MATERIAIS_PRINCIPAIS` (ou `null`). */
+  materialPrincipal: string | null;
+  /** Um de `PROCESSOS_PRINCIPAIS` (ou `null`). */
+  processoPrincipal: string | null;
   /** Estrutura do produto em árvore, em lista plana com o pai antes dos filhos. */
   estrutura: NoEstruturaDTO[];
   investimentos: InvestimentoDTO[];
@@ -493,6 +524,8 @@ export interface AtualizarSecaoProdutoEntrada {
   itemSimilar?: boolean | null;
   itensSimilares?: string[];
   complexidade?: string | null;
+  materialPrincipal?: string | null;
+  processoPrincipal?: string | null;
   estrutura: NoEstruturaEntrada[];
   investimentos: InvestimentoEntrada[];
 }

@@ -105,6 +105,8 @@ export function paraSecaoProdutoDTO(dados: DadosSecaoProduto | null, versao: num
       itemSimilar: null,
       itensSimilares: [],
       complexidade: null,
+      materialPrincipal: null,
+      processoPrincipal: null,
       estrutura: [],
       investimentos: [],
       atualizadoEm: null,
@@ -152,6 +154,8 @@ export function paraSecaoProdutoDTO(dados: DadosSecaoProduto | null, versao: num
     itemSimilar: secao.itemSimilar,
     itensSimilares: secao.itensSimilares,
     complexidade: secao.complexidade,
+    materialPrincipal: secao.materialPrincipal,
+    processoPrincipal: secao.processoPrincipal,
     estrutura: dados.estrutura.map((no) => ({
       id: no.id,
       paiId: no.paiId,

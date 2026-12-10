@@ -146,6 +146,31 @@ describe('PCP e complexidade', () => {
     expect((await obterProduto.executar(avId)).complexidade).toBe('Alta');
   });
 
+  it('guarda material e processo principal na seção da Eng. Produto', async () => {
+    await salvarProduto.executar({
+      avId,
+      materialPrincipal: 'Aço inox',
+      processoPrincipal: 'Estampagem',
+      estrutura: [],
+      investimentos: [],
+    });
+    const lida = await obterProduto.executar(avId);
+    expect([lida.materialPrincipal, lida.processoPrincipal]).toEqual(['Aço inox', 'Estampagem']);
+
+    await salvarProduto.executar({ avId, estrutura: [], investimentos: [] });
+    const vazia = await obterProduto.executar(avId);
+    expect([vazia.materialPrincipal, vazia.processoPrincipal]).toEqual([null, null]);
+  });
+
+  it('recusa material ou processo principal fora das listas', async () => {
+    await expect(
+      salvarProduto.executar({ avId, materialPrincipal: 'Ouro', estrutura: [], investimentos: [] }),
+    ).rejects.toThrow(/material principal/i);
+    await expect(
+      salvarProduto.executar({ avId, processoPrincipal: 'Mágica', estrutura: [], investimentos: [] }),
+    ).rejects.toThrow(/processo principal/i);
+  });
+
   it('grava a estrutura do produto em árvore e barra combinações inválidas', async () => {
     await salvarProduto.executar({
       avId,

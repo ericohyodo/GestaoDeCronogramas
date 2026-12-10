@@ -313,6 +313,9 @@ const esquemaSalvarSecaoProduto = z.object({
   itemSimilar: z.boolean().nullish(),
   itensSimilares: z.array(z.string().max(200)).max(50).optional(),
   complexidade: z.string().nullish(),
+  // A lista é conferida no caso de uso (mensagem em português para a tela).
+  materialPrincipal: z.string().max(100).nullish(),
+  processoPrincipal: z.string().max(100).nullish(),
   estrutura: z.array(esquemaNoEstrutura).max(500),
   investimentos: z.array(esquemaInvestimento),
 });
