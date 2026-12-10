@@ -90,4 +90,13 @@ describe('verificarCusto', () => {
     });
     expect(regras(verificarCusto(ctx)).filter((r) => ['C3', 'C4', 'C5'].includes(r))).toEqual([]);
   });
+
+  it('C1: incluir outra matéria-prima no custo não muda a assinatura do C1 que falta', () => {
+    const estrutura = produto([no('materia_prima', 'Chapa inox'), no('materia_prima', 'Tubo 1"')]);
+    const antes = verificarCusto(contexto({ produto: estrutura, custo: custo([]) })).find((a) => a.regra === 'C1' && a.alvo === 'Tubo 1"');
+    const depois = verificarCusto(contexto({ produto: estrutura, custo: custo([material('Chapa inox')]) })).find(
+      (a) => a.regra === 'C1' && a.alvo === 'Tubo 1"',
+    );
+    expect(depois?.assinatura).toBe(antes?.assinatura);
+  });
 });

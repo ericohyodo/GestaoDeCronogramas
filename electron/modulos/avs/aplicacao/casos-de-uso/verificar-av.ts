@@ -8,6 +8,7 @@ import type {
 } from '@contratos/avs.contrato';
 import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { RepositorioConfigCapacidade } from '../../dominio/capacidade';
+import type { Semelhanca } from '../../dominio/similaridade';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { RepositorioSecaoCusto } from '../../dominio/repositorio-secao-custo';
 import type { RepositorioSecaoProcesso } from '../../dominio/repositorio-secao-processo';
@@ -68,14 +69,13 @@ export class VerificarAv {
       this.deps.custo.obter(av.id),
       this.deps.capacidade.obter(),
       this.deps.verificacoes.obterConfig(),
-      this.deps.similares.executar(av.id, LIMITE_DE_SIMILARES),
+      // Sem corte: as vagas de referência ficam com as similares que têm a seção (ver referenciasComDados).
+      this.deps.similares.executar(av.id, Number.POSITIVE_INFINITY),
     ]);
 
     const referencias = {} as Record<SecaoVerificada, Referencia[]>;
     for (const secao of SECOES) {
-      referencias[secao] = secoes.includes(secao)
-        ? await Promise.all(similares.porSecao[secao].map((s) => this.referencia(s.avId, s.numero, secao)))
-        : [];
+      referencias[secao] = secoes.includes(secao) ? await this.referenciasComDados(similares.porSecao[secao], secao) : [];
     }
 
     let safer: Map<string, MaquinaNoSafer> | null = this.deps.safer ? new Map() : null;
@@ -135,6 +135,20 @@ export class VerificarAv {
   }
 
   /** Carrega da similar só a seção comparada (as regras não leem as outras). */
+  /**
+   * As melhores similares (na ordem do ranking) que têm a seção gravada, até o limite. Sem isto, AVPs e AVs
+   * antigas sem a seção ocupariam as vagas e o painel contaria referências que nenhuma regra usa.
+   */
+  private async referenciasComDados(candidatas: readonly Semelhanca[], secao: SecaoVerificada): Promise<Referencia[]> {
+    const referencias: Referencia[] = [];
+    for (const candidata of candidatas) {
+      if (referencias.length >= LIMITE_DE_SIMILARES) break;
+      const referencia = await this.referencia(candidata.avId, candidata.numero, secao);
+      if (referencia[secao] !== null) referencias.push(referencia);
+    }
+    return referencias;
+  }
+
   private async referencia(avId: string, numero: string, secao: SecaoVerificada): Promise<Referencia> {
     const ref: Referencia = { numero, produto: null, processo: null, pcp: null, custo: null };
     if (secao === 'produto') ref.produto = await this.deps.produto.obter(avId);

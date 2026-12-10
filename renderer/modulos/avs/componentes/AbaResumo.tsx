@@ -46,14 +46,7 @@ interface Dados {
 const somar = (valores: (number | null | undefined)[]) => valores.reduce<number>((total, v) => total + (v ?? 0), 0);
 const somarInvestimentos = (itens: InvestimentoDTO[]) => somar(itens.map((item) => item.valor));
 
-export function AbaResumo({
-  av,
-  aoContarJustificados,
-}: {
-  av: AvDetalheDTO;
-  /** Repassado ao bloco "Alertas justificados" (contador do Histórico). */
-  aoContarJustificados?: (total: number) => void;
-}) {
+export function AbaResumo({ av }: { av: AvDetalheDTO }) {
   const finalizar = useAvsStore((estado) => estado.finalizarECriarPreSd);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -134,7 +127,7 @@ export function AbaResumo({
         </ul>
       </SecaoAv>
 
-      <AlertasJustificados avId={av.id} aoContar={aoContarJustificados} />
+      <AlertasJustificados avId={av.id} etapaNumero={av.etapaAtual.numero} />
 
       <SecaoAv tom="verde" className="flex flex-col gap-4 p-5">
         <TituloSecao>Valores consolidados</TituloSecao>

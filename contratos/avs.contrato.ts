@@ -1150,3 +1150,21 @@ export interface ConfigVerificacaoDTO {
   /** % das similares que precisam ter um item para a falta dele virar alerta (padrão 60). */
   presencaMinimaPct: number;
 }
+
+/** Limite da chave de um alerta no canal de justificativa (chaves maiores viram hash). */
+export const TAMANHO_MAXIMO_CHAVE_ALERTA = 300;
+/** Limite da assinatura de um alerta no canal de justificativa (assinaturas maiores viram hash). */
+export const TAMANHO_MAXIMO_ASSINATURA_ALERTA = 2000;
+
+/** Uma justificativa gravada (registro do Resumo): vale como histórico mesmo se o alerta não aparecer mais. */
+export interface AlertaJustificadoDTO {
+  chave: string;
+  secao: SecaoVerificadaDTO;
+  /** Texto do alerta quando foi justificado. */
+  mensagem: string;
+  motivo: string;
+  /** Nome de quem justificou; `null` se o usuário não está mais ativo. */
+  por: string | null;
+  /** Instante ISO. */
+  em: string;
+}

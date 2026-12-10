@@ -1,4 +1,6 @@
+import { TAMANHO_MAXIMO_ASSINATURA_ALERTA, TAMANHO_MAXIMO_CHAVE_ALERTA } from '@contratos/avs.contrato';
 import { describe, expect, it } from 'vitest';
+import { assinar } from '../../../electron/modulos/avs/aplicacao/verificacoes/tipos';
 import { verificarProcesso } from '../../../electron/modulos/avs/aplicacao/verificacoes/processo';
 import {
   contexto,
@@ -146,5 +148,31 @@ describe('verificarProcesso', () => {
     expect(a?.assinatura).toBe(b?.assinatura);
     expect(c?.chave).toBe(a?.chave);
     expect(c?.assinatura).not.toBe(a?.assinatura);
+  });
+
+  it('P3: incluir outra máquina na sequência não muda a assinatura do P3', () => {
+    const antes = contexto({ referencias: TRES_SIMILARES, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 })]) });
+    const depois = contexto({
+      referencias: TRES_SIMILARES,
+      processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 }), operacao('Polir', 'Politriz')]),
+    });
+    const p3 = (ctx: typeof antes) => verificarProcesso(ctx).find((a) => a.chave === 'P3:lavadora')?.assinatura;
+    expect(p3(depois)).toBeDefined();
+    expect(p3(depois)).toBe(p3(antes));
+  });
+
+  it('chave e assinatura cabem nos limites do canal de justificativa mesmo com nomes longos', () => {
+    const longo = (letra: string, n: number) => letra.repeat(n);
+    const ctx = contexto({
+      processo: processo([operacao(longo('a', 200), null, { bloco: `desc:${longo('B', 120)}` })]),
+    });
+    const alertas = verificarProcesso(ctx);
+    expect(alertas.length).toBeGreaterThan(0);
+    for (const alerta of alertas) {
+      expect(alerta.chave.length).toBeLessThanOrEqual(TAMANHO_MAXIMO_CHAVE_ALERTA);
+      expect(alerta.assinatura.length).toBeLessThanOrEqual(TAMANHO_MAXIMO_ASSINATURA_ALERTA);
+    }
+    expect(assinar({ texto: longo('x', 5000) }).length).toBeLessThanOrEqual(TAMANHO_MAXIMO_ASSINATURA_ALERTA);
+    expect(assinar({ texto: longo('x', 5000) })).not.toBe(assinar({ texto: longo('y', 5000) }));
   });
 });

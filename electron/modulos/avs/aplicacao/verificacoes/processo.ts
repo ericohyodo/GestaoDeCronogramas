@@ -159,7 +159,7 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
         `"${nome}" aparece em ${numeros.length} de ${referencias.length} AVs similares (${numeros.join(', ')}) e não está na sequência.`,
         nome,
         numeros,
-        { maquinas: [...daAv.keys()].sort().join(',') },
+        { ausente: true },
       );
     }
 

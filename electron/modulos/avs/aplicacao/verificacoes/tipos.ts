@@ -1,4 +1,5 @@
 /** Tipos e utilitários das verificações por regra das AVs (versão 0.16.0). */
+import { TAMANHO_MAXIMO_ASSINATURA_ALERTA, TAMANHO_MAXIMO_CHAVE_ALERTA } from '@contratos/avs.contrato';
 import { normalizarNome, type OperacaoDeReferencia, type ParametrosCapacidade } from '@contratos/capacidade-pcp';
 import type { NoEstrutura } from '../../dominio/estrutura-produto';
 import type { Operacao } from '../../dominio/operacao';
@@ -69,11 +70,33 @@ export interface ContextoDeVerificacao {
  */
 export function assinar(valores: Record<string, unknown>): string {
   const arredondar = (valor: unknown) => (typeof valor === 'number' ? Math.round(valor * 100) / 100 : (valor ?? null));
-  return JSON.stringify(
+  const texto = JSON.stringify(
     Object.keys(valores)
       .sort()
       .map((chave) => [chave, arredondar(valores[chave])]),
   );
+  return texto.length <= TAMANHO_MAXIMO_ASSINATURA_ALERTA ? texto : `h:${resumo(texto)}`;
+}
+
+/**
+ * Resumo estável de um texto longo (4 passadas do cyrb53, cerca de 200 bits em hexadecimal). Não é criptográfico:
+ * só identifica o alerta dentro da AV, para chaves e assinaturas longas caberem nos limites do canal.
+ * (A camada de aplicação não pode importar `node:crypto`.)
+ */
+function resumo(texto: string): string {
+  const cyrb53 = (semente: number): string => {
+    let h1 = 0xdeadbeef ^ semente;
+    let h2 = 0x41c6ce57 ^ semente;
+    for (let i = 0; i < texto.length; i++) {
+      const c = texto.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
+  };
+  return [1, 2, 3, 4].map(cyrb53).join('');
 }
 
 /**
@@ -142,7 +165,8 @@ export class ColecaoDeAlertas {
     referencias: string[],
     valores: Record<string, unknown>,
   ): void {
-    const chave = `${regra}:${alvoDaChave}`;
+    const completa = `${regra}:${alvoDaChave}`;
+    const chave = completa.length <= TAMANHO_MAXIMO_CHAVE_ALERTA ? completa : `${regra}:#${resumo(alvoDaChave)}`;
     if (this.alertas.has(chave)) return;
     this.alertas.set(chave, { chave, secao: this.secao, regra, gravidade, mensagem, alvo, referencias, assinatura: assinar(valores) });
   }

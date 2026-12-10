@@ -54,7 +54,8 @@ export function verificarPcp(ctx: ContextoDeVerificacao): Alerta[] {
         `A operação "${rotulo(op.descricao, op.maquina)}" da Eng. Processo não tem carga no PCP.`,
         rotulo(op.descricao, op.maquina),
         [],
-        { cargas: [...chavesDoPcp].sort().join(',') },
+        // Alerta de ausência: a assinatura não depende das outras cargas (justificar uma não cai ao lançar outra).
+        { ausente: true },
       );
     }
   }

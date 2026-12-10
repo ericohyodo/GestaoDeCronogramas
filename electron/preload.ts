@@ -147,6 +147,7 @@ const api: ApiDesktop = {
     obterEficienciasSafer: (maquinas) => invocar(CANAIS.avs.obterEficienciasSafer, maquinas),
     verificar: (entrada) => invocar(CANAIS.avs.verificar, entrada),
     justificarAlertas: (entrada) => invocar(CANAIS.avs.justificarAlertas, entrada),
+    listarAlertasJustificados: (avId) => invocar(CANAIS.avs.listarAlertasJustificados, avId),
     obterConfigVerificacao: () => invocar(CANAIS.avs.obterConfigVerificacao),
     salvarConfigVerificacao: (entrada) => invocar(CANAIS.avs.salvarConfigVerificacao, entrada),
     abrirCaminho: (caminho) => invocar(CANAIS.avs.abrirCaminho, caminho),

@@ -16,11 +16,13 @@ import {
   SECOES_VERIFICADAS,
 } from '@contratos/avs.contrato';
 import { CANAIS } from '@contratos/canais';
+import { TAMANHO_MAXIMO_ASSINATURA_ALERTA, TAMANHO_MAXIMO_CHAVE_ALERTA } from '@contratos/avs.contrato';
 import { esquemaId, esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
 import type { AbrirCaminho } from '../aplicacao/casos-de-uso/abrir-caminho';
 import type { VerificarAv } from '../aplicacao/casos-de-uso/verificar-av';
 import type { JustificarAlertas } from '../aplicacao/casos-de-uso/justificar-alertas';
+import type { ListarAlertasJustificados } from '../aplicacao/casos-de-uso/listar-alertas-justificados';
 import type {
   ObterConfigVerificacao,
   SalvarConfigVerificacao,
@@ -144,6 +146,7 @@ export interface CasosDeUsoAvs {
   obterEficienciasSafer: ObterEficienciasDasMaquinas;
   verificar: Pick<VerificarAv, 'executar'>;
   justificarAlertas: Pick<JustificarAlertas, 'executar'>;
+  listarAlertasJustificados: Pick<ListarAlertasJustificados, 'executar'>;
   obterConfigVerificacao: ObterConfigVerificacao;
   salvarConfigVerificacao: SalvarConfigVerificacao;
   abrirCaminho: AbrirCaminho;
@@ -571,11 +574,18 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
     z.object({
       avId: z.string().min(1).max(64),
       itens: z
-        .array(z.object({ chave: z.string().min(1).max(300), assinatura: z.string().min(1).max(2000), motivo: z.string().max(500) }))
+        .array(z.object({
+            chave: z.string().min(1).max(TAMANHO_MAXIMO_CHAVE_ALERTA),
+            assinatura: z.string().min(1).max(TAMANHO_MAXIMO_ASSINATURA_ALERTA),
+            motivo: z.string().max(500),
+          }),)
         .min(1)
         .max(100),
     }),
     (entrada) => casos.justificarAlertas.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.listarAlertasJustificados, 'leitura', z.string().min(1).max(64), (avId) =>
+    casos.listarAlertasJustificados.executar(avId),
   );
   ipc.registrar(CANAIS.avs.obterConfigVerificacao, 'leitura', esquemaSemEntrada, () => casos.obterConfigVerificacao.executar());
   ipc.registrar(

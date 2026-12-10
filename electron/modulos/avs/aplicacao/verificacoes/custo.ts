@@ -71,7 +71,7 @@ export function verificarCusto(ctx: ContextoDeVerificacao): Alerta[] {
     );
     if (!achou) {
       alertas.adicionar('C1', 'atencao', chaveDoNo(no), `A matéria-prima "${no.descricao}" da Estrutura não tem linha no custo.`, no.descricao, [], {
-        materiais: materiasPrimas.map(identidade).sort().join(','),
+        ausente: true,
       });
     }
   }

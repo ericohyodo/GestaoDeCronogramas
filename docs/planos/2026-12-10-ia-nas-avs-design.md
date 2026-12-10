@@ -51,8 +51,12 @@ A outra implementação mudou partes que este plano usa. Os ajustes já estão a
 - **Trava no servidor sem SAFER:** o avanço roda em transação (`BEGIN IMMEDIATE`) no banco da rede, e o SAFER leva
   segundos. Por isso a trava do servidor não consulta o SAFER: P1b e P2 de atenção são cobradas pela verificação da
   tela antes de liberar. Geradores de exemplo e o declínio não passam pela trava.
-- Os similares de cada seção só contam AVs que já passaram da etapa dessa seção; a justificativa vale para a
-  chave e a assinatura (valores da própria AV).
+- Os similares de cada seção só contam AVs que já passaram da etapa dessa seção **e têm a seção gravada** (AVPs e
+  AVs antigas sem a seção não ocupam vaga); a justificativa vale para a chave e a assinatura (valores da própria AV).
+- Alertas de ausência (K1, C1, P3) têm assinatura fixa: lançar outra carga, material ou máquina não derruba a
+  justificativa. Chaves e assinaturas longas viram um resumo (hash) para caber no canal de justificativa.
+- **Migração 0071** passou a ser o registro das justificativas (seção e texto do alerta), lido pelo Resumo e pelo
+  Histórico sem rodar as regras. O registro de uso da IA (0.17.0) passa para a **0072**.
 
 ## Objetivos, não objetivos e antiobjetivos
 

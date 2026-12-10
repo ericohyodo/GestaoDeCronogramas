@@ -77,8 +77,6 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   // Alertas de atenção sem justificativa da aba ativa; `null` = modal fechado.
   const [alertasAbertos, setAlertasAbertos] = useState<AlertaDTO[] | null>(null);
   const [erroAlertas, setErroAlertas] = useState<string | null>(null);
-  // Alertas justificados (contados pelo Resumo); `null` enquanto o Resumo não verificou a AV.
-  const [justificados, setJustificados] = useState<number | null>(null);
 
   // A aba aberta se registra aqui: é ela quem sabe se há edição pendente e como gravá-la.
   const abaRegistrada = useRef<RegistroDaAba | null>(null);
@@ -160,9 +158,12 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
       setAlertasAbertos(null);
       await avancarConferindoAlertas();
     } catch (falha) {
-      // "O alerta mudou" ou outro erro: mostra no modal e atualiza a lista (motivos de alertas iguais ficam).
-      setErroAlertas(mensagemDeErro(falha));
-      await abrirAlertasSeHouver().catch(() => undefined);
+      // "O alerta mudou": mostra no modal com a lista atualizada. Outro erro (proposta sem aprovação, conflito,
+      // rede) com tudo justificado: o modal fecha, então a mensagem vai para a área de erro da AV.
+      const mensagem = mensagemDeErro(falha);
+      const reaberto = await abrirAlertasSeHouver().catch(() => false);
+      if (reaberto) setErroAlertas(mensagem);
+      else setErroAvanco(mensagem);
     } finally {
       setOperando(null);
     }
@@ -349,7 +350,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                   {abaAtiva === 'processo' && <AbaProcessoPortfolio av={av} />}
                   {abaAtiva === 'pcp' && <AbaPcpPortfolio av={av} />}
                   {abaAtiva === 'custo' && <AbaCustoPortfolio av={av} />}
-                  {abaAtiva === 'resumo' && <AbaResumoPortfolio av={av} aoContarJustificados={setJustificados} />}
+                  {abaAtiva === 'resumo' && <AbaResumoPortfolio av={av} />}
                 </>
               ) : (
                 <>
@@ -358,7 +359,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                   {abaAtiva === 'processo' && <AbaEngProcesso av={av} />}
                   {abaAtiva === 'pcp' && <AbaPcp av={av} />}
                   {abaAtiva === 'custo' && <AbaMapaCusto av={av} />}
-                  {abaAtiva === 'resumo' && <AbaResumo av={av} aoContarJustificados={setJustificados} />}
+                  {abaAtiva === 'resumo' && <AbaResumo av={av} />}
                 </>
               )}
 
@@ -393,7 +394,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
             </div>
             <HistoricoPanel
               avId={av.id}
-              alertasJustificados={justificados}
+              etapaNumero={etapa.numero}
               aoVerAlertas={() => selecionarAba('resumo')}
             />
           </div>

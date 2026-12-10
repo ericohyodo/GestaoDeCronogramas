@@ -7,6 +7,9 @@ export interface JustificativaSalva {
   /** Impressão dos valores medidos quando o alerta foi justificado. */
   assinatura: string;
   motivo: string;
+  /** Seção e texto do alerta quando foi justificado (registro para o Resumo); `null` em linhas antigas. */
+  secao?: string | null;
+  mensagem?: string | null;
   usuarioId: string | null;
   justificadoEm: Date;
 }

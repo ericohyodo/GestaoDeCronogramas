@@ -57,7 +57,15 @@ export class JustificarAlertas implements CasoDeUso<JustificarAlertasEntrada, Ve
     const agora = this.relogio.agora();
     await this.verificacoes.salvarJustificativas(
       av.id,
-      itens.map(({ alerta, motivo }) => ({ chave: alerta.chave, assinatura: alerta.assinatura, motivo, usuarioId, justificadoEm: agora })),
+      itens.map(({ alerta, motivo }) => ({
+        chave: alerta.chave,
+        assinatura: alerta.assinatura,
+        motivo,
+        secao: alerta.secao,
+        mensagem: alerta.mensagem,
+        usuarioId,
+        justificadoEm: agora,
+      })),
     );
     return this.verificar.executar({ avId: av.id });
   }

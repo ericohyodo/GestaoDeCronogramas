@@ -36,14 +36,7 @@ interface Dados {
  * Resumo da AV de portfólio para a cotação: item, conclusões das áreas, capacidade (turnos) e custo por
  * peça. Na Proposta Enviada, o Comercial conclui a AV (não há SD).
  */
-export function AbaResumoPortfolio({
-  av,
-  aoContarJustificados,
-}: {
-  av: AvDetalheDTO;
-  /** Repassado ao bloco "Alertas justificados" (contador do Histórico). */
-  aoContarJustificados?: (total: number) => void;
-}) {
+export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
   const carregarUm = useAvsStore((estado) => estado.carregarUm);
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -79,7 +72,7 @@ export function AbaResumoPortfolio({
 
   return (
     <div className="flex flex-col gap-5">
-      <AlertasJustificados avId={av.id} aoContar={aoContarJustificados} />
+      <AlertasJustificados avId={av.id} etapaNumero={av.etapaAtual.numero} />
       <PainelVidro className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
         {item && <CartaoDoItem item={item} />}
         <div className="flex flex-col gap-2">

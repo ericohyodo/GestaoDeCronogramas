@@ -101,6 +101,18 @@ describe('VerificarAv', () => {
     expect(resultado.saferDisponivel).toBe(true);
   });
 
+  it('similar sem a seção não ocupa vaga de referência', async () => {
+    // 5 AVs mais parecidas (mesma família e descrição) que nunca tiveram Eng. Processo (ex.: AVPs).
+    for (let i = 0; i < 5; i++) {
+      criarAv(`vazia${i}`, 20 + i, 11, 'Venturi');
+      db.prepare('UPDATE av SET descricao = ? WHERE id = ?').run('Descalvo', `vazia${i}`);
+    }
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+    const resultado = await verificar.executar({ avId: 'alvo', secao: 'processo' });
+    expect(resultado.referenciasPorSecao.processo).toBe(3);
+    expect(resultado.alertas.map((a) => a.regra)).toContain('P1a');
+  });
+
   it('AV sem similares: nenhum alerta estatístico e referenciasPorSecao.processo = 0', async () => {
     await gravarProcesso('sozinha', [operacao('Estampar', 'PR-004', { pecasHora: 9999 })]);
     const resultado = await verificar.executar({ avId: 'sozinha' });

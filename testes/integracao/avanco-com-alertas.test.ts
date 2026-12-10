@@ -6,6 +6,7 @@ import { AvancarEtapa } from '../../electron/modulos/avs/aplicacao/casos-de-uso/
 import { BuscarAvsSimilares } from '../../electron/modulos/avs/aplicacao/casos-de-uso/avs-similares';
 import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
 import { JustificarAlertas } from '../../electron/modulos/avs/aplicacao/casos-de-uso/justificar-alertas';
+import { ListarAlertasJustificados } from '../../electron/modulos/avs/aplicacao/casos-de-uso/listar-alertas-justificados';
 import { type DependenciasVerificarAv, VerificarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/verificar-av';
 import type { ConsultaDeUsuarios, UsuarioAtualAv } from '../../electron/modulos/avs/aplicacao/portas';
 import { ErroSemPermissaoNaArea } from '../../electron/modulos/avs/dominio/erros-av';
@@ -54,6 +55,7 @@ describe('avanço com alertas', () => {
   let safer: SaferFalso;
   let verificar: VerificarAv;
   let justificar: JustificarAlertas;
+  let listar: ListarAlertasJustificados;
   let avancar: AvancarEtapa;
   let montarAvanco: (verificador: Pick<VerificarAv, 'abertosQueBloqueiam'> | null) => AvancarEtapa;
 
@@ -130,6 +132,7 @@ describe('avanço com alertas', () => {
     // A trava roda dentro da transação do avanço: sem SAFER (como na composição).
     const trava = new VerificarAv({ ...deps, safer: null });
     justificar = new JustificarAlertas(avs, verificar, verificacoes, autorizacao, relogio);
+    listar = new ListarAlertasJustificados(avs, verificacoes, consulta);
     montarAvanco = (verificador) =>
       new AvancarEtapa(avs, historico, autorizacao, relogio, ids, consulta, undefined, undefined, undefined, null, verificador);
     avancar = montarAvanco(trava);
@@ -167,6 +170,17 @@ describe('avanço com alertas', () => {
     await justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: 'Peça menor' }] });
     await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 400 })]);
     await expect(avancar.executar({ avId })).rejects.toMatchObject({ codigo: 'ALERTAS_SEM_JUSTIFICATIVA' });
+  });
+
+  it('o registro guarda seção, mensagem, motivo, quem e quando, mesmo depois de o alerta sumir', async () => {
+    await levarAte(3);
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+    const p1a = await alertaAberto('P1a');
+    await justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: 'Peça menor' }] });
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 120 })]);
+    expect(await listar.executar(avId)).toEqual([
+      { chave: p1a.chave, secao: 'processo', mensagem: p1a.mensagem, motivo: 'Peça menor', por: 'Admin', em: '2026-12-10T12:00:00.000Z' },
+    ]);
   });
 
   it('alerta info não trava', async () => {

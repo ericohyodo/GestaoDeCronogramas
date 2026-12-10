@@ -28,7 +28,8 @@
   depois, a justificativa deixa de valer e o alerta volta. Alertas informativos nunca travam. O servidor
   também trava o avanço (o que depende do SAFER é cobrado na tela, antes de liberar).
 - **Resumo e Histórico:** o Resumo ganha o bloco "Alertas justificados" (seção, alerta, motivo, quem e
-  quando); o Histórico mostra quantos são, com atalho para o Resumo.
+  quando); o Histórico mostra quantos são, com atalho para o Resumo. É um registro: a justificativa continua
+  listada mesmo que o alerta deixe de aparecer depois (valor corrigido, tolerância alterada). Migração 0071.
 - **Tolerâncias nas Configurações** (só administrador): faixa de pç/h (40%), diferença de eficiência
   (10 p.p.), faixa de material e taxas (25%), faixa do custo por peça (50%), mínimo de AVs parecidas (3) e
   presença nas parecidas (60%), com "Restaurar padrões". Migração 0070 (tolerâncias e justificativas).

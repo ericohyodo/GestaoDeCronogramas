@@ -85,4 +85,13 @@ describe('verificarPcp', () => {
     expect(regras(verificarPcp(ctx))).not.toContain('K4');
     expect(regras(verificarPcp(semCarga))).not.toContain('K1');
   });
+
+  it('K1: lançar a carga de outra operação não muda a assinatura do K1 que falta', () => {
+    const ops = processo([operacao('Estampar', 'PR-004'), operacao('Lavar', 'Lavadora')]);
+    const antes = verificarPcp(contexto({ processo: ops, pcp: pcp([]) })).find((a) => a.chave === 'K1:lavar|lavadora');
+    const depois = verificarPcp(contexto({ processo: ops, pcp: pcp([carga('Estampar', 'PR-004')]) })).find(
+      (a) => a.chave === 'K1:lavar|lavadora',
+    );
+    expect(depois?.assinatura).toBe(antes?.assinatura);
+  });
 });

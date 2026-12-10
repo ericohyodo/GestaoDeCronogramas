@@ -39,6 +39,7 @@ import type {
 } from './sds.contrato';
 import type {
   AnexoAvDTO,
+  AlertaJustificadoDTO,
   ConfigVerificacaoDTO,
   JustificarAlertasEntrada,
   VerificacaoAvDTO,
@@ -342,6 +343,8 @@ export interface ApiDesktop {
     verificar(entrada: VerificarAvEntrada): Promise<Resultado<VerificacaoAvDTO>>;
     /** Registra o motivo para seguir com alertas de atenção (exige editar a área); devolve a verificação nova. */
     justificarAlertas(entrada: JustificarAlertasEntrada): Promise<Resultado<VerificacaoAvDTO>>;
+    /** Registro das justificativas gravadas (Resumo e Histórico); não roda as regras. */
+    listarAlertasJustificados(avId: string): Promise<Resultado<AlertaJustificadoDTO[]>>;
     /** Tolerâncias das verificações por regra. */
     obterConfigVerificacao(): Promise<Resultado<ConfigVerificacaoDTO>>;
     /** Só administrador. */

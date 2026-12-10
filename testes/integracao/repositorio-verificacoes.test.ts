@@ -47,9 +47,11 @@ describe('repositório das verificações', () => {
   it('justificar de novo a mesma chave substitui assinatura e motivo', async () => {
     const em = new Date('2026-12-10T12:00:00Z');
     await repositorio.salvarJustificativas('av1', [{ chave: 'K4:pr-004', assinatura: 'a1', motivo: 'Turno extra aprovado', usuarioId: 'u1', justificadoEm: em }]);
-    await repositorio.salvarJustificativas('av1', [{ chave: 'K4:pr-004', assinatura: 'a2', motivo: 'Compra de prensa aprovada', usuarioId: 'u1', justificadoEm: em }]);
+    await repositorio.salvarJustificativas('av1', [
+      { chave: 'K4:pr-004', assinatura: 'a2', motivo: 'Compra de prensa aprovada', secao: 'pcp', mensagem: 'Estouro', usuarioId: 'u1', justificadoEm: em },
+    ]);
     expect(await repositorio.listarJustificativas('av1')).toEqual([
-      { chave: 'K4:pr-004', assinatura: 'a2', motivo: 'Compra de prensa aprovada', usuarioId: 'u1', justificadoEm: em },
+      { chave: 'K4:pr-004', assinatura: 'a2', motivo: 'Compra de prensa aprovada', secao: 'pcp', mensagem: 'Estouro', usuarioId: 'u1', justificadoEm: em },
     ]);
   });
 
