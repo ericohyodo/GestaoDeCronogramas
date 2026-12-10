@@ -1,3 +1,4 @@
+import type { PerfilDeSimilaridade } from '../dominio/similaridade';
 import type { PadraoDaArea } from './equipe-padrao';
 import type { PerfilDTO } from '@contratos/sessao.contrato';
 import type { SdDTO } from '@contratos/sds.contrato';
@@ -105,4 +106,9 @@ export type ParametroDeConsulta = string | number | null;
  */
 export interface ConsultaAccess {
   consultar(arquivo: string, sql: string, parametros?: readonly ParametroDeConsulta[]): Promise<Record<string, unknown>[]>;
+}
+
+/** Perfis de todas as AVs para a busca de similares (uma consulta só: com menos de 100 AVs, cabe em memória). */
+export interface ConsultaDeSimilaridade {
+  listarPerfis(): Promise<PerfilDeSimilaridade[]>;
 }

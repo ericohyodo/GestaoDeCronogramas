@@ -251,7 +251,8 @@ function paraBoolLinha(valor: boolean | null | undefined): number | null {
 }
 
 /** Lê a lista JSON de itens similares; conteúdo inválido vira lista vazia (não derruba a tela). */
-function lerItensSimilares(valor: string | null): string[] {
+/** Lê a lista JSON de itens similares; texto inválido vira lista vazia. */
+export function lerItensSimilares(valor: string | null): string[] {
   if (!valor) return [];
   try {
     const lista: unknown = JSON.parse(valor);
