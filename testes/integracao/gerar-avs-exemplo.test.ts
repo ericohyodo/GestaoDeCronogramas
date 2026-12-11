@@ -83,6 +83,55 @@ describe('GerarAvsExemplo', () => {
     expect(await repositorio.listar()).toHaveLength(25);
   });
 
+  it('só designa em cada área quem tem a atribuição dela (modo apresentação, 0.13.0+)', async () => {
+    // Mesmo cenário do modo apresentação: a validação de competências do CriarAv ligada, e usuários com
+    // atribuições diferentes (o rodízio antigo punha o Allan, só de Processo, na Eng. Produto).
+    const relogio = new RelogioFixo();
+    const perfis = new RepositorioPerfisAvSqlite(db);
+    const equipe = [
+      { id: 'u1', nome: 'Erico', competencias: ['comercial'] },
+      { id: 'u2', nome: 'Allan', competencias: ['processo'] },
+      { id: 'u3', nome: 'Thiago', competencias: ['pcp', 'custo'] },
+      { id: 'u4', nome: 'Paula', competencias: ['produto'] },
+    ] as const;
+    for (const u of equipe.slice(1)) {
+      await new RepositorioUsuariosSqlite(db).salvar(
+        Usuario.criar({ id: u.id, nome: u.nome, login: u.nome.toLowerCase(), senhaHash: 'h', perfil: 'usuario', agora: relogio.agora() }),
+      );
+    }
+    for (const u of equipe) {
+      await perfis.salvarPerfil({ usuarioId: u.id, papelAv: 'padrao', competencias: [...u.competencias], papeisEspeciais: [] });
+    }
+    const consulta: ConsultaDeUsuarios = {
+      usuarioAtual: () => ({ id: 'u1', nome: 'Erico', perfil: 'administrador' }),
+      listarAtivos: async () => equipe.map(({ id, nome }) => ({ id, nome })),
+      obterPerfilGlobal: async (id) => (id === 'u1' ? 'administrador' : 'usuario'),
+    };
+    const historico = new RepositorioHistoricoAvSqlite(db);
+    const autorizacao = new AutorizacaoAv(consulta, perfis);
+    const ids = new GeradorDeIdSequencial('c');
+    const criarAv = new CriarAv(repositorio, relogio, ids, consulta, autorizacao, undefined, undefined, null, null, null, perfis);
+    const comCompetencias = new GerarAvsExemplo(
+      repositorio,
+      historico,
+      autorizacao,
+      consulta,
+      relogio,
+      ids,
+      criarAv,
+      new AtualizarComercial(repositorio, autorizacao, consulta),
+      new SalvarSecaoProduto(repositorio, new RepositorioSecaoProdutoSqlite(db), autorizacao, relogio, ids),
+      new SalvarSecaoProcesso(repositorio, new RepositorioSecaoProcessoSqlite(db), autorizacao, relogio, ids),
+      new SalvarSecaoCusto(repositorio, new RepositorioSecaoCustoSqlite(db), autorizacao, relogio, ids),
+      new AvancarEtapa(repositorio, historico, autorizacao, relogio, ids, consulta),
+      new DeclinarAv(repositorio, historico, autorizacao, relogio, ids, consulta),
+    );
+
+    expect(await comCompetencias.executar()).toEqual({ criadas: 25, jaExistiam: false });
+    const av = (await repositorio.listar())[0]!;
+    expect(av.membros).toMatchObject({ produto: 'u4', processo: 'u2', pcp: 'u3', custo: 'u3' });
+  });
+
   it('recusa quem não é administrador', async () => {
     perfil = 'gestor';
     await expect(gerar.executar()).rejects.toThrow(/administradores/);

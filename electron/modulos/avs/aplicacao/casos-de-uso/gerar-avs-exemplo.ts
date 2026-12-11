@@ -14,6 +14,7 @@ import type { RepositorioHistoricoAv } from '../../dominio/historico-av';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
 import type { ConsultaDeUsuarios } from '../portas';
+import { COMPETENCIA_POR_AREA } from '../validar-membros';
 import type { AtualizarComercial } from './atualizar-comercial';
 import type { AvancarEtapa } from './avancar-etapa';
 import type { FinalizarECriarPreSd } from './finalizar-e-criar-pre-sd';
@@ -114,17 +115,33 @@ export class GerarAvsExemplo implements CasoDeUso<void, GerarAvsExemploSaida> {
       return { criadas: 0, jaExistiam: true };
     }
 
-    const ativos = await this.usuarios.listarAtivos();
-    const membros: Partial<Record<AreaAvDTO, string>> = {};
-    AREAS.forEach((area, indice) => {
-      const responsavel = ativos[indice % Math.max(ativos.length, 1)];
-      if (responsavel) membros[area] = responsavel.id;
-    });
+    const membros = await this.membrosComAtribuicao(await this.usuarios.listarAtivos());
 
     for (const [indice, destino] of DESTINOS.entries()) {
       await this.criarUma(indice, destino, membros, usuario.id);
     }
     return { criadas: DESTINOS.length, jaExistiam: false };
+  }
+
+  /**
+   * Um responsável por área entre quem tem a atribuição dela (a criação da AV confere isso desde a 0.13.0;
+   * o rodízio antigo, sem olhar as atribuições, quebrava o modo apresentação). Área sem ninguém fica vazia.
+   * @param ativos usuários ativos
+   * @returns área → id do responsável
+   */
+  private async membrosComAtribuicao(ativos: { id: string; nome: string }[]): Promise<Partial<Record<AreaAvDTO, string>>> {
+    const competencias = new Map<string, string[]>();
+    for (const usuario of ativos) {
+      competencias.set(usuario.id, (await this.autorizacao.obterPerfilAv(usuario.id)).competencias);
+    }
+    const membros: Partial<Record<AreaAvDTO, string>> = {};
+    AREAS.forEach((area, indice) => {
+      const aptos = ativos.filter((usuario) => competencias.get(usuario.id)?.includes(COMPETENCIA_POR_AREA[area]));
+      // Varia quem responde por cada área quando há mais de uma pessoa apta.
+      const responsavel = aptos[indice % Math.max(aptos.length, 1)];
+      if (responsavel) membros[area] = responsavel.id;
+    });
+    return membros;
   }
 
   private async criarUma(
