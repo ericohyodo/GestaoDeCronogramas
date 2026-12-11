@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { CANAIS } from '@contratos/canais';
+import { SECOES_COM_SUGESTAO } from '@contratos/avs.contrato';
 import { LIMITE_DE_MENSAGENS_DO_CHAT, MODELOS_IA } from '@contratos/ia.contrato';
 import { esquemaId, esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
 import type { AnalisarAvs, ConversarSobreAvs, UltimaAnaliseAvs } from '../aplicacao/casos-de-uso-avs';
+import type { SugerirSecaoAv } from '../aplicacao/casos-de-uso-sugestoes-av';
 import type { ExcluirConversa, ListarConversas, ObterConversa } from '../aplicacao/conversas';
 import type { AplicarProposta, DescartarProposta } from '../aplicacao/agente-de-cronogramas';
 import type {
@@ -12,6 +14,7 @@ import type {
   ConfigurarIa,
   ConversarComIa,
   ObterEstadoIa,
+  ObterGastoIaDoMes,
   RemoverChaveIa,
 } from '../aplicacao/casos-de-uso';
 import type {
@@ -43,6 +46,8 @@ export interface CasosDeUsoIa {
   analisarAvs: AnalisarAvs;
   ultimaAnaliseAvs: UltimaAnaliseAvs;
   conversarAvs: ConversarSobreAvs;
+  sugerirSecaoAv: SugerirSecaoAv;
+  gastoDoMes: ObterGastoIaDoMes;
   listarConversas: ListarConversas;
   obterConversa: ObterConversa;
   excluirConversa: ExcluirConversa;
@@ -74,6 +79,8 @@ const esquemaConversar = z.object({
 });
 
 // Limites de tamanho reais ficam no caso de uso; aqui só se barra lixo grosseiro.
+const esquemaSugerirSecaoAv = z.object({ avId: esquemaId, secao: z.enum(SECOES_COM_SUGESTAO) });
+
 const esquemaSalvarInstrucoes = z.object({
   checklist: z.array(z.object({ texto: z.string().max(2000), ativo: z.boolean() })).max(200),
   orientacoes: z.string().max(20000),
@@ -135,6 +142,11 @@ export function registrarIpcIa(ipc: RegistradorIpc, casos: CasosDeUsoIa): void {
   ipc.registrar(CANAIS.ia.conversarAvs, 'leitura', esquemaConversar, (entrada) =>
     casos.conversarAvs.executar(entrada),
   );
+  // Leitura no canal; a regra fina (editar a área da seção nesta AV) é conferida pelo módulo de AVs.
+  ipc.registrar(CANAIS.ia.sugerirSecaoAv, 'leitura', esquemaSugerirSecaoAv, (entrada) =>
+    casos.sugerirSecaoAv.executar(entrada),
+  );
+  ipc.registrar(CANAIS.ia.gastoDoMes, 'administracao', esquemaSemEntrada, () => casos.gastoDoMes.executar());
   ipc.registrar(CANAIS.ia.obterInstrucoesAvs, 'planejamento', esquemaSemEntrada, () =>
     casos.obterInstrucoesAvs.executar(),
   );

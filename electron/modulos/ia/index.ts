@@ -13,9 +13,11 @@ import {
   ConversarComIa,
   type DependenciasDaAnalise,
   ObterEstadoIa,
+  ObterGastoIaDoMes,
   RemoverChaveIa,
 } from './aplicacao/casos-de-uso';
 import { AnalisarAvs, ConversarSobreAvs, UltimaAnaliseAvs } from './aplicacao/casos-de-uso-avs';
+import { SugerirSecaoAv } from './aplicacao/casos-de-uso-sugestoes-av';
 import {
   ExcluirAnalise,
   ListarAnalises,
@@ -29,6 +31,7 @@ import {
 } from './aplicacao/casos-de-uso-instrucoes';
 import type {
   ConsultaDeAvs,
+  ConsultaParaSugestoesAv,
   ConsultaDeCronograma,
   ConsultaDeEstrutura,
   ConsultaDeRecursos,
@@ -45,10 +48,12 @@ import { ModeloClaude } from './infraestrutura/modelo-claude';
 import { RepositorioDeAnalisesSqlite } from './infraestrutura/repositorio-de-analises-sqlite';
 import { RepositorioDeConversasSqlite } from './infraestrutura/repositorio-de-conversas-sqlite';
 import { RepositorioDePropostasSqlite } from './infraestrutura/repositorio-de-propostas-sqlite';
+import { RepositorioDeUsoIaSqlite } from './infraestrutura/repositorio-de-uso-ia-sqlite';
 import { ESQUEMAS_DO_AGENTE } from './infraestrutura/esquemas-do-agente';
 
 export type {
   ConsultaDeAvs,
+  ConsultaParaSugestoesAv,
   ConsultaDeCronograma,
   ConsultaDeEstrutura,
   ConsultaDeRecursos,
@@ -66,6 +71,8 @@ export interface DependenciasModuloIa {
   consultaDeCronograma: ConsultaDeCronograma;
   consultaDeEstrutura: ConsultaDeEstrutura;
   consultaDeAvs: ConsultaDeAvs;
+  /** Contexto do "Sugerir com IA" nas abas das AVs (com a permissão da área conferida lá). */
+  consultaParaSugestoesAv: ConsultaParaSugestoesAv;
   quemEstaUsando: QuemEstaUsando;
   /** Agente do chat de Projetos: aplica as propostas pelo módulo de Tarefas. */
   editorDeCronogramas: EditorDeCronogramas;
@@ -90,6 +97,7 @@ export function montarModuloIa(deps: DependenciasModuloIa): ModuloIa {
   const modelo = new ModeloClaude();
   const conversas = new RepositorioDeConversasSqlite(deps.db);
   const propostas = new RepositorioDePropostasSqlite(deps.db);
+  const usoIa = new RepositorioDeUsoIaSqlite(deps.db);
   const agente = {
     recursos: deps.consultaDeRecursos,
     propostas,
@@ -112,6 +120,7 @@ export function montarModuloIa(deps: DependenciasModuloIa): ModuloIa {
     relogio: deps.relogio,
     conversas,
     agente,
+    usoIa,
   };
   const dependenciasDasConversas = {
     conversas,
@@ -138,6 +147,8 @@ export function montarModuloIa(deps: DependenciasModuloIa): ModuloIa {
     analisarAvs: new AnalisarAvs(dependenciasDaAnalise),
     ultimaAnaliseAvs: new UltimaAnaliseAvs(dependenciasDaAnalise),
     conversarAvs: new ConversarSobreAvs(dependenciasDaAnalise),
+    sugerirSecaoAv: new SugerirSecaoAv({ ...dependenciasDaAnalise, sugestoesAv: deps.consultaParaSugestoesAv }),
+    gastoDoMes: new ObterGastoIaDoMes(usoIa, deps.relogio),
     obterInstrucoesAvs: new ObterInstrucoesIa(configuracao, 'avs'),
     salvarInstrucoesAvs: new SalvarInstrucoesIa(configuracao, deps.relogio, 'avs'),
     restaurarChecklistAvs: new RestaurarChecklistIa(configuracao, deps.relogio, 'avs'),

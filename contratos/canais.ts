@@ -106,6 +106,8 @@ export const CANAIS = {
     obterInstrucoesAvs: 'ia:obter-instrucoes-avs',
     salvarInstrucoesAvs: 'ia:salvar-instrucoes-avs',
     restaurarChecklistAvs: 'ia:restaurar-checklist-avs',
+    sugerirSecaoAv: 'ia:sugerir-secao-av',
+    gastoDoMes: 'ia:gasto-do-mes',
   },
   portfolio: {
     listarItens: 'portfolio:listar-itens',

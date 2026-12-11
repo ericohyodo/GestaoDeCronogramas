@@ -1,5 +1,41 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.17.0 — 10/12/2026
+
+### Novidades
+- **"Sugerir com IA" nas abas Eng. Produto, Eng. Processo e Mapa de Custo:** o botão consulta a IA com a AV
+  aberta e até 5 AVs parecidas que já têm a seção salva, e abre um painel com as sugestões. Cada item mostra
+  onde entra, o valor, a origem ("Baseado na AV 26-012", "Catálogo" ou "Sugestão da IA") e o porquê, com
+  **Aceitar**, **Descartar** e **Aceitar todas**. Aceitar só preenche o que está vazio e **nada é gravado
+  antes do "Salvar"**; o que foi aceito fica marcado até salvar. Só aparece com a IA das AVs configurada e
+  para quem edita a área (o servidor também confere a permissão).
+  - **Produto:** escopo técnico, riscos, premissas e restrições (só campos vazios) e a estrutura do produto,
+    só quando ainda não há nenhum item (embalagens ficam com o bloco Embalagem). "Recursos do projeto" não é
+    sugerido nem enviado, porque costuma citar pessoas pelo nome.
+  - **Processo:** operações por peça (descrição, máquina, setor, operadores e pç/h), no fim de cada bloco,
+    sem repetir operação que já existe. A **eficiência nunca vem da IA**: vem do SAFER ou do PADRÃO 65%.
+  - **Custo:** linhas de matéria-prima, outros insumos e embalagem (código, descrição, quantidades e unidade,
+    sem custo) e as taxas MOD/MOI/GGF ainda vazias das linhas de processo.
+  - Nunca sugere investimentos, prazos, eficiência nem valores em R$.
+- **O que vai para a IA:** a AV aberta e as parecidas (descrição, família, linha, material e processo
+  principal, escopo, riscos, premissas e restrições, estrutura, operações, materiais e taxas) e o catálogo de
+  custo. **Não vão** cliente, contatos, responsáveis, pastas, links, croquis, preços de compra nem "Recursos do
+  projeto". Os textos livres vão como foram escritos: evite nomes de pessoas neles.
+- **Gasto do mês** (Configurações › IA das AVs, só administrador): chamadas, tokens e custo estimado em US$ de
+  todas as funções de IA do app no mês, por função. É uma estimativa pela tabela de preços do app; a cobrança
+  real é a da fatura do provedor. O registro guarda só metadados (função, modelo, tokens), nunca o conteúdo.
+  Migração 0072.
+
+### Melhorias
+- Chamadas à IA reaproveitam as instruções fixas em cache (custo menor em chamadas repetidas), e as sugestões
+  usam esforço médio (mais rápidas e baratas que a análise).
+
+## 0.16.1 — 10/12/2026
+
+### Correções
+- **Modo apresentação:** as AVs de exemplo agora escolhem o responsável de cada área entre quem tem a
+  atribuição dela (antes o rodízio ignorava as atribuições e a criação das AVs de exemplo falhava).
+
 ## 0.16.0 — 10/12/2026
 
 ### Novidades

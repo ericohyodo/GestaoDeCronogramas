@@ -137,6 +137,11 @@ import { RepositorioConfigCapacidadeSqlite, RepositorioSecaoPcpSqlite } from './
 import { RepositorioVerificacoesSqlite } from './infraestrutura/repositorio-verificacoes-sqlite';
 import { ConsultaDeSimilaridadeSqlite } from './infraestrutura/consulta-similaridade-sqlite';
 import { BuscarAvsSimilares } from './aplicacao/casos-de-uso/avs-similares';
+import {
+  type ContextoDeSugestaoAvDTO,
+  MontarContextoDeSugestao,
+  type SecaoComSugestaoDTO,
+} from './aplicacao/casos-de-uso/contexto-de-sugestao';
 import { type DependenciasVerificarAv, VerificarAv } from './aplicacao/casos-de-uso/verificar-av';
 import { JustificarAlertas } from './aplicacao/casos-de-uso/justificar-alertas';
 import { ListarAlertasJustificados } from './aplicacao/casos-de-uso/listar-alertas-justificados';
@@ -198,6 +203,11 @@ export interface ModuloAvs {
     relatorio(): Promise<LinhasDoRelatorio>;
     /** Pendências de AV de cada usuário no dia (resumo diário por e-mail). */
     pendenciasDoDia(hoje: string): Promise<Map<string, PendenciasDeAv>>;
+    /**
+     * O que a IA precisa para sugerir uma seção (0.17.0). Exige que o usuário logado edite a área;
+     * sai sem contatos, nomes de pessoas, pastas, links e croquis.
+     */
+    contextoDeSugestao(avId: string, secao: SecaoComSugestaoDTO): Promise<ContextoDeSugestaoAvDTO>;
   };
 }
 
@@ -348,6 +358,16 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     usuarios: deps.consultaDeUsuarios,
   };
   const verificarAv = new VerificarAv(depsVerificacao);
+  const montarContextoDeSugestao = new MontarContextoDeSugestao({
+    avs: repositorio,
+    autorizacao,
+    obterAv: new ObterAv(repositorio, deps.consultaDeUsuarios),
+    produto: new ObterSecaoProduto(repositorioSecaoProduto),
+    processo: new ObterSecaoProcesso(repositorioSecaoProcesso),
+    custo: new ObterSecaoCusto(repositorioSecaoCusto),
+    similares: depsVerificacao.similares,
+    catalogo: new ObterCatalogoCusto(repositorioCatalogoCusto),
+  });
   const avancarEtapa = new AvancarEtapa(
     repositorio,
     repositorioHistorico,
@@ -616,6 +636,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
       relatorio: () => relatorio.executar(),
       pendenciasDoDia: (hoje) =>
         pendenciasDeAvsNoDia({ avs: repositorio, prazos: repositorioPrazos, propostas: repositorioPropostaDesign }, hoje),
+      contextoDeSugestao: (avId, secao) => montarContextoDeSugestao.executar({ avId, secao }),
     },
   };
 }

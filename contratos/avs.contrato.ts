@@ -1168,3 +1168,110 @@ export interface AlertaJustificadoDTO {
   /** Instante ISO. */
   em: string;
 }
+
+// --- Contexto para as sugestões com IA (0.17.0) ---
+// Só o necessário para sugerir: nada de contatos, nomes de pessoas, pastas, links, anexos ou croquis.
+
+/** Abas que recebem "Sugerir com IA". O PCP não entra: as cargas vêm das operações da Eng. Processo. */
+export const SECOES_COM_SUGESTAO = ['produto', 'processo', 'custo'] as const;
+export type SecaoComSugestaoDTO = (typeof SECOES_COM_SUGESTAO)[number];
+
+/** Dados da AV que ajudam a sugerir (sem cliente, contatos nem responsáveis). */
+export interface AvParaSugestaoDTO {
+  numero: string;
+  descricao: string;
+  familia: string | null;
+  linha: string | null;
+  programa: string | null;
+  volumeAnual: number | null;
+  complexidade: string | null;
+  materialPrincipal: string | null;
+  processoPrincipal: string | null;
+}
+
+/** Item da estrutura com o pai pela posição na lista (`pai` = índice de outro item, ou `null` na raiz). */
+export interface NoParaSugestaoDTO {
+  ref: number;
+  pai: number | null;
+  tipo: TipoNoEstruturaDTO;
+  codigo: string | null;
+  descricao: string;
+  quantidade: number | null;
+  unidade: string | null;
+}
+
+export interface ProdutoParaSugestaoDTO {
+  escopoTecnico: string | null;
+  riscosProjeto: string | null;
+  premissasProjeto: string | null;
+  restricoesProjeto: string | null;
+  estrutura: NoParaSugestaoDTO[];
+}
+
+/** Peça (bloco) da Eng. Processo: `chave` é a mesma dos blocos da tela (`raiz`, `cod:…` ou `desc:…`). */
+export interface PecaParaSugestaoDTO {
+  chave: string;
+  tipo: 'raiz' | 'conjunto' | 'componente';
+  codigo: string | null;
+  descricao: string;
+}
+
+export interface OperacaoParaSugestaoDTO {
+  /** Descrição da peça (bloco) a que a operação pertence. */
+  peca: string;
+  descricao: string;
+  maquina: string | null;
+  setor: string | null;
+  qtdeOperadores: number | null;
+  pecasHora: number | null;
+}
+
+export interface MaterialParaSugestaoDTO {
+  secao: SecaoCustoMaterialDTO;
+  codigoItem: string | null;
+  descricao: string;
+  qtdeBruta: number | null;
+  qtdeNet: number | null;
+  unidadeMedida: string | null;
+}
+
+export interface ProcessoCustoParaSugestaoDTO {
+  processo: string | null;
+  maquina: string | null;
+  qtdeColaboradores: number | null;
+  taxaMod: number | null;
+  taxaMoi: number | null;
+  taxaGgf: number | null;
+}
+
+export interface CustoParaSugestaoDTO {
+  materiais: MaterialParaSugestaoDTO[];
+  processo: ProcessoCustoParaSugestaoDTO[];
+}
+
+/** Uma AV parecida, com a mesma seção gravada. */
+export interface SimilarParaSugestaoDTO {
+  numero: string;
+  motivos: string[];
+  av: AvParaSugestaoDTO;
+  produto: ProdutoParaSugestaoDTO | null;
+  processo: OperacaoParaSugestaoDTO[] | null;
+  custo: CustoParaSugestaoDTO | null;
+}
+
+export interface ContextoDeSugestaoAvDTO {
+  secao: SecaoComSugestaoDTO;
+  av: AvParaSugestaoDTO;
+  /** Seção Produto gravada desta AV (na sugestão de Processo e de Custo, serve para conhecer a estrutura). */
+  produto: ProdutoParaSugestaoDTO;
+  /** Peças (blocos) da Eng. Processo desta AV, na ordem da tela. */
+  pecas: PecaParaSugestaoDTO[];
+  /** Operações já gravadas desta AV. */
+  processo: OperacaoParaSugestaoDTO[];
+  /** Custo já gravado desta AV (só na sugestão de Custo). */
+  custo: CustoParaSugestaoDTO | null;
+  /** Até 5 AVs parecidas que já passaram da etapa e têm a seção gravada, da mais parecida para a menos. */
+  similares: SimilarParaSugestaoDTO[];
+  /** Nomes já usados no app (máquinas, operações, materiais), para a IA preferir os existentes. */
+  catalogo: CatalogoCustoDTO;
+}

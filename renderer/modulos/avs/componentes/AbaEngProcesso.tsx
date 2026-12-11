@@ -13,6 +13,7 @@ import {
   type OperacaoEntrada,
 } from '@contratos/avs.contrato';
 import { EFICIENCIA_PADRAO } from '@contratos/capacidade-pcp';
+import type { SugestoesSecaoAvDTO } from '@contratos/ia.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto } from '@/compartilhado/ui/Campos';
@@ -44,6 +45,16 @@ import { PainelItemSimilar } from './processo/PainelItemSimilar';
 import { ClonarDeAv } from './ClonarDeAv';
 import { ResumoInvestimentosProcesso } from './processo/ResumoInvestimentosProcesso';
 import { PainelDeVerificacao } from './PainelDeVerificacao';
+import { BotaoSugerirComIa } from './sugestoes/BotaoSugerirComIa';
+import { PainelDeSugestoes } from './sugestoes/PainelDeSugestoes';
+import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
+import {
+  aceitarOperacoes,
+  aplicarEficienciasNasSugeridas,
+  type ItemDeSugestao,
+  type LinhasSugeridas,
+  textoDoNumero,
+} from '../sugestoes/mesclar';
 
 const ID_LISTA_OPERACOES = 'av-processo-operacoes';
 const ID_LISTA_MAQUINAS = 'av-processo-maquinas';
@@ -90,6 +101,11 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
+  // "Sugerir com IA": resposta aberta no painel e linhas aceitas ainda não gravadas (selo na tabela).
+  // Fica fora do useAlteracoes: o que conta como alteração é a linha que entrou nos blocos.
+  const [sugestoes, setSugestoes] = useState<{ pedido: number; dados: SugestoesSecaoAvDTO } | null>(null);
+  const [sugeridas, setSugeridas] = useState<LinhasSugeridas>(new Map());
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
 
   /**
    * Clonar de AV anterior: substitui prazo, operações (com investimentos e croquis) e dados dos blocos pelos da
@@ -102,6 +118,9 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     // Chaves novas nas linhas: são operações novas desta AV.
     setBlocos(Object.fromEntries(agruparPorBloco(secao.blocos, secao.operacoes.map((operacao) => ({ ...operacao, id: chaveLocal() })))));
     setAnteriores([]);
+    // O conteúdo agora é o da AV clonada: sugestões pedidas antes e selos não valem mais.
+    setSugestoes(null);
+    setSugeridas(new Map());
     setAviso({ texto: `Processo clonado de ${origem.numero}. Revise e salve a aba para gravar.`, erro: false });
   };
 
@@ -244,6 +263,43 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     }
   };
 
+  /**
+   * Aceite de operações sugeridas: entram no fim de cada peça (sem repetir as existentes) e a eficiência vem
+   * do SAFER, ou o padrão de 65% (nunca da IA). Nada é gravado até o Salvar.
+   * @param itens itens aceitos no painel
+   */
+  const aceitarSugestoes = async (itens: ItemDeSugestao[]) => {
+    const operacoes = itens.flatMap((item) => (item.tipo === 'operacao' ? [item.sugestao] : []));
+    const { blocos: novos, sugeridas: novas } = aceitarOperacoes(blocos, operacoes);
+    setBlocos(novos);
+    setSugeridas((atual) => new Map([...atual, ...novas]));
+    const maquinas = [
+      ...new Set(
+        Object.values(novos)
+          .flatMap((bloco) => bloco.operacoes)
+          .filter((linha) => novas.has(linha.chave))
+          .map((linha) => linha.maquina.trim())
+          .filter(Boolean),
+      ),
+    ];
+    if (maquinas.length === 0) return;
+    try {
+      const eficiencias = await clienteDesktop.avs.obterEficienciasSafer(maquinas);
+      const chaves = new Set(novas.keys());
+      setBlocos((atual) => aplicarEficienciasNasSugeridas(atual, chaves, eficiencias, new Date().toISOString()));
+      const padrao = eficiencias.filter((item) => item.eficienciaOrigem === 'padrao').map((item) => item.maquina);
+      setAviso({
+        texto:
+          'Eficiências das operações sugeridas lidas do SAFER.' +
+          (padrao.length > 0 ? ` Sem eficiência robusta no SAFER, padrão de ${EFICIENCIA_PADRAO}%: ${padrao.join(', ')}.` : '') +
+          ' Salve a aba para gravar.',
+        erro: false,
+      });
+    } catch (falha) {
+      setAviso({ texto: `Operações aceitas, mas o SAFER não respondeu: ${mensagemDeErro(falha)}`, erro: true });
+    }
+  };
+
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
     try {
@@ -275,6 +331,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       setSugestoesOperacao((atuais) => novosNomes(operacoes.map((item) => item.descricao), atuais));
       setSugestoesMaquina((atuais) => novosNomes(operacoes.map((item) => item.maquina), atuais));
       setVersao(salva.versao);
+      setSugeridas(new Map());
       marcarLimpo();
       return true;
     } catch (falha) {
@@ -311,13 +368,45 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       <PainelDeVerificacao avId={av.id} secao="processo" versaoSalva={versao} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Layout', 'Prazo']} />
-        <ClonarDeAv
-          avAtualId={av.id}
-          aba="Processo"
-          oQueCopia="Copia o prazo de produção, as operações de cada peça com os investimentos e os croquis. As peças são casadas pela Estrutura de Produto: clone o Produto antes, se as peças forem as mesmas."
-          aoClonar={clonarDe}
-        />
+        <div className="flex flex-wrap items-start gap-2">
+          <BotaoSugerirComIa
+            avId={av.id}
+            secao="processo"
+            podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.processo?.id, 'processo')}
+            aoReceber={(dados) => setSugestoes({ pedido: Date.now(), dados })}
+          />
+          <ClonarDeAv
+            avAtualId={av.id}
+            aba="Processo"
+            oQueCopia="Copia o prazo de produção, as operações de cada peça com os investimentos e os croquis. As peças são casadas pela Estrutura de Produto: clone o Produto antes, se as peças forem as mesmas."
+            aoClonar={clonarDe}
+          />
+        </div>
       </div>
+      {sugestoes && (
+        <PainelDeSugestoes
+          // Nova resposta, painel novo (os pendentes da anterior não se misturam).
+          key={sugestoes.pedido}
+          sugestoes={sugestoes.dados}
+          descrever={(item) => {
+            if (item.tipo !== 'operacao') return { alvo: '', valor: '' };
+            const o = item.sugestao;
+            const peca = definicoes.find((definicao) => definicao.chave === o.peca);
+            const detalhes = [
+              o.maquina && `máquina ${o.maquina}`,
+              o.setor,
+              o.qtdeOperadores !== null && `${textoDoNumero(o.qtdeOperadores)} operador(es)`,
+              o.pecasHora !== null && `${textoDoNumero(o.pecasHora)} pç/h`,
+            ].filter(Boolean);
+            return {
+              alvo: peca ? [peca.titulo, peca.codigoCliente].filter(Boolean).join(' · ') : 'Peça',
+              valor: [o.descricao, ...detalhes].join(' · '),
+            };
+          }}
+          aoAceitar={(itens) => void aceitarSugestoes(itens)}
+          aoFechar={() => setSugestoes(null)}
+        />
+      )}
 
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -465,6 +554,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
               }
               aoPuxarDaMaquina={(chave) => void puxarDadosDaMaquina(definicao.chave, chave)}
               linhaPuxando={linhaPuxando}
+              sugeridas={sugeridas}
             />
           ))}
         </div>

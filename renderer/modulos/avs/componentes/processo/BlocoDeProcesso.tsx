@@ -56,6 +56,7 @@ export function BlocoDeProcesso({
   aoRemover,
   aoPuxarDaMaquina,
   linhaPuxando = null,
+  sugeridas,
 }: {
   definicao: DefinicaoDeBloco;
   bloco: BlocoEditavel;
@@ -72,6 +73,8 @@ export function BlocoDeProcesso({
   aoPuxarDaMaquina?: (chave: string) => void;
   /** Operação cuja máquina está sendo consultada no SAFER. */
   linhaPuxando?: string | null;
+  /** Operações aceitas do "Sugerir com IA" ainda não gravadas (chave → origem). */
+  sugeridas?: ReadonlyMap<string, string>;
 }) {
   const [recolhido, setRecolhido] = useState(false);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
@@ -174,6 +177,7 @@ export function BlocoDeProcesso({
                       aoRemover={() => aoRemover(linha.chave)}
                       aoPuxarDaMaquina={aoPuxarDaMaquina ? () => aoPuxarDaMaquina(linha.chave) : undefined}
                       puxando={linhaPuxando === linha.chave}
+                      sugerida={sugeridas?.get(linha.chave) ?? null}
                     />
                   ))}
               </Tabela>

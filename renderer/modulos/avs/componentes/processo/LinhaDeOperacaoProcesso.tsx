@@ -2,7 +2,7 @@
 
 import { CroquiDaPeca } from './CroquiDaPeca';
 import clsx from 'clsx';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, CircleCheck, DatabaseArrowDown, Trash2, Wrench } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, CircleCheck, DatabaseArrowDown, Sparkles, Trash2, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CATEGORIAS_INVESTIMENTO_OPERACAO } from '@contratos/avs.contrato';
 import { formatarDataHora, formatarMoeda } from '@/compartilhado/formatacao';
@@ -149,6 +149,7 @@ export function OperacaoDaTabela({
   aoRemover,
   aoPuxarDaMaquina,
   puxando = false,
+  sugerida = null,
 }: {
   linha: LinhaOperacaoProcesso;
   indice: number;
@@ -170,6 +171,8 @@ export function OperacaoDaTabela({
   aoPuxarDaMaquina?: () => void;
   /** Consulta ao SAFER desta linha em andamento. */
   puxando?: boolean;
+  /** Origem da sugestão da IA aceita e ainda não gravada (`null` = linha comum). */
+  sugerida?: string | null;
 }) {
   const oee = pecasHoraOee(linha);
   const totalInvestido = totalDaOperacao(linha);
@@ -189,7 +192,15 @@ export function OperacaoDaTabela({
         <td rowSpan={aberta ? 3 : 2} className="pt-1.5 pr-2 align-top">
           <CroquiDaPeca compacto croqui={linha.croqui} titulo={`operação ${numero}`} aoMudar={aoMudarCroqui} />
         </td>
-        <td className={clsx(celula, colunaInicial, 'pt-3 text-center text-sm font-semibold tabular-nums text-texto')}>{numero}</td>
+        <td className={clsx(celula, colunaInicial, 'pt-3 text-center text-sm font-semibold tabular-nums text-texto', sugerida && 'outline-2 -outline-offset-2 outline-dashed outline-primaria/60')}>
+          {numero}
+          {sugerida && (
+            <span title={`${sugerida} (aceita, ainda não gravada)`} className="mt-1 flex justify-center text-primaria">
+              <Sparkles aria-hidden className="size-3.5" />
+              <span className="sr-only">Sugestão da IA: {sugerida}</span>
+            </span>
+          )}
+        </td>
         <td className={celula}>
           <input
             aria-label={`Descrição da operação ${numero}`}

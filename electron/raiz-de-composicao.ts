@@ -291,6 +291,7 @@ O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é
     consultaDeRecursos: { listar: () => responsaveis.consultas.listar() },
     permissoes: { podeEditarTarefas: () => controleDeAcesso.possuiPermissao('tarefas') },
     consultaDeAvs: { relatorio: () => avs.consultas.relatorio() },
+    consultaParaSugestoesAv: { contexto: (avId, secao) => avs.consultas.contextoDeSugestao(avId, secao) },
     quemEstaUsando: {
       nomeDoUsuarioAtual: () => usuarios.consultas.nomeDoUsuarioAtual(),
       // Quem conversa com a IA: nome, departamento, papéis e o recurso vinculado (como aparece nas tarefas).

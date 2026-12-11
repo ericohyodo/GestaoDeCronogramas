@@ -4,6 +4,8 @@ import {
   type ConfigurarIaEntrada,
   type ConversarComIaEntrada,
   type EscopoIaDTO,
+  type FuncaoIaDTO,
+  type GastoIaDoMesDTO,
   LIMITE_DE_CARACTERES_DA_PERGUNTA,
   LIMITE_DE_MENSAGENS_DO_CHAT,
   type RespostaDoChatDTO,
@@ -50,7 +52,10 @@ import type {
   RepositorioDeConfiguracaoIa,
   RepositorioDeConversas,
   RepositorioDeInstrucoesIa,
+  RegistroDeUsoIa,
+  UsoDeTokensIa,
 } from './portas';
+import { custoEstimadoUsd } from './precos-ia';
 
 /** Formato esperado de cada chave, só para barrar colagens incompletas antes de chamar a API. */
 const FORMATO_DA_CHAVE: Record<ProvedorIaDTO, { regra: RegExp; dica: string }> = {
@@ -147,6 +152,63 @@ export interface DependenciasDaAnalise {
   conversas?: RepositorioDeConversas;
   /** Agente do chat de Projetos (propor e aplicar alterações); sem ele, o chat só consulta. */
   agente?: Pick<DependenciasDoAgente, 'recursos' | 'propostas' | 'editor' | 'permissoes' | 'esquemas'>;
+  /** Registro de uso da IA (tokens e custo estimado); sem ele, nada é registrado (testes). */
+  usoIa?: RegistroDeUsoIa;
+}
+
+/**
+ * Gasto estimado da IA no mês corrente (horário local), por função. Só metadados: o registro não guarda
+ * o conteúdo das chamadas. O custo é uma estimativa pela tabela de preços do app; a fatura é a da Anthropic.
+ */
+export class ObterGastoIaDoMes implements CasoDeUso<void, GastoIaDoMesDTO> {
+  constructor(
+    private readonly usoIa: RegistroDeUsoIa,
+    private readonly relogio: Relogio,
+  ) {}
+
+  /** @returns mês (AAAA-MM), total e totais por função, do mais caro para o mais barato */
+  async executar(): Promise<GastoIaDoMesDTO> {
+    const agora = this.relogio.agora();
+    const inicio = new Date(agora.getFullYear(), agora.getMonth(), 1);
+    const fim = new Date(agora.getFullYear(), agora.getMonth() + 1, 1);
+    const porFuncao = await this.usoIa.gastoPorFuncao(inicio, fim);
+    return {
+      mes: `${inicio.getFullYear()}-${String(inicio.getMonth() + 1).padStart(2, '0')}`,
+      totalUsd: porFuncao.reduce((total, item) => total + item.custoEstimadoUsd, 0),
+      porFuncao,
+    };
+  }
+}
+
+/**
+ * Grava uma chamada no registro de uso: quem, para quê, qual modelo, tokens e custo estimado. Nunca o
+ * conteúdo. Uma falha aqui não pode derrubar a resposta que a pessoa já recebeu: só vai para o log.
+ * @param deps dependências da análise (usa `usoIa`, `quemEstaUsando`, `geradorDeId` e `relogio`)
+ * @param funcao para que a IA foi chamada
+ * @param modelo modelo que de fato respondeu
+ * @param uso tokens informados pela API (ausente nos modelos falsos)
+ */
+export async function registrarUso(
+  deps: DependenciasDaAnalise,
+  funcao: FuncaoIaDTO,
+  modelo: string,
+  uso: UsoDeTokensIa | undefined,
+): Promise<void> {
+  if (!deps.usoIa || !uso) return;
+  try {
+    const { usuarioId } = await quemPergunta(deps);
+    await deps.usoIa.registrar({
+      id: deps.geradorDeId.gerar(),
+      data: deps.relogio.agora(),
+      usuarioId,
+      funcao,
+      modelo,
+      uso,
+      custoEstimadoUsd: custoEstimadoUsd(modelo, uso),
+    });
+  } catch (erro) {
+    console.warn(`[ia] não foi possível registrar o uso (${funcao}):`, erro instanceof Error ? erro.message : erro);
+  }
 }
 
 /** Dependências do histórico a partir das da análise (`null` sem repositório de conversas). */
@@ -203,12 +265,13 @@ export class AnalisarCronograma implements CasoDeUso<string, AnaliseCronogramaDT
     const hoje = agora.toLocaleDateString('sv-SE');
 
     const { checklist, orientacoes } = await lerInstrucoes(this.deps.instrucoes);
-    const resultado = await this.deps.modelo.analisar({
+    const { uso, ...resultado } = await this.deps.modelo.analisar({
       chave,
       modelo,
       instrucoes: montarInstrucoes(checklist, orientacoes),
       contexto: montarContexto(cronograma, estrutura, hoje),
     });
+    await registrarUso(this.deps, 'analisar_cronograma', resultado.modelo, uso);
     const analise: AnaliseCronogramaDTO = {
       ...resultado,
       id: this.deps.geradorDeId.gerar(),
@@ -247,12 +310,13 @@ export class AnalisarPortfolio implements CasoDeUso<void, AnalisePortfolioDTO> {
     const hoje = agora.toLocaleDateString('sv-SE');
     const { orientacoes } = await lerInstrucoes(this.deps.instrucoes);
 
-    const resultado = await this.deps.modelo.analisarPortfolio({
+    const { uso, ...resultado } = await this.deps.modelo.analisarPortfolio({
       chave,
       modelo,
       instrucoes: montarInstrucoesDoPortfolio(orientacoes),
       contexto: montarContextoDoPortfolio(itens, hoje),
     });
+    await registrarUso(this.deps, 'analisar_portfolio', resultado.modelo, uso);
     const analise: AnalisePortfolioDTO = {
       ...resultado,
       id: this.deps.geradorDeId.gerar(),
@@ -318,6 +382,7 @@ export class ConversarComIa implements CasoDeUso<ConversarComIaEntrada, Resposta
       mensagens,
       ferramentas: agente?.ferramentas(),
     });
+    await registrarUso(this.deps, 'chat_projetos', resultado.modelo, resultado.uso);
     const proposta = agente?.propostaDoTurno ?? null;
     const pergunta = mensagens.at(-1)!.texto;
     const guardadaEm = await guardarNaConversa(historico, usuarioId, 'projetos', conversaId, pergunta, resultado, proposta?.id ?? null);

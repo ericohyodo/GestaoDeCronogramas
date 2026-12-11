@@ -16,6 +16,7 @@ import { DialogoConfirmacao } from '@/compartilhado/ui/DialogoConfirmacao';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { usarStoreIa } from '../store/use-ia-store';
+import { GastoDoMesIa } from './GastoDoMesIa';
 
 const OPCOES_DE_MODELO: { valor: ModeloIaDTO; rotulo: string }[] = [
   { valor: 'claude-opus-5-5', rotulo: 'Anthropic · Claude Opus 5.5 — análise mais completa' },
@@ -170,7 +171,7 @@ export function ConfiguracaoIa({ escopo = 'projetos' }: { escopo?: EscopoIaDTO }
         <ul className="mt-1 list-disc space-y-1 pl-4">
           <li>
             {escopo === 'avs'
-              ? `Cada análise ou pergunta envia ao provedor (${dados.nome}) o resumo das AVs: cliente, descrição, etapa, prazo, responsável, classificação do produto e valores consolidados. Confira se a política da empresa permite.`
+              ? `Cada análise ou pergunta envia ao provedor (${dados.nome}) o resumo das AVs: cliente, descrição, etapa, prazo, responsável, classificação do produto e valores consolidados. O "Sugerir com IA" das abas envia a AV aberta e até 5 AVs parecidas (estrutura, operações, materiais e taxas), sem cliente, contatos, responsáveis, pastas, links, croquis, preços de compra nem o campo "Recursos do projeto". Escopo, riscos, premissas e restrições vão como foram escritos: evite nomes de pessoas neles. Confira se a política da empresa permite.`
               : `Cada análise envia ao provedor (${dados.nome}) as atividades, datas, percentuais e nomes dos responsáveis do cronograma. A evidência das tarefas não é enviada. Confira se a política da empresa permite.`}
           </li>
           {dados.avisos.map((aviso) => (
@@ -183,6 +184,8 @@ export function ConfiguracaoIa({ escopo = 'projetos' }: { escopo?: EscopoIaDTO }
           </li>
         </ul>
       </div>
+
+      {escopo === 'avs' && estado?.configurada && <GastoDoMesIa />}
 
       <DialogoConfirmacao
         aberto={removendo}

@@ -3,10 +3,12 @@ import type {
   EstadoEsperadoDaTarefaDTO,
   OperacaoDeCronogramaDTO,
 } from '@contratos/tarefas.contrato';
-import type { LinhaRelatorioAvDTO } from '@contratos/avs.contrato';
+import type { ContextoDeSugestaoAvDTO, LinhaRelatorioAvDTO, SecaoComSugestaoDTO } from '@contratos/avs.contrato';
 import type {
   AnaliseArquivadaDTO,
   EscopoIaDTO,
+  FuncaoIaDTO,
+  GastoIaPorFuncaoDTO,
   ItemDaPropostaDTO,
   SituacaoDaPropostaDTO,
   AnaliseCronogramaDTO,
@@ -15,6 +17,11 @@ import type {
   ModeloIaDTO,
   ProvedorIaDTO,
   ResumoDeAnaliseDTO,
+  SugestaoDeEstruturaDTO,
+  SugestaoDeMaterialDTO,
+  SugestaoDeOperacaoDTO,
+  SugestaoDeTaxasDTO,
+  SugestaoDeTextoDTO,
   TipoDeAnaliseDTO,
 } from '@contratos/ia.contrato';
 import type { EstruturaCronogramaDTO } from '@contratos/tarefas.contrato';
@@ -26,14 +33,44 @@ import type { ItemDaChecklist } from './instrucoes';
 
 // A infraestrutura só enxerga os contratos através da aplicação.
 export { MODELOS_IA, PROVEDORES_IA, provedorDoModelo } from '@contratos/ia.contrato';
+export { CAMPOS_DE_TEXTO_SUGERIVEIS } from '@contratos/ia.contrato';
+export { SECOES_CUSTO_MATERIAL, TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
+export type { ContextoDeSugestaoAvDTO, SecaoComSugestaoDTO } from '@contratos/avs.contrato';
 export type {
   AnaliseArquivadaDTO,
   EscopoIaDTO,
+  FuncaoIaDTO,
+  GastoIaPorFuncaoDTO,
   ModeloIaDTO,
   ProvedorIaDTO,
   ResumoDeAnaliseDTO,
   TipoDeAnaliseDTO,
 } from '@contratos/ia.contrato';
+
+/** Tokens de uma chamada (somados, no agente, em todas as rodadas). */
+export interface UsoDeTokensIa {
+  entrada: number;
+  saida: number;
+  cacheLeitura: number;
+  cacheEscrita: number;
+}
+
+/** Uma linha do registro de uso: quem, para quê, qual modelo e quanto. Nunca o conteúdo. */
+export interface RegistroDeUsoIaEntrada {
+  id: string;
+  data: Date;
+  usuarioId: string | null;
+  funcao: FuncaoIaDTO;
+  modelo: string;
+  uso: UsoDeTokensIa;
+  custoEstimadoUsd: number | null;
+}
+
+export interface RegistroDeUsoIa {
+  registrar(registro: RegistroDeUsoIaEntrada): Promise<void>;
+  /** Totais por função entre `inicio` (incluso) e `fim` (excluso). */
+  gastoPorFuncao(inicio: Date, fim: Date): Promise<GastoIaPorFuncaoDTO[]>;
+}
 
 /** Campos que o caso de uso preenche; o modelo devolve só o conteúdo. */
 type CamposDoArquivo = 'id' | 'geradaEm' | 'geradaPor' | 'modelo';
@@ -41,6 +78,8 @@ type CamposDoArquivo = 'id' | 'geradaEm' | 'geradaPor' | 'modelo';
 export type ResultadoDoModelo = Omit<AnaliseCronogramaDTO, CamposDoArquivo> & {
   /** Modelo que de fato respondeu (pode ser o de fallback). */
   modelo: string;
+  /** Tokens gastos; ausente nos modelos falsos dos testes. */
+  uso?: UsoDeTokensIa;
 };
 
 export interface PedidoDeAnalise {
@@ -53,6 +92,7 @@ export interface PedidoDeAnalise {
 
 export type ResultadoDoPortfolio = Omit<AnalisePortfolioDTO, CamposDoArquivo | 'quantidadeDeProjetos'> & {
   modelo: string;
+  uso?: UsoDeTokensIa;
 };
 
 export interface PedidoDeAnalisePortfolio {
@@ -92,6 +132,7 @@ export interface ResultadoDaConversa {
   texto: string;
   /** Modelo que de fato respondeu (pode ser o de fallback). */
   modelo: string;
+  uso?: UsoDeTokensIa;
 }
 
 /** A IA propriamente dita: recebe os dados resumidos e devolve o relatório estruturado. */
@@ -102,6 +143,41 @@ export interface ModeloDeAnalise {
   conversar(pedido: PedidoDeConversa): Promise<ResultadoDaConversa>;
   /** Confere se a chave é aceita e tem acesso ao modelo. Lança `ErroNaIa` se não. */
   testar(chave: string, modelo: ModeloIaDTO): Promise<void>;
+  /** Sugestões para uma seção da AV, em JSON no formato da seção (0.17.0). */
+  sugerirSecao(pedido: PedidoDeSugestao): Promise<ResultadoDaSugestao>;
+}
+
+/** Pedido de sugestões: instruções fixas da seção e o contexto montado pelo módulo de AVs. */
+export interface PedidoDeSugestao {
+  chave: string;
+  modelo: ModeloIaDTO;
+  secao: SecaoComSugestaoDTO;
+  instrucoes: string;
+  contexto: ContextoDeSugestaoAvDTO;
+}
+
+/** Item como o modelo devolve: a origem ainda é texto livre (o caso de uso confere contra as similares). */
+type Bruto<T> = Omit<T, 'origem'> & { origem: string };
+
+/** Resposta do modelo, já validada pelo esquema; listas da seção que não se aplica vêm vazias. */
+export interface SugestoesBrutas {
+  observacao: string | null;
+  textos: Bruto<SugestaoDeTextoDTO>[];
+  estrutura: Bruto<SugestaoDeEstruturaDTO> | null;
+  operacoes: Bruto<SugestaoDeOperacaoDTO>[];
+  materiais: Bruto<SugestaoDeMaterialDTO>[];
+  taxas: Bruto<SugestaoDeTaxasDTO>[];
+}
+
+export interface ResultadoDaSugestao {
+  sugestoes: SugestoesBrutas;
+  modelo: string;
+  uso?: UsoDeTokensIa;
+}
+
+/** Porta para o módulo AVs: o contexto da sugestão, com a permissão da área conferida lá. */
+export interface ConsultaParaSugestoesAv {
+  contexto(avId: string, secao: SecaoComSugestaoDTO): Promise<ContextoDeSugestaoAvDTO>;
 }
 
 /** Guarda as chaves das APIs cifradas, uma por provedor. Só o processo principal as vê. */

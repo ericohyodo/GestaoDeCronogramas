@@ -46,6 +46,20 @@ import { podeEditarAreaDaAv } from '../store/use-meu-perfil-av';
 import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
 import { PainelDeVerificacao } from './PainelDeVerificacao';
+import type { CampoDeTextoSugerivelDTO, SugestoesSecaoAvDTO } from '@contratos/ia.contrato';
+import { BotaoSugerirComIa } from './sugestoes/BotaoSugerirComIa';
+import { PainelDeSugestoes } from './sugestoes/PainelDeSugestoes';
+import { SeloSugerido } from './sugestoes/SeloSugerido';
+import { aceitarTexto, estruturaDaSugestao, type ItemDeSugestao, rotuloDaOrigem, textoDoNumero } from '../sugestoes/mesclar';
+import { ROTULO_DO_TIPO } from './ModalDoItemDaEstrutura';
+
+/** Rótulo de cada campo de texto que a IA pode sugerir (painel de sugestões). */
+const ROTULO_DO_CAMPO: Record<CampoDeTextoSugerivelDTO, string> = {
+  escopoTecnico: 'Escopo técnico',
+  riscosProjeto: 'Riscos do projeto',
+  premissasProjeto: 'Premissas do projeto',
+  restricoesProjeto: 'Restrições e barreiras',
+};
 
 /** O bloco de estrutura inclui tudo menos embalagem (que tem bloco próprio). */
 const TIPOS_DOS_MATERIAIS = TIPOS_NO_ESTRUTURA.filter((tipo) => tipo !== 'embalagem');
@@ -156,6 +170,10 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [proposta, setProposta] = useState<PropostaDesignDTO | null>(null);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
+  // "Sugerir com IA": resposta no painel e o que foi aceito e ainda não gravado (selo sob o campo).
+  const [sugestoes, setSugestoes] = useState<{ pedido: number; dados: SugestoesSecaoAvDTO } | null>(null);
+  const [sugeridos, setSugeridos] = useState<ReadonlyMap<CampoDeTextoSugerivelDTO | 'estrutura', string>>(new Map());
+  const [avisoSugestao, setAvisoSugestao] = useState<string | null>(null);
 
   /** Preenche o formulário com uma seção (a desta AV ao abrir, ou a de outra AV ao clonar). */
   const aplicarSecao = (secao: SecaoProdutoDTO) => {
@@ -186,6 +204,10 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const clonarDe = async (origem: AvResumoDTO) => {
     const secao = await clienteDesktop.avs.obterSecaoProduto(origem.id);
     aplicarSecao(secao);
+    // O conteúdo agora é o da AV clonada: sugestões pedidas antes e selos não valem mais.
+    setSugestoes(null);
+    setSugeridos(new Map());
+    setAvisoSugestao(null);
     await clienteDesktop.avs.copiarAnexosDeOutraAv({ avIdDestino: av.id, avIdOrigem: origem.id, secao: 'produto' });
     setVersaoDaGaleria((atual) => atual + 1);
   };
@@ -222,6 +244,44 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
 
   const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, materialPrincipal, processoPrincipal, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '', aceito: proposta.desenhoAceito } }, !carregando && proposta !== null);
 
+  /**
+   * Aceite de sugestões: textos só nos campos vazios; a estrutura só se ainda não houver nenhum item (as
+   * embalagens sugeridas ficam de fora, são do bloco Embalagem). Nada é gravado até o Salvar.
+   * @param itens itens aceitos no painel
+   */
+  const aceitarSugestoes = (itens: ItemDeSugestao[]) => {
+    const setters: Record<CampoDeTextoSugerivelDTO, (mudar: (atual: string) => string) => void> = {
+      escopoTecnico: setEscopoTecnico,
+      riscosProjeto: setRiscosProjeto,
+      premissasProjeto: setPremissasProjeto,
+      restricoesProjeto: setRestricoesProjeto,
+    };
+    const valores: Record<CampoDeTextoSugerivelDTO, string> = {
+      escopoTecnico,
+      riscosProjeto,
+      premissasProjeto,
+      restricoesProjeto,
+    };
+    const novos = new Map(sugeridos);
+    for (const item of itens) {
+      if (item.tipo === 'texto') {
+        const { campo, valor } = item.sugestao;
+        // Digitado depois de pedir a sugestão: o texto da pessoa fica.
+        if (valores[campo].trim()) continue;
+        setters[campo]((atual) => aceitarTexto(atual, valor));
+        novos.set(campo, rotuloDaOrigem(item.sugestao.origem));
+      } else if (item.tipo === 'estrutura') {
+        if (estrutura.length > 0) {
+          setAvisoSugestao('A estrutura já tem itens: a estrutura sugerida não foi aplicada (limpe a estrutura antes, se quiser usá-la).');
+          continue;
+        }
+        setEstrutura(estruturaDaSugestao(item.sugestao.itens, chaveLocal));
+        novos.set('estrutura', rotuloDaOrigem(item.sugestao.origem));
+      }
+    }
+    setSugeridos(novos);
+  };
+
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
     try {
@@ -254,6 +314,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         estrutura: estruturaParaEnvio(estrutura),
       });
       setVersao(salva.versao);
+      setSugeridos(new Map());
+      setAvisoSugestao(null);
       if (proposta && proposta.status !== 'pendente') {
         setProposta(
           await clienteDesktop.avs.salvarPropostaDesign({
@@ -335,13 +397,45 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       <PainelDeVerificacao avId={av.id} secao="produto" versaoSalva={versao} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ProgressoDaAba estados={estadosBlocos} rotulos={['Dados de entrada', 'Desenhos', 'Estrutura', 'Embalagem', 'Riscos e premissas', 'Investimentos']} />
-        <ClonarDeAv
-          avAtualId={av.id}
-          aba="Produto"
-          oQueCopia="Copia a estrutura do produto, os textos e o checklist, os investimentos e os desenhos anexados. Os desenhos são copiados na hora (os que esta AV já tem continuam)."
-          aoClonar={clonarDe}
-        />
+        <div className="flex flex-wrap items-start gap-2">
+          <BotaoSugerirComIa
+            avId={av.id}
+            secao="produto"
+            podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.produto?.id, 'produto')}
+            aoReceber={(dados) => setSugestoes({ pedido: Date.now(), dados })}
+          />
+          <ClonarDeAv
+            avAtualId={av.id}
+            aba="Produto"
+            oQueCopia="Copia a estrutura do produto, os textos e o checklist, os investimentos e os desenhos anexados. Os desenhos são copiados na hora (os que esta AV já tem continuam)."
+            aoClonar={clonarDe}
+          />
+        </div>
       </div>
+      {sugestoes && (
+        <PainelDeSugestoes
+          key={sugestoes.pedido}
+          sugestoes={sugestoes.dados}
+          descrever={(item) => {
+            if (item.tipo === 'texto') return { alvo: ROTULO_DO_CAMPO[item.sugestao.campo], valor: item.sugestao.valor };
+            if (item.tipo === 'estrutura') {
+              return {
+                alvo: 'Estrutura do produto',
+                valor: item.sugestao.itens
+                  .map((no) => {
+                    const quantidade = no.quantidade !== null ? ` (${textoDoNumero(no.quantidade)} ${no.unidade ?? ''})`.replace(' )', ')') : '';
+                    return `${no.pai !== null ? '   ' : ''}${ROTULO_DO_TIPO[no.tipo]}: ${[no.codigo, no.descricao].filter(Boolean).join(' · ')}${quantidade}`;
+                  })
+                  .join('\n'),
+              };
+            }
+            return { alvo: '', valor: '' };
+          }}
+          aoAceitar={(itens) => aceitarSugestoes(itens)}
+          aoFechar={() => setSugestoes(null)}
+        />
+      )}
+      {avisoSugestao && <p className="text-xs text-texto-secundario">{avisoSugestao}</p>}
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao
           titulo="Dados de Entrada Técnica"
@@ -449,6 +543,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           value={escopoTecnico}
           onChange={(e) => setEscopoTecnico(e.target.value)}
         />
+        <SeloSugerido origem={sugeridos.get('escopoTecnico')} />
       </SecaoAv>
 
       <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-5 p-5">
@@ -512,7 +607,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[2]} tom="rosa" className="p-5">
+      <SecaoAv estado={estadosBlocos[2]} tom="rosa" className="flex flex-col gap-2 p-5">
+        <SeloSugerido origem={sugeridos.get('estrutura')} />
         <ArvoreDeEstrutura
           nos={estrutura}
           // O conjunto principal se chama pelo número do desenho do cliente (o código do cliente da aba Comercial).
@@ -562,30 +658,41 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           }}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <AreaTexto
-            rotulo="Riscos do Projeto"
-            ajuda="O que pode dar errado no desenvolvimento ou na produção deste item (tolerâncias apertadas, fornecedor único, tecnologia nova, prazo curto…)."
-            value={riscosProjeto}
-            onChange={(e) => setRiscosProjeto(e.target.value)}
-          />
-          <AreaTexto
-            rotulo="Premissas do Projeto"
-            ajuda="O que foi assumido como verdade para montar esta análise (volume estável, ferramental dedicado, material fornecido pelo cliente…). Se uma premissa mudar, a análise pode mudar."
-            value={premissasProjeto}
-            onChange={(e) => setPremissasProjeto(e.target.value)}
-          />
-          <AreaTexto
-            rotulo="Recursos do Projeto"
-            ajuda="Pessoas, equipamentos, laboratórios e serviços externos necessários para desenvolver o item."
-            value={recursosProjeto}
-            onChange={(e) => setRecursosProjeto(e.target.value)}
-          />
-          <AreaTexto
-            rotulo="Restrições e Barreiras"
-            ajuda="Limitações que restringem a solução: calendário do cliente, normas, capacidade, materiais indisponíveis, patentes."
-            value={restricoesProjeto}
-            onChange={(e) => setRestricoesProjeto(e.target.value)}
-          />
+          <div className="flex flex-col gap-1">
+            <AreaTexto
+              rotulo="Riscos do Projeto"
+              ajuda="O que pode dar errado no desenvolvimento ou na produção deste item (tolerâncias apertadas, fornecedor único, tecnologia nova, prazo curto…)."
+              value={riscosProjeto}
+              onChange={(e) => setRiscosProjeto(e.target.value)}
+            />
+            <SeloSugerido origem={sugeridos.get('riscosProjeto')} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <AreaTexto
+              rotulo="Premissas do Projeto"
+              ajuda="O que foi assumido como verdade para montar esta análise (volume estável, ferramental dedicado, material fornecido pelo cliente…). Se uma premissa mudar, a análise pode mudar."
+              value={premissasProjeto}
+              onChange={(e) => setPremissasProjeto(e.target.value)}
+            />
+            <SeloSugerido origem={sugeridos.get('premissasProjeto')} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <AreaTexto
+              rotulo="Recursos do Projeto"
+              ajuda="Pessoas, equipamentos, laboratórios e serviços externos necessários para desenvolver o item."
+              value={recursosProjeto}
+              onChange={(e) => setRecursosProjeto(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <AreaTexto
+              rotulo="Restrições e Barreiras"
+              ajuda="Limitações que restringem a solução: calendário do cliente, normas, capacidade, materiais indisponíveis, patentes."
+              value={restricoesProjeto}
+              onChange={(e) => setRestricoesProjeto(e.target.value)}
+            />
+            <SeloSugerido origem={sugeridos.get('restricoesProjeto')} />
+          </div>
         </div>
         <AreaTexto
           rotulo="Informações Complementares"

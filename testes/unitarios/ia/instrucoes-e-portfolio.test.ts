@@ -180,6 +180,9 @@ describe('Portfólio', () => {
       conversar: async () => {
         throw new Error('não usado');
       },
+      sugerirSecao: async () => {
+        throw new Error('não usado');
+      },
       analisarPortfolio: async (pedido) => {
         pedidos.push(pedido);
         return { modelo: pedido.modelo, saude: 'atencao', resumo: 'ok', projetos: [], conflitosDeRecursos: [], riscos: [], prioridades: [] };

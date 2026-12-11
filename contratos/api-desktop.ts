@@ -124,6 +124,9 @@ import type {
   ResumoDeConversaDTO,
   SalvarInstrucoesIaEntrada,
   UltimaAnaliseEntrada,
+  SugerirSecaoAvEntrada,
+  SugestoesSecaoAvDTO,
+  GastoIaDoMesDTO,
 } from './ia.contrato';
 import type { ExportacaoPdfDTO } from './impressao.contrato';
 import type { PreferenciasDTO, TemaDTO } from './preferencias.contrato';
@@ -447,6 +450,13 @@ export interface ApiDesktop {
     /** A análise de AVs mais recente; `null` se ainda não houver. */
     ultimaAnaliseAvs(): Promise<Resultado<AnaliseAvsDTO | null>>;
     conversarAvs(entrada: ConversarComIaEntrada): Promise<Resultado<RespostaDoChatDTO>>;
+    /**
+     * "Sugerir com IA" numa aba da AV (Produto, Processo ou Custo): só quem edita a área. Não grava nada;
+     * a tela aplica o que a pessoa aceitar, só nos campos vazios, e grava no "Salvar".
+     */
+    sugerirSecaoAv(entrada: SugerirSecaoAvEntrada): Promise<Resultado<SugestoesSecaoAvDTO>>;
+    /** Administrador: gasto estimado da IA no mês corrente, por função (sem conteúdo das chamadas). */
+    gastoDoMes(): Promise<Resultado<GastoIaDoMesDTO>>;
     /** Histórico do chat do usuário logado, por escopo (mais recentes primeiro). */
     listarConversas(escopo: EscopoIaDTO): Promise<Resultado<ResumoDeConversaDTO[]>>;
     obterConversa(id: string): Promise<Resultado<ConversaDTO>>;

@@ -37,6 +37,18 @@ import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta, tabelaOpcionalCompleta } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, type TomSecao, ProgressoDaAba } from './SecaoAv';
 import { PainelDeVerificacao } from './PainelDeVerificacao';
+import type { SugestoesSecaoAvDTO } from '@contratos/ia.contrato';
+import { BotaoSugerirComIa } from './sugestoes/BotaoSugerirComIa';
+import { PainelDeSugestoes } from './sugestoes/PainelDeSugestoes';
+import { SeloSugerido } from './sugestoes/SeloSugerido';
+import { aceitarMateriais, aceitarTaxas, type ItemDeSugestao, textoDoNumero } from '../sugestoes/mesclar';
+import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
+
+/** Selo de uma tabela com linhas sugeridas e ainda não gravadas. */
+function seloDaTabela(linhas: readonly { chave: string }[], sugeridas: ReadonlySet<string>): string | undefined {
+  const n = linhas.filter((linha) => sugeridas.has(linha.chave)).length;
+  return n > 0 ? `${n} ${n === 1 ? 'linha' : 'linhas'}` : undefined;
+}
 
 const TOM_MATERIAL: Record<SecaoCustoMaterialDTO, TomSecao> = {
   materia_prima: 'verde',
@@ -200,6 +212,10 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
+  // "Sugerir com IA": resposta no painel e linhas tocadas pelas sugestões aceitas, até o Salvar.
+  const [sugestoes, setSugestoes] = useState<{ pedido: number; dados: SugestoesSecaoAvDTO } | null>(null);
+  const [sugeridas, setSugeridas] = useState<ReadonlySet<string>>(new Set());
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
 
   useEffect(() => {
     Promise.all([
@@ -270,6 +286,30 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
 
   const { sujo, marcarLimpo } = useAlteracoes({ incoterm, observacoes, materiaPrima, outrosInsumos, embalagem, processo }, !carregando);
 
+  /**
+   * Aceite de sugestões: materiais completam a linha existente (mesmo código ou descrição) ou entram no fim;
+   * taxas só nas vazias da linha de mesmo processo e máquina. Custo unitário nunca vem da IA.
+   * @param itens itens aceitos no painel
+   */
+  const aceitarSugestoes = (itens: ItemDeSugestao[]) => {
+    const materiais = itens.flatMap((item) => (item.tipo === 'material' ? [item.sugestao] : []));
+    const taxas = itens.flatMap((item) => (item.tipo === 'taxas' ? [item.sugestao] : []));
+    const tocadas = new Set(sugeridas);
+    if (materiais.length > 0) {
+      const { porSecao, sugeridas: novas } = aceitarMateriais(totaisPorSecao, materiais, chaveLocal);
+      setMateriaPrima(porSecao.materia_prima);
+      setOutrosInsumos(porSecao.outros_insumos);
+      setEmbalagem(porSecao.embalagem);
+      for (const chave of novas.keys()) tocadas.add(chave);
+    }
+    if (taxas.length > 0) {
+      const { linhas, sugeridas: novas } = aceitarTaxas(processo, taxas);
+      setProcesso(linhas);
+      for (const chave of novas.keys()) tocadas.add(chave);
+    }
+    setSugeridas(tocadas);
+  };
+
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
     try {
@@ -299,6 +339,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         processo: itensProcesso,
       });
       setVersao(salva.versao);
+      setSugeridas(new Set());
       marcarLimpo();
       return true;
     } catch (falha) {
@@ -338,7 +379,48 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5">
       <PainelDeVerificacao avId={av.id} secao="custo" versaoSalva={versao} />
-      <ProgressoDaAba estados={estadosBlocos} rotulos={['Condições', 'Matéria-prima', 'Outros insumos', 'Embalagem', 'Processo']} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ProgressoDaAba estados={estadosBlocos} rotulos={['Condições', 'Matéria-prima', 'Outros insumos', 'Embalagem', 'Processo']} />
+        <BotaoSugerirComIa
+          avId={av.id}
+          secao="custo"
+          podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.custo?.id, 'custo')}
+          aoReceber={(dados) => setSugestoes({ pedido: Date.now(), dados })}
+        />
+      </div>
+      {sugestoes && (
+        <PainelDeSugestoes
+          key={sugestoes.pedido}
+          sugestoes={sugestoes.dados}
+          descrever={(item) => {
+            if (item.tipo === 'material') {
+              const m = item.sugestao;
+              const quantidade = [m.qtdeBruta !== null && `bruta ${textoDoNumero(m.qtdeBruta)}`, m.qtdeNet !== null && `líquida ${textoDoNumero(m.qtdeNet)}`, m.unidadeMedida]
+                .filter(Boolean)
+                .join(' ');
+              return {
+                alvo: ROTULO_SECAO_CUSTO_MATERIAL[m.secao],
+                valor: [m.codigoItem, m.descricao, quantidade].filter(Boolean).join(' · '),
+              };
+            }
+            if (item.tipo === 'taxas') {
+              const t = item.sugestao;
+              const taxas = [
+                t.taxaMod !== null && `MOD ${textoDoNumero(t.taxaMod)}`,
+                t.taxaMoi !== null && `MOI ${textoDoNumero(t.taxaMoi)}`,
+                t.taxaGgf !== null && `GGF ${textoDoNumero(t.taxaGgf)}`,
+              ].filter(Boolean);
+              return {
+                alvo: `Taxas · ${[t.processo, t.maquina].filter(Boolean).join(' · ')}`,
+                valor: `${taxas.join(' · ')} (só as taxas vazias da linha são preenchidas)`,
+              };
+            }
+            return { alvo: '', valor: '' };
+          }}
+          aoAceitar={(itens) => aceitarSugestoes(itens)}
+          aoFechar={() => setSugestoes(null)}
+        />
+      )}
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao
           titulo="Condições"
@@ -390,6 +472,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
                   </Botao>
                 </div>
                 {avisoPorSecao[secaoAtual] && <p className="text-xs text-texto-secundario">{avisoPorSecao[secaoAtual]}</p>}
+                <SeloSugerido origem={seloDaTabela(totaisPorSecao[secaoAtual], sugeridas)} />
               </div>
             }
             aoLimpar={() => setPorSecao[secaoAtual]([])}
@@ -461,6 +544,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
                 }
               />
               {avisoImportacao && <p className="text-xs text-texto-secundario">{avisoImportacao}</p>}
+              <SeloSugerido origem={seloDaTabela(processo, sugeridas)} />
             </div>
           }
           aoAdicionar={() => setProcesso((atual) => [...atual, novaLinhaProcesso(chaveLocal())])}
