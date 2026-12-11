@@ -61,6 +61,7 @@ export class SalvarSecaoProcesso implements CasoDeUso<AtualizarSecaoProcessoEntr
     }
     const operacoes: Operacao[] = entrada.operacoes.map((item, indice) => {
       const eficiencia = validarEficiencia(item.eficiencia);
+      const pecasHora = numeroOpcionalNaoNegativo(item.pecasHora, 'As peças por hora', 10_000_000);
       const lidaEm = item.eficienciaLidaEm ? new Date(item.eficienciaLidaEm) : null;
       return {
         id: this.geradorDeId.gerar(),
@@ -71,7 +72,10 @@ export class SalvarSecaoProcesso implements CasoDeUso<AtualizarSecaoProcessoEntr
         maquina: normalizarMaquinaDaOperacao(item.maquina),
         setor: textoCurtoOpcional(item.setor, 'O setor'),
         qtdeOperadores: numeroOpcionalNaoNegativo(item.qtdeOperadores, 'A quantidade de operadores', 1000),
-        pecasHora: numeroOpcionalNaoNegativo(item.pecasHora, 'As peças por hora', 10_000_000),
+        pecasHora,
+        // Pç/h sem origem informada foi digitada; sem pç/h não há origem.
+        pecasHoraOrigem: pecasHora == null ? null : (item.pecasHoraOrigem ?? 'manual'),
+        pecasHoraReferencia: pecasHora == null ? null : textoCurtoOpcional(item.pecasHoraReferencia, 'A referência da pç/h'),
         eficiencia,
         eficienciaOrigem: eficiencia == null ? null : (item.eficienciaOrigem ?? 'manual'),
         eficienciaLidaEm: eficiencia != null && lidaEm && !Number.isNaN(lidaEm.getTime()) ? lidaEm : null,

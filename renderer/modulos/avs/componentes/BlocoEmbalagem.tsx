@@ -4,6 +4,7 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
 import { estruturaDeDto, estruturaParaEnvio, type NoEditavel } from './ArvoreDeEstrutura';
@@ -159,13 +160,13 @@ export function BlocoEmbalagem({
                     <input aria-label="Descrição da embalagem" className={CLASSE_CELULA_EDITAVEL} maxLength={200} disabled={!podeEditar} value={no.descricao} onChange={(e) => mudar(no.chave, { descricao: e.target.value })} />
                   </td>
                   <td className="px-2 py-1">
-                    <input aria-label="Quantidade de embalagens" type="number" min={1} step={1} className={`${CLASSE_CELULA_EDITAVEL} text-right`} disabled={!podeEditar} value={no.qtdEmbalagens} onChange={(e) => mudar(no.chave, { qtdEmbalagens: e.target.value })} />
+                    <EntradaNumero aria-label="Quantidade de embalagens" className={`${CLASSE_CELULA_EDITAVEL} text-right`} disabled={!podeEditar} valor={no.qtdEmbalagens} aoMudar={(v) => mudar(no.chave, { qtdEmbalagens: v })} />
                   </td>
                   <td className="px-2 py-1">
                     <input aria-label="Unidade da embalagem" className={CLASSE_CELULA_EDITAVEL} maxLength={10} disabled={!podeEditar} value={no.unidade} onChange={(e) => mudar(no.chave, { unidade: e.target.value })} />
                   </td>
                   <td className="px-2 py-1">
-                    <input aria-label="Quantidade de peças" type="number" min={1} step={1} className={`${CLASSE_CELULA_EDITAVEL} text-right`} disabled={!podeEditar} value={no.pecasPorEmbalagem} onChange={(e) => mudar(no.chave, { pecasPorEmbalagem: e.target.value })} />
+                    <EntradaNumero aria-label="Quantidade de peças" className={`${CLASSE_CELULA_EDITAVEL} text-right`} disabled={!podeEditar} valor={no.pecasPorEmbalagem} aoMudar={(v) => mudar(no.chave, { pecasPorEmbalagem: v })} />
                   </td>
                   <td className="px-2 py-1 text-right tabular-nums text-texto-secundario">{formatarQuantidade(no.quantidade)}</td>
                   <td className="px-1 py-1">

@@ -1,5 +1,27 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.18.0 — 11/12/2026
+
+### Novidades
+- **Números em pt-BR em todos os campos:** milhar com ponto e decimal com vírgula (500.000; 1,5; 1.234,56) nas abas
+  Comercial, Eng. Produto, Eng. Processo, PCP e Mapa de Custo, no portfólio, nas Configurações, na SD e nas tarefas.
+  Aceita digitar com ou sem o ponto do milhar; as setas e a roda do mouse não mudam mais o valor sem querer.
+  A quantidade da estrutura não trava mais a digitação a partir de 1.000.
+- **Origem da pç/h na Eng. Processo:** cada operação guarda de onde veio a pç/h e mostra um selo — SAFER (padrão
+  da máquina, com o mês do OEE), FOLHA (folha de processo de um item do SAFER), TEMPLATE, OUTRA AV ou IA; passe o
+  mouse para ver a referência. Pç/h digitada não tem selo. A pç/h aceita até 2 casas na Eng. Processo e no PCP.
+- **Alertas do SAFER com o mês:** "acima do padrão da máquina no SAFER (13.223 a 100%, OEE vigente 07/2026)" e a
+  eficiência comparada também mostram o mês do OEE. Se o SAFER tiver mais de um mês para a mesma máquina, vale o
+  mais recente.
+
+### Alterações
+- **Comercial → Identificação:** saíram os campos Origem, Programa e Ano SOP/EOP. Os valores já gravados ficam
+  guardados (o Programa vindo do portfólio continua na SD) e o bloco fica completo sem eles. No grupo de AVs, o
+  Programa não fica mais "pendente" e Origem/SOP deixam de ser copiados.
+
+### Banco de dados
+- Migração **0073**: origem e referência da pç/h nas operações da Eng. Processo (operações antigas ficam sem origem).
+
 ## 0.17.2 — 11/12/2026
 
 ### Correções

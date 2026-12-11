@@ -15,6 +15,10 @@ export type PagadorInvestimento = (typeof PAGADORES_INVESTIMENTO)[number];
 
 export type OrigemEficiencia = 'safer' | 'manual' | 'padrao';
 
+/** De onde veio a pç/h: padrão da máquina no SAFER, folha de processo de um item, template, outra AV, IA ou digitada. */
+export const ORIGENS_PECAS_HORA = ['manual', 'maquina', 'folha', 'template', 'av', 'ia'] as const;
+export type OrigemPecasHora = (typeof ORIGENS_PECAS_HORA)[number];
+
 /** Um investimento de uma categoria dentro da operação. Valor `null` = existente (não precisa investir). */
 export interface InvestimentoDaOperacao {
   valor: number | null;
@@ -41,6 +45,9 @@ export interface Operacao {
   qtdeOperadores: number | null;
   /** Peças por hora a 100%. */
   pecasHora: number | null;
+  pecasHoraOrigem: OrigemPecasHora | null;
+  /** Referência da pç/h (ex.: "OEE vigente 07/2026", "AV 26-012"). */
+  pecasHoraReferencia: string | null;
   /** Eficiência em % (ex.: 72,87). */
   eficiencia: number | null;
   eficienciaOrigem: OrigemEficiencia | null;

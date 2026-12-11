@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import type { ConfigVerificacaoDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 
@@ -142,17 +142,14 @@ export function ConfiguracaoVerificacao() {
         <form onSubmit={(evento) => void salvar(evento)} className="mt-4 flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {CAMPOS.map(({ campo, rotulo, ajuda, min, max, inteiro }) => (
-              <CampoTexto
+              <CampoNumero
                 key={campo}
                 rotulo={rotulo}
                 ajuda={`${ajuda} Entre ${min} e ${max}.`}
-                type="number"
-                inputMode={inteiro ? 'numeric' : 'decimal'}
-                min={min}
-                max={max}
-                step={inteiro ? 1 : 'any'}
-                value={form[campo]}
-                onChange={(e) => setForm((atual) => (atual ? { ...atual, [campo]: e.target.value } : atual))}
+                casas={inteiro ? 0 : 2}
+                maximo={max}
+                valor={form[campo]}
+                aoMudar={(v) => setForm((atual) => (atual ? { ...atual, [campo]: v } : atual))}
               />
             ))}
           </div>

@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import type { PrazosConfigDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 
@@ -92,16 +92,12 @@ export function ConfiguracaoPrazosAreas() {
         <form onSubmit={(evento) => void salvar(evento)} className="mt-4 flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {AREAS.map(({ chave, rotulo }) => (
-              <CampoTexto
+              <CampoNumero
                 key={chave}
                 rotulo={`${rotulo} (dias úteis)`}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={30}
-                step={1}
-                value={form[chave]}
-                onChange={(evento) => setForm((atual) => (atual ? { ...atual, [chave]: evento.target.value } : atual))}
+                maximo={30}
+                valor={form[chave]}
+                aoMudar={(v) => setForm((atual) => (atual ? { ...atual, [chave]: v } : atual))}
               />
             ))}
           </div>

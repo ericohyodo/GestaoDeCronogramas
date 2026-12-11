@@ -16,6 +16,8 @@ const operacaoBase = {
   bloco: 'raiz',
   setor: null,
   qtdeOperadores: null,
+  pecasHoraOrigem: null,
+  pecasHoraReferencia: null,
   eficiencia: null,
   eficienciaOrigem: null,
   eficienciaLidaEm: null,

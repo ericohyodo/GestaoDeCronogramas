@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { ChevronDown, ChevronUp, Info, Plus } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { formatarNumeroBr } from '@/compartilhado/numero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { CLASSE_CELULA_EDITAVEL } from '../TabelaDeMateriais';
@@ -20,7 +21,6 @@ import {
 import { Tabela } from '@/compartilhado/ui/Tabela';
 import { CabecalhoDaTabelaDeOperacoes, type CampoDaOperacao, OperacaoDaTabela } from './LinhaDeOperacaoProcesso';
 
-const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 export type { CampoDaOperacao };
 
@@ -122,10 +122,10 @@ export function BlocoDeProcesso({
           <Indicador>
             {bloco.operacoes.length} {bloco.operacoes.length === 1 ? 'operação' : 'operações'}
           </Indicador>
-          {operadores > 0 && <Indicador>{NUMERO.format(operadores)} operadores</Indicador>}
+          {operadores > 0 && <Indicador>{formatarNumeroBr(operadores, 0)} operadores</Indicador>}
           {gargalo && (
             <Indicador destaque="perigo">
-              Gargalo {NUMERO.format(gargalo.pecasHora)} pç/h{gargalo.maquina ? ` · ${gargalo.maquina}` : ''}
+              Gargalo {formatarNumeroBr(gargalo.pecasHora, 0)} pç/h{gargalo.maquina ? ` · ${gargalo.maquina}` : ''}
             </Indicador>
           )}
           {investimento > 0 && <Indicador destaque="alerta">Invest. {formatarMoeda(investimento)}</Indicador>}

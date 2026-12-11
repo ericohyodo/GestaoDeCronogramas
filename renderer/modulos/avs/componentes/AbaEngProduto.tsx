@@ -13,7 +13,8 @@ import {
   type SecaoProdutoDTO,
 } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
-import { AreaTexto, CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
+import { AreaTexto, Selecao } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
@@ -701,13 +702,11 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           onChange={(e) => setInfoComplementar(e.target.value)}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <CampoTexto
+          <CampoNumero
             rotulo="Prazo do protótipo (dias)"
             ajuda="Quantos dias corridos a engenharia precisa para entregar o protótipo, contados a partir da liberação da AV."
-            type="number"
-            min={0}
-            value={prazoPrototipoDias}
-            onChange={(e) => setPrazoPrototipoDias(e.target.value)}
+            valor={prazoPrototipoDias}
+            aoMudar={(v) => setPrazoPrototipoDias(v)}
           />
           <Selecao
             rotulo="Complexidade"

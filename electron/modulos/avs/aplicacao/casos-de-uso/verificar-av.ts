@@ -164,7 +164,7 @@ export class VerificarAv {
     return new Map(
       respostas.map((r) => [
         normalizarNome(r.maquina),
-        { pecasHora: r.pecasHora, eficiencia: r.eficiencia, eficienciaOrigem: r.eficienciaOrigem },
+        { pecasHora: r.pecasHora, eficiencia: r.eficiencia, eficienciaOrigem: r.eficienciaOrigem, referencia: r.referencia },
       ]),
     );
   }

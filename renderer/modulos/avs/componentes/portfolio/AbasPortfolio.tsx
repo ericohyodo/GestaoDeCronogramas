@@ -6,6 +6,7 @@ import type { AreaChecagemDTO, CustosPortfolioDTO, PortfolioDaAvDTO } from '@con
 import { clienteDesktop } from '@/compartilhado/api/cliente-desktop';
 import { formatarMoeda } from '@/compartilhado/formatacao';
 import { AreaTexto, CampoData, CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero, EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
@@ -118,13 +119,11 @@ export function AbaComercialPortfolio({ av }: { av: AvDetalheDTO }) {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <CampoTexto rotulo="Cliente" value={campos.cliente} onChange={(e) => mudar('cliente', e.target.value)} />
           <CampoTexto rotulo="Solicitante" value={campos.solicitante} onChange={(e) => mudar('solicitante', e.target.value)} />
-          <CampoTexto
+          <CampoNumero
             rotulo="Volume anual (peças)"
             ajuda="Peças por ano previstas na cotação. O PCP usa este volume (÷ 12) para calcular a carga e os turnos."
-            type="number"
-            min={0}
-            value={campos.volumeAnual}
-            onChange={(e) => mudar('volumeAnual', e.target.value)}
+            valor={campos.volumeAnual}
+            aoMudar={(v) => mudar('volumeAnual', v)}
           />
           <CampoData rotulo="Prazo para AV" value={campos.prazoCliente} onChange={(e) => mudar('prazoCliente', e.target.value)} />
         </div>
@@ -352,14 +351,12 @@ function FormularioDeCusto({ av, dados }: { av: AvDetalheDTO; dados: PortfolioDa
                 <CelulaTabela className="pl-3">{rotulo}</CelulaTabela>
                 <CelulaTabela className="tabular-nums">{formatarMoeda(referencia[chave])}</CelulaTabela>
                 <CelulaTabela className="pr-3">
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.0001"
+                  <EntradaNumero
+                    casas={4}
                     aria-label={`${rotulo} atualizado`}
                     className="h-8 w-full rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-sm tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
-                    value={novos[chave]}
-                    onChange={(e) => setNovos((atual) => ({ ...atual, [chave]: e.target.value }))}
+                    valor={novos[chave]}
+                    aoMudar={(v) => setNovos((atual) => ({ ...atual, [chave]: v }))}
                   />
                 </CelulaTabela>
               </LinhaTabela>

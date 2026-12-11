@@ -68,6 +68,14 @@ describe('verificarProcesso', () => {
     expect(regras(verificarProcesso(abaixo))).not.toContain('P1b');
   });
 
+  it('P1b e P2 mostram o mês do OEE vigente do SAFER', () => {
+    const safer = new Map([['pr-004', maquinaNoSafer({ pecasHora: 200, eficiencia: 80, referencia: '2026-07' })]]);
+    const ctx = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 250, eficiencia: 60 })]) });
+    const alertas = verificarProcesso(ctx);
+    expect(alertas.find((a) => a.regra === 'P1b')?.mensagem).toContain('(200 a 100%, OEE vigente 07/2026)');
+    expect(alertas.find((a) => a.regra === 'P2')?.mensagem).toContain('SAFER: 80% (OEE vigente 07/2026)');
+  });
+
   it('P2: eficiência manual longe da do SAFER é atenção; perto não alerta', () => {
     const safer = new Map([['pr-004', maquinaNoSafer({ eficiencia: 80 })]]);
     const longe = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { eficiencia: 60 })]) });

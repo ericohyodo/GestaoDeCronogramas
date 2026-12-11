@@ -4,6 +4,7 @@ import type { BlocoProcesso } from '../dominio/bloco-processo';
 import {
   type InvestimentosDaOperacao,
   type OrigemEficiencia,
+  type OrigemPecasHora,
   type Operacao,
   validarInvestimentosDaOperacao,
 } from '../dominio/operacao';
@@ -38,6 +39,8 @@ interface LinhaOperacao {
   setor: string | null;
   qtde_operadores: number | null;
   pecas_hora: number | null;
+  pecas_hora_origem: OrigemPecasHora | null;
+  pecas_hora_referencia: string | null;
   eficiencia: number | null;
   eficiencia_origem: OrigemEficiencia | null;
   eficiencia_lida_em: string | null;
@@ -73,9 +76,9 @@ export class RepositorioSecaoProcessoSqlite implements RepositorioSecaoProcesso 
       excluirOperacoes: db.prepare<[string]>('DELETE FROM av_operacoes WHERE av_id = ?'),
       inserirOperacao: db.prepare<[LinhaOperacao]>(`
         INSERT INTO av_operacoes (id, av_id, ordem, bloco, descricao, maquina, setor, qtde_operadores, pecas_hora,
-                                  eficiencia, eficiencia_origem, eficiencia_lida_em, investimentos, croqui)
+                                  pecas_hora_origem, pecas_hora_referencia, eficiencia, eficiencia_origem, eficiencia_lida_em, investimentos, croqui)
         VALUES (@id, @av_id, @ordem, @bloco, @descricao, @maquina, @setor, @qtde_operadores, @pecas_hora,
-                @eficiencia, @eficiencia_origem, @eficiencia_lida_em, @investimentos, @croqui)
+                @pecas_hora_origem, @pecas_hora_referencia, @eficiencia, @eficiencia_origem, @eficiencia_lida_em, @investimentos, @croqui)
       `),
       listarBlocos: db.prepare<[string], LinhaBloco>('SELECT * FROM av_processo_blocos WHERE av_id = ? ORDER BY chave'),
       excluirBlocos: db.prepare<[string]>('DELETE FROM av_processo_blocos WHERE av_id = ?'),
@@ -173,6 +176,8 @@ function paraOperacaoEntidade(linha: LinhaOperacao): Operacao {
     setor: linha.setor,
     qtdeOperadores: linha.qtde_operadores,
     pecasHora: linha.pecas_hora,
+    pecasHoraOrigem: linha.pecas_hora_origem ?? null,
+    pecasHoraReferencia: linha.pecas_hora_referencia ?? null,
     eficiencia: linha.eficiencia,
     eficienciaOrigem: linha.eficiencia_origem,
     eficienciaLidaEm: linha.eficiencia_lida_em ? new Date(linha.eficiencia_lida_em) : null,
@@ -192,6 +197,8 @@ function paraOperacaoLinha(avId: string, item: Operacao): LinhaOperacao {
     setor: item.setor,
     qtde_operadores: item.qtdeOperadores,
     pecas_hora: item.pecasHora,
+    pecas_hora_origem: item.pecasHoraOrigem,
+    pecas_hora_referencia: item.pecasHoraReferencia,
     eficiencia: item.eficiencia,
     eficiencia_origem: item.eficienciaOrigem,
     eficiencia_lida_em: item.eficienciaLidaEm ? item.eficienciaLidaEm.toISOString() : null,

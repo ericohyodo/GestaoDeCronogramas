@@ -71,6 +71,7 @@ import { migracao0069 } from './0069-av-material-processo-principal';
 import { migracao0070 } from './0070-av-verificacoes';
 import { migracao0071 } from './0071-av-alertas-justificados-registro';
 import { migracao0072 } from './0072-ia-uso';
+import { migracao0073 } from './0073-operacao-origem-pecas-hora';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -145,4 +146,5 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0070,
   migracao0071,
   migracao0072,
+  migracao0073,
 ];

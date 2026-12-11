@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { NoEstruturaDTO, NoEstruturaEntrada, TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { CampoQuantidade } from './CampoQuantidade';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
 import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
@@ -190,34 +191,28 @@ export function ArvoreDeEstrutura({
               onClick={(e) => e.stopPropagation()}
               title={`Quantidade na estrutura: ${formatarQuantidade(no.quantidade)} ${no.unidade} por peça`}
             >
-              <input
-                type="number"
-                min={1}
-                step={1}
+              <EntradaNumero
                 aria-label={`Quantidade de embalagens de ${nome}`}
                 title="Quantidade de embalagens"
                 className="h-7 w-[48px] rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
                 placeholder="1"
-                value={no.qtdEmbalagens}
-                onChange={(e) => {
-                  aoMudar(no.chave, 'qtdEmbalagens', e.target.value);
-                  const quantidade = quantidadeDasPecas(no.pecasPorEmbalagem, e.target.value);
+                valor={no.qtdEmbalagens}
+                aoMudar={(v) => {
+                  aoMudar(no.chave, 'qtdEmbalagens', v);
+                  const quantidade = quantidadeDasPecas(no.pecasPorEmbalagem, v);
                   if (quantidade) aoMudar(no.chave, 'quantidade', quantidade);
                 }}
               />
               <span className="text-xs text-texto-sutil">{no.unidade || 'emb'} /</span>
-              <input
-                type="number"
-                min={1}
-                step={1}
+              <EntradaNumero
                 aria-label={`Quantidade de peças de ${nome}`}
                 title="Quantidade de peças"
                 className="h-7 w-[60px] rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
                 placeholder="—"
-                value={no.pecasPorEmbalagem}
-                onChange={(e) => {
-                  aoMudar(no.chave, 'pecasPorEmbalagem', e.target.value);
-                  const quantidade = quantidadeDasPecas(e.target.value, no.qtdEmbalagens);
+                valor={no.pecasPorEmbalagem}
+                aoMudar={(v) => {
+                  aoMudar(no.chave, 'pecasPorEmbalagem', v);
+                  const quantidade = quantidadeDasPecas(v, no.qtdEmbalagens);
                   if (quantidade) aoMudar(no.chave, 'quantidade', quantidade);
                 }}
               />

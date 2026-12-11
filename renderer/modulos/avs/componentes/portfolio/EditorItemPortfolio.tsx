@@ -9,6 +9,7 @@ import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desk
 import { formatarMoeda } from '@/compartilhado/formatacao';
 import { Botao, classeBotao } from '@/compartilhado/ui/Botao';
 import { AreaTexto, CampoData, CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { CATEGORIAS_DE_CUSTO, custoPorPeca } from '../../portfolio';
@@ -286,14 +287,12 @@ export function EditorItemPortfolio({ id, podeEditar }: { id: string | null; pod
           <TituloSecao>Custos de referência (por peça)</TituloSecao>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
             {CATEGORIAS_DE_CUSTO.map(({ chave, rotulo }) => (
-              <CampoTexto
+              <CampoNumero
                 key={chave}
                 rotulo={`${rotulo} (R$)`}
-                type="number"
-                min={0}
-                step="0.0001"
-                value={form.custos[chave]}
-                onChange={(e) => setForm((atual) => ({ ...atual, custos: { ...atual.custos, [chave]: e.target.value } }))}
+                casas={4}
+                valor={form.custos[chave]}
+                aoMudar={(v) => setForm((atual) => ({ ...atual, custos: { ...atual.custos, [chave]: v } }))}
               />
             ))}
             <CampoData

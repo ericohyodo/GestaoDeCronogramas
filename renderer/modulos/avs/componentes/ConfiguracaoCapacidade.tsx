@@ -5,7 +5,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import type { CapacidadeConfigDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 
@@ -82,24 +82,18 @@ export function ConfiguracaoCapacidade() {
       {form && (
         <form onSubmit={(evento) => void salvar(evento)} className="mt-4 flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-            <CampoTexto
+            <CampoNumero
               rotulo="Horas por turno"
-              type="number"
-              min={0.5}
-              max={24}
-              step="0.1"
-              value={form.horasPorTurno}
-              onChange={(e) => setForm((atual) => (atual ? { ...atual, horasPorTurno: e.target.value } : atual))}
+              casas={1}
+              maximo={24}
+              valor={form.horasPorTurno}
+              aoMudar={(v) => setForm((atual) => (atual ? { ...atual, horasPorTurno: v } : atual))}
             />
-            <CampoTexto
+            <CampoNumero
               rotulo="Dias produtivos por mês"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={31}
-              step={1}
-              value={form.diasProdutivosMes}
-              onChange={(e) => setForm((atual) => (atual ? { ...atual, diasProdutivosMes: e.target.value } : atual))}
+              maximo={31}
+              valor={form.diasProdutivosMes}
+              aoMudar={(v) => setForm((atual) => (atual ? { ...atual, diasProdutivosMes: v } : atual))}
             />
           </div>
           <div className="flex items-center justify-end gap-3">

@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { FILHOS_PERMITIDOS_NA_ESTRUTURA, TIPOS_NO_ESTRUTURA, type TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { Campo, CampoTexto, CLASSE_CAMPO, Selecao } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { CampoQuantidade } from './CampoQuantidade';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
@@ -218,25 +219,19 @@ function Conteudo({
       {ehEmbalagem && (
         <div className="flex flex-col gap-1">
           <div className="grid grid-cols-3 gap-3">
-            <CampoTexto
+            <CampoNumero
               rotulo="Qtde. de embalagens"
               ajuda="Quantas embalagens levam as peças ao lado. Ex.: 2 caixas para 100 peças."
-              type="number"
-              min={1}
-              step={1}
               required
-              value={qtdEmbalagens}
-              onChange={(e) => setQtdEmbalagens(e.target.value)}
+              valor={qtdEmbalagens}
+              aoMudar={(v) => setQtdEmbalagens(v)}
             />
-            <CampoTexto
+            <CampoNumero
               rotulo="Qtde. de peças"
               ajuda="Quantas peças do produto vão nessas embalagens. A estrutura recebe a fração por peça: 1 caixa para 50 peças = 0,02 caixa por peça."
-              type="number"
-              min={1}
-              step={1}
               required={!embalagemLegada}
-              value={pecasPorEmbalagem}
-              onChange={(e) => setPecasPorEmbalagem(e.target.value)}
+              valor={pecasPorEmbalagem}
+              aoMudar={(v) => setPecasPorEmbalagem(v)}
             />
             <CampoTexto
               rotulo="Unidade da embalagem"

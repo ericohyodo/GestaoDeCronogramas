@@ -5,6 +5,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
+import { formatarNumeroBr } from '@/compartilhado/numero';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { classificarLinha, type ClassificacaoDaLinha, EFICIENCIA_PADRAO, type ReferenciaDoProcesso } from '@contratos/capacidade-pcp';
 import {
@@ -220,54 +222,45 @@ export function TabelaDeCargas({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
+                    <EntradaNumero
                       aria-label={`Peças por hora da operação ${indice + 1}`}
+                      casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.pecasHora}
+                      valor={linha.pecasHora}
                       disabled={travas.valores}
-                      onChange={(e) => aoMudar(linha.chave, 'pecasHora', e.target.value)}
+                      aoMudar={(v) => aoMudar(linha.chave, 'pecasHora', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      min={0.01}
-                      max={EFICIENCIA_MAXIMA}
-                      step="any"
+                    <EntradaNumero
+                      casas={2}
+                      maximo={EFICIENCIA_MAXIMA}
                       aria-label={`Eficiência da operação ${indice + 1}, em %`}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.eficiencia}
-                      placeholder={String(situacao.eficienciaReferencia ?? EFICIENCIA_PADRAO)}
+                      valor={linha.eficiencia}
+                      placeholder={formatarNumeroBr(situacao.eficienciaReferencia ?? EFICIENCIA_PADRAO, 2)}
                       disabled={travas.valores}
-                      onChange={(e) => aoMudar(linha.chave, 'eficiencia', e.target.value)}
+                      aoMudar={(v) => aoMudar(linha.chave, 'eficiencia', v)}
                     />
                     {!novaMaquina && <OrigemDaEficiencia linha={linha} referencia={situacao} />}
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
+                    <EntradaNumero
+                      casas={4}
                       aria-label={`Conversão da operação ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.conversao}
+                      valor={linha.conversao}
                       disabled={travas.valores}
-                      onChange={(e) => aoMudar(linha.chave, 'conversao', e.target.value)}
+                      aoMudar={(v) => aoMudar(linha.chave, 'conversao', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
+                    <EntradaNumero
                       aria-label={`Carga atual da operação ${indice + 1}, em peças por mês`}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.cargaAtual}
+                      valor={linha.cargaAtual}
                       disabled={travas.valores}
-                      onChange={(e) => aoMudar(linha.chave, 'cargaAtual', e.target.value)}
+                      aoMudar={(v) => aoMudar(linha.chave, 'cargaAtual', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="text-sm tabular-nums text-texto-secundario" title="Calculada: volume anual ÷ 12 ÷ conversão">

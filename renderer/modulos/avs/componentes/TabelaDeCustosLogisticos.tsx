@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
@@ -78,14 +79,12 @@ export function TabelaDeCustosLogisticos({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       aria-label={`Valor do custo ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.valor}
-                      onChange={(e) => aoMudar(linha.chave, 'valor', e.target.value)}
+                      valor={linha.valor}
+                      aoMudar={(v) => aoMudar(linha.chave, 'valor', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="pr-3">

@@ -351,6 +351,8 @@ const esquemaOperacao = z.object({
   descricao: z.string(),
   maquina: z.string().nullish(),
   pecasHora: z.number().nullish(),
+  pecasHoraOrigem: z.enum(['manual', 'maquina', 'folha', 'template', 'av', 'ia']).nullish(),
+  pecasHoraReferencia: z.string().max(200).nullish(),
   bloco: z.string().max(200).nullish(),
   setor: z.string().max(200).nullish(),
   qtdeOperadores: z.number().nullish(),

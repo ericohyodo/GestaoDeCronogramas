@@ -11,6 +11,7 @@ import {
   matrizDeInvestimentos,
   novaLinhaOperacao,
   paraEntrada,
+  paraLinha,
   paraNumero,
   pecasHoraOee,
   totalDasOperacoes,
@@ -69,6 +70,8 @@ describe('Blocos da Eng. Processo', () => {
           setor: null,
           qtdeOperadores: 1,
           pecasHora: 1200,
+          pecasHoraOrigem: null,
+          pecasHoraReferencia: null,
           eficiencia: 79.48,
           eficienciaOrigem: 'safer',
           eficienciaLidaEm: null,
@@ -146,10 +149,42 @@ describe('dados da máquina do SAFER na operação', () => {
     });
   });
 
+  it('botão da linha: a pç/h passa a ter origem "maquina" com o mês do OEE; sem pç/h no SAFER, a origem fica', () => {
+    expect(aplicarDadosDaMaquina(digitada, safer, LIDA)).toMatchObject({ pecasHoraOrigem: 'maquina', pecasHoraReferencia: 'OEE vigente 07/2026' });
+    const manual = { ...digitada, pecasHoraOrigem: 'manual' as const };
+    expect(aplicarDadosDaMaquina(manual, padrao, LIDA)).toMatchObject({ pecasHoraOrigem: 'manual', pecasHoraReferencia: null });
+  });
+
   it('em lote: SAFER atualiza a eficiência; o padrão de 65% não passa por cima de valor digitado', () => {
     expect(aplicarEficienciaEmLote(digitada, safer, LIDA)).toMatchObject({ pecasHora: '500', eficiencia: '54.66', eficienciaOrigem: 'safer' });
     expect(aplicarEficienciaEmLote(digitada, padrao, LIDA)).toBe(digitada);
     const vazia = { ...novaLinhaOperacao('v'), maquina: 'XYZ-1' };
     expect(aplicarEficienciaEmLote(vazia, padrao, LIDA)).toMatchObject({ eficiencia: '65', eficienciaOrigem: 'padrao' });
+  });
+});
+
+describe('origem da pç/h da operação', () => {
+  const base = { descricao: 'Cortar', maquina: 'PR-060', pecasHora: 15900 };
+
+  it('linha nova não tem origem; operação gravada mantém a origem; sem origem gravada, é manual', () => {
+    expect(novaLinhaOperacao('n')).toMatchObject({ pecasHoraOrigem: null, pecasHoraReferencia: null });
+    expect(paraLinha({ ...base, pecasHoraOrigem: 'av', pecasHoraReferencia: 'AV 26-012' }, 'a')).toMatchObject({
+      pecasHoraOrigem: 'av', pecasHoraReferencia: 'AV 26-012',
+    });
+    expect(paraLinha(base, 'b')).toMatchObject({ pecasHoraOrigem: 'manual', pecasHoraReferencia: null });
+    expect(paraLinha({ descricao: 'Lavar' }, 'c')).toMatchObject({ pecasHoraOrigem: null });
+  });
+
+  it('carregar de template, de outra AV ou do SAFER marca a origem informada', () => {
+    expect(paraLinha({ ...base, pecasHoraOrigem: 'manual' }, 'd', { origem: 'template', referencia: 'Venturi padrão' })).toMatchObject({
+      pecasHoraOrigem: 'template', pecasHoraReferencia: 'Venturi padrão',
+    });
+    expect(paraLinha({ descricao: 'Lavar' }, 'e', { origem: 'template', referencia: 'X' })).toMatchObject({ pecasHoraOrigem: null });
+  });
+
+  it('salvar leva a origem; sem pç/h não leva origem', () => {
+    const linha = { ...novaLinhaOperacao('f'), descricao: 'Cortar', pecasHora: '13223', pecasHoraOrigem: 'maquina' as const, pecasHoraReferencia: 'OEE vigente 07/2026' };
+    expect(paraEntrada(linha, 'raiz')).toMatchObject({ pecasHoraOrigem: 'maquina', pecasHoraReferencia: 'OEE vigente 07/2026' });
+    expect(paraEntrada({ ...linha, pecasHora: '' }, 'raiz')).toMatchObject({ pecasHoraOrigem: null, pecasHoraReferencia: null });
   });
 });

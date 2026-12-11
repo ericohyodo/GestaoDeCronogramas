@@ -6,11 +6,11 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { BuscaItemSimilarDTO, OperacaoEntrada, SugestaoItemDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { formatarDataLocal } from '@/compartilhado/formatacao';
+import { formatarNumeroBr } from '@/compartilhado/numero';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CLASSE_CELULA_EDITAVEL } from '../TabelaDeMateriais';
 import { completarCodigo, filtrarSugestoes, rotuloDaSugestao } from '../../processo/sugestoes';
 
-const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
 /** Item escolhido na lista, já com as operações prontas para carregar. */
 interface Escolhido {
@@ -345,10 +345,10 @@ export function PainelItemSimilar({
                     <td className="py-1">{operacao.maquina ?? '—'}</td>
                     <td className="py-1 text-right tabular-nums">{operacao.qtdeOperadores ?? '—'}</td>
                     <td className="py-1 text-right tabular-nums">
-                      {operacao.pecasHora != null ? NUMERO.format(operacao.pecasHora) : '—'}
+                      {operacao.pecasHora != null ? formatarNumeroBr(operacao.pecasHora, 2) : '—'}
                     </td>
                     <td className="py-1 text-right tabular-nums">
-                      {operacao.eficiencia != null ? `${NUMERO.format(operacao.eficiencia)}%` : '—'}
+                      {operacao.eficiencia != null ? `${formatarNumeroBr(operacao.eficiencia, 2)}%` : '—'}
                     </td>
                   </tr>
                 ))}

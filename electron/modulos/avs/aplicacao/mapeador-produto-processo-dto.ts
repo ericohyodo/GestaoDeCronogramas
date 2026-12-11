@@ -17,6 +17,8 @@ export function paraOperacaoDTO(item: Operacao): OperacaoDTO {
     setor: item.setor,
     qtdeOperadores: item.qtdeOperadores,
     pecasHora: item.pecasHora,
+    pecasHoraOrigem: item.pecasHoraOrigem,
+    pecasHoraReferencia: item.pecasHoraReferencia,
     eficiencia: item.eficiencia,
     eficienciaOrigem: item.eficienciaOrigem,
     eficienciaLidaEm: item.eficienciaLidaEm ? item.eficienciaLidaEm.toISOString() : null,

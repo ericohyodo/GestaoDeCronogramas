@@ -83,13 +83,20 @@ export function aceitarOperacoes(
     const bloco = novos[sugestao.peca] ?? blocoVazio(sugestao.peca);
     const chave = chaveDaOperacao(sugestao.descricao, sugestao.maquina);
     if (bloco.operacoes.some((linha) => chaveDaOperacao(linha.descricao, linha.maquina) === chave)) continue;
-    const linha = paraLinha({
-      descricao: sugestao.descricao.trim(),
-      maquina: sugestao.maquina,
-      setor: sugestao.setor,
-      qtdeOperadores: sugestao.qtdeOperadores,
-      pecasHora: sugestao.pecasHora,
-    });
+    const linha = paraLinha(
+      {
+        descricao: sugestao.descricao.trim(),
+        maquina: sugestao.maquina,
+        setor: sugestao.setor,
+        qtdeOperadores: sugestao.qtdeOperadores,
+        pecasHora: sugestao.pecasHora,
+      },
+      undefined,
+      // Pç/h tirada de outra AV fica marcada com o número dela; senão, é da IA.
+      sugestao.origem.tipo === 'av'
+        ? { origem: 'av', referencia: sugestao.origem.numero }
+        : { origem: 'ia', referencia: rotuloDaOrigem(sugestao.origem) },
+    );
     novos[sugestao.peca] = { ...bloco, operacoes: [...bloco.operacoes, linha] };
     sugeridas.set(linha.chave, rotuloDaOrigem(sugestao.origem));
   }

@@ -3,6 +3,7 @@
 import { Eraser, Plus, Trash2 } from 'lucide-react';
 import { CLASSIFICACOES_INVESTIMENTO, type ClassificacaoInvestimentoDTO } from '@contratos/avs.contrato';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { ROTULO_CLASSIFICACAO_INVESTIMENTO } from '../rotulos';
@@ -121,12 +122,11 @@ export function TabelaDeInvestimentos({
                     </select>
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.valor}
-                      onChange={(e) => aoMudar(linha.chave, 'valor', e.target.value)}
+                      valor={linha.valor}
+                      aoMudar={(v) => aoMudar(linha.chave, 'valor', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="pr-3">

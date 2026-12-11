@@ -16,7 +16,7 @@ import { EFICIENCIA_PADRAO } from '@contratos/capacidade-pcp';
 import type { SugestoesSecaoAvDTO } from '@contratos/ia.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
@@ -38,6 +38,7 @@ import {
   operacaoCompleta,
   paraEntrada,
   paraLinha,
+  type FonteDaPecasHora,
   totalDeOperadores,
 } from '../processo/modelo';
 import { BlocoDeProcesso, type CampoDaOperacao } from './processo/BlocoDeProcesso';
@@ -176,13 +177,24 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
         if (linha.chave !== chaveLinha) return linha;
         // Digitar a eficiência troca a origem para manual.
         if (campo === 'eficiencia') return { ...linha, eficiencia: valor, eficienciaOrigem: valor.trim() ? 'manual' : null, eficienciaLidaEm: null };
+        // Digitar a pç/h também: ela deixa de ser a do SAFER, do template ou da outra AV.
+        if (campo === 'pecasHora') return { ...linha, pecasHora: valor, pecasHoraOrigem: valor.trim() ? 'manual' : null, pecasHoraReferencia: null };
         return { ...linha, [campo]: valor };
       }),
     }));
 
-  /** Carrega operações num bloco (template, SAFER ou outra AV). */
-  const carregarNoBloco = (chave: string, itens: OperacaoEntrada[], modo: 'substituir' | 'acrescentar', origem: string | null) => {
-    const novas = itens.map((item) => paraLinha(item));
+  /**
+   * Carrega operações num bloco (template, SAFER ou outra AV).
+   * @param fonte de onde vieram (marca a origem da pç/h das linhas)
+   */
+  const carregarNoBloco = (
+    chave: string,
+    itens: OperacaoEntrada[],
+    modo: 'substituir' | 'acrescentar',
+    origem: string | null,
+    fonte: FonteDaPecasHora,
+  ) => {
+    const novas = itens.map((item) => paraLinha(item, undefined, fonte));
     mudarBloco(chave, (bloco) => ({
       ...bloco,
       baseOrigem: origem ?? bloco.baseOrigem,
@@ -442,7 +454,9 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
               // O template guarda só a sequência: sem bloco e sem investimentos.
               .map((linha) => ({ ...paraEntrada(linha, chaveDestino, false), bloco: undefined }))
           }
-          aoCarregar={(itens) => carregarNoBloco(chaveDestino, itens, 'substituir', null)}
+          aoCarregar={(itens, nome) =>
+            carregarNoBloco(chaveDestino, itens, 'substituir', null, { origem: 'template', referencia: nome ? `Template ${nome}` : 'Template' })
+          }
           extra={
             <>
               <AcaoComAjuda ajuda="Copia as operações de um item já produzido (SAFER ou outra AV).">
@@ -491,7 +505,8 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
             avId={av.id}
             destino={nomeDestino}
             aoCarregar={(operacoes, modo, origem) => {
-              carregarNoBloco(chaveDestino, operacoes, modo, origem);
+              // "AV 26-012 (…)" = outra AV; senão, a folha de processo de um item do SAFER.
+              carregarNoBloco(chaveDestino, operacoes, modo, origem, { origem: origem.startsWith('AV ') ? 'av' : 'folha', referencia: origem });
               setBuscandoSimilar(false);
               setAviso({ texto: `${operacoes.length} operações carregadas em ${nomeDestino}. Salve a aba para gravar.`, erro: false });
             }}
@@ -591,14 +606,12 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
           ajuda="Tempo que a fábrica precisa, depois do protótipo aprovado, para ficar pronta para produzir em série (ferramental, ajustes, ensaios)."
           aoLimpar={() => setPrazoProducaoDias('')}
         />
-        <CampoTexto
+        <CampoNumero
           rotulo="Prazo de produção (dias)"
           ajuda="Quantos dias corridos a Engenharia de Processo precisa para deixar o processo pronto para produzir."
-          type="number"
-          min={0}
           classeContainer="max-w-48"
-          value={prazoProducaoDias}
-          onChange={(e) => setPrazoProducaoDias(e.target.value)}
+          valor={prazoProducaoDias}
+          aoMudar={(v) => setPrazoProducaoDias(v)}
         />
       </SecaoAv>
 

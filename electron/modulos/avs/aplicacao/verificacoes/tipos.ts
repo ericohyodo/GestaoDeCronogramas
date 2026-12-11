@@ -48,6 +48,8 @@ export interface MaquinaNoSafer {
   eficiencia: number;
   /** `padrao` = o SAFER não tem eficiência robusta (vale 65%). */
   eficienciaOrigem: 'safer' | 'padrao';
+  /** Mês do OEE vigente no SAFER ("2026-07"); `null` sem mês. */
+  referencia?: string | null;
 }
 
 export interface ContextoDeVerificacao {

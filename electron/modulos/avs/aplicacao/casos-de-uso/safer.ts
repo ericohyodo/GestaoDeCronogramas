@@ -108,7 +108,8 @@ const SQL_ROTEIRO = `
 const SQL_EFICIENCIAS = `
   SELECT m.idMaquina, m.txtMaquina, o.ANO_BASE, o.MES_BASE, o.IND_EFIC_CUSTO, o.intProducaoHoraPadrao
   FROM tblMaquina AS m INNER JOIN tblHistoricoOEE_Vigente AS o ON o.idMaquina = m.idMaquina
-  WHERE o.TIPO_INFO = 1`;
+  WHERE o.TIPO_INFO = 1
+  ORDER BY o.ANO_BASE, o.MES_BASE`;
 
 /** Termo para LIKE do Access: escapa os curingas digitados e envolve em %. */
 function padraoLike(termo: string): string {
@@ -178,11 +179,16 @@ class LeitorSafer {
       const pecasHora = numero(linha.intProducaoHoraPadrao);
       const ano = numero(linha.ANO_BASE);
       const mes = numero(linha.MES_BASE);
-      mapa.set(chaveDaMaquina(nome), {
+      const referencia = ano && mes ? `${ano}-${String(mes).padStart(2, '0')}` : '';
+      // A tabela vigente tem hoje uma linha por máquina; se vier mais de uma, vale a do mês mais recente.
+      const chave = chaveDaMaquina(nome);
+      const anterior = mapa.get(chave);
+      if (anterior && anterior.referencia > referencia) continue;
+      mapa.set(chave, {
         maquinaSafer: nome,
         eficiencia: indice != null && indice > 0 ? Math.round(indice * 10000) / 100 : null,
         pecasHora: pecasHora != null && pecasHora > 0 ? pecasHora : null,
-        referencia: ano && mes ? `${ano}-${String(mes).padStart(2, '0')}` : '',
+        referencia,
       });
     }
     return mapa;

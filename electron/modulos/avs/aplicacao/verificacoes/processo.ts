@@ -20,6 +20,16 @@ const rotulo = (op: Operacao): string => (op.maquina ? `${op.descricao} · ${op.
  * Pç/h de uma máquina numa AV similar: as operações de mesmo nome na mesma máquina; se não houver, todas da máquina.
  * @returns a mediana delas, ou `null` se a similar não usa a máquina
  */
+/**
+ * Mês do OEE vigente do SAFER para a mensagem ("2026-07" → "OEE vigente 07/2026").
+ * @param referencia mês no formato aaaa-mm
+ * @returns o texto, ou "" sem mês
+ */
+function oeeVigente(referencia: string | null | undefined): string {
+  const [ano, mes] = (referencia ?? '').split('-');
+  return ano && mes ? `OEE vigente ${mes}/${ano}` : '';
+}
+
 function pecasHoraNaReferencia(operacoes: readonly Operacao[], descricao: string, maquina: string): number | null {
   const daMaquina = operacoes.filter((op) => normalizarNome(op.maquina) === maquina && positivo(op.pecasHora));
   const mesmaOperacao = daMaquina.filter((op) => normalizarNome(op.descricao) === descricao);
@@ -91,7 +101,7 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
           'P1b',
           'atencao',
           sufixo,
-          `pç/h ${formatar(op.pecasHora)} em "${rotulo(op)}" acima do padrão da máquina no SAFER (${formatar(noSafer.pecasHora)} a 100%).`,
+          `pç/h ${formatar(op.pecasHora)} em "${rotulo(op)}" acima do padrão da máquina no SAFER (${formatar(noSafer.pecasHora)} a 100%${oeeVigente(noSafer.referencia) ? `, ${oeeVigente(noSafer.referencia)}` : ''}).`,
           rotulo(op),
           ['SAFER'],
           medidos,
@@ -117,7 +127,7 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
           'P2',
           'atencao',
           sufixo,
-          `Eficiência ${formatar(op.eficiencia)}% em "${rotulo(op)}"; SAFER: ${formatar(noSafer.eficiencia)}%.`,
+          `Eficiência ${formatar(op.eficiencia)}% em "${rotulo(op)}"; SAFER: ${formatar(noSafer.eficiencia)}%${oeeVigente(noSafer.referencia) ? ` (${oeeVigente(noSafer.referencia)})` : ''}.`,
           rotulo(op),
           ['SAFER'],
           medidos,

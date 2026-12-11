@@ -2,12 +2,12 @@
 
 import { CATEGORIAS_INVESTIMENTO_OPERACAO, type InvestimentoDTO } from '@contratos/avs.contrato';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { formatarNumeroBr } from '@/compartilhado/numero';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { TituloSecao } from '../SecaoAv';
 import { matrizDeInvestimentos, type LinhaOperacaoProcesso, ROTULO_CATEGORIA } from '../../processo/modelo';
 
-const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 /**
  * Resumo dos investimentos de todas as operações da AV: categoria × quem paga (Ferkoda / Cliente) e total de
@@ -65,7 +65,7 @@ export function ResumoInvestimentosProcesso({
         </table>
       </div>
       <p className="text-xs text-texto-secundario">
-        {NUMERO.format(operadores)} {operadores === 1 ? 'operador' : 'operadores'} somando todas as operações.
+        {formatarNumeroBr(operadores, 0)} {operadores === 1 ? 'operador' : 'operadores'} somando todas as operações.
       </p>
 
       {anteriores.length > 0 && (

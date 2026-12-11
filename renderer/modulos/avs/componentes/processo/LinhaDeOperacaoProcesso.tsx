@@ -4,8 +4,10 @@ import { CroquiDaPeca } from './CroquiDaPeca';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, CircleCheck, DatabaseArrowDown, Sparkles, Trash2, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { CATEGORIAS_INVESTIMENTO_OPERACAO } from '@contratos/avs.contrato';
+import { CATEGORIAS_INVESTIMENTO_OPERACAO, type OrigemPecasHoraDTO } from '@contratos/avs.contrato';
 import { formatarDataHora, formatarMoeda } from '@/compartilhado/formatacao';
+import { formatarNumeroBr } from '@/compartilhado/numero';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { CLASSE_CELULA_EDITAVEL } from '../TabelaDeMateriais';
@@ -29,7 +31,6 @@ import {
 /** Colunas de dados (as faixas de investimento ocupam todas). As ações ficam numa coluna à parte, fora da grade. */
 export const COLUNAS_DA_TABELA = 8;
 
-const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 
 /** Grade em cinza claro: linhas de baixo e da direita de cada célula (a da esquerda fica na 1ª coluna). */
 const GRADE = 'border-b border-r border-borda';
@@ -109,6 +110,30 @@ export function CabecalhoDaTabelaDeOperacoes() {
         </tr>
       </thead>
     </>
+  );
+}
+
+/** Rótulo curto da origem da pç/h (digitada não tem selo). */
+const ROTULO_ORIGEM_PECAS_HORA: Record<Exclude<OrigemPecasHoraDTO, 'manual'>, string> = {
+  maquina: 'SAFER',
+  folha: 'FOLHA',
+  template: 'TEMPLATE',
+  av: 'OUTRA AV',
+  ia: 'IA',
+};
+
+/**
+ * Selo de onde veio a pç/h (padrão da máquina no SAFER, folha de processo, template, outra AV ou IA), com a
+ * referência ao passar o mouse. Pç/h digitada não tem selo.
+ * @param origem origem da pç/h
+ * @param referencia ex.: "OEE vigente 07/2026", "AV 26-012"
+ */
+function SeloDaPecasHora({ origem, referencia }: { origem: OrigemPecasHoraDTO | null; referencia: string | null }) {
+  if (!origem || origem === 'manual') return null;
+  return (
+    <span className="mt-0.5 block text-right text-[10px] font-semibold text-primaria" title={referencia ?? undefined}>
+      {ROTULO_ORIGEM_PECAS_HORA[origem]}
+    </span>
   );
 }
 
@@ -231,36 +256,32 @@ export function OperacaoDaTabela({
           />
         </td>
         <td className={celula}>
-          <input
+          <EntradaNumero
             aria-label={`Operadores da operação ${numero}`}
-            type="number"
-            min={0}
-            step="0.5"
+            casas={1}
             className={clsx(CLASSE_CELULA_EDITAVEL, 'text-right')}
-            value={linha.qtdeOperadores}
-            onChange={(e) => aoMudar('qtdeOperadores', e.target.value)}
+            valor={linha.qtdeOperadores}
+            aoMudar={(v) => aoMudar('qtdeOperadores', v)}
           />
         </td>
         <td className={celula}>
-          <input
+          <EntradaNumero
             aria-label={`Peças por hora a 100% da operação ${numero}`}
-            type="number"
-            min={0}
+            casas={2}
             className={clsx(CLASSE_CELULA_EDITAVEL, 'text-right')}
-            value={linha.pecasHora}
-            onChange={(e) => aoMudar('pecasHora', e.target.value)}
+            valor={linha.pecasHora}
+            aoMudar={(v) => aoMudar('pecasHora', v)}
           />
+          <SeloDaPecasHora origem={linha.pecasHoraOrigem} referencia={linha.pecasHoraReferencia} />
         </td>
         <td className={celula}>
-          <input
+          <EntradaNumero
             aria-label={`Eficiência em % da operação ${numero}`}
-            type="number"
-            min={0}
-            max={150}
-            step="0.01"
+            casas={2}
+            maximo={150}
             className={clsx(CLASSE_CELULA_EDITAVEL, 'text-right')}
-            value={linha.eficiencia}
-            onChange={(e) => aoMudar('eficiencia', e.target.value)}
+            valor={linha.eficiencia}
+            aoMudar={(v) => aoMudar('eficiencia', v)}
           />
           {linha.eficienciaOrigem === 'padrao' && (
             <span
@@ -283,7 +304,7 @@ export function OperacaoDaTabela({
           className={clsx(celula, 'pt-3 pr-2.5 text-right text-sm tabular-nums', gargalo ? 'font-semibold text-perigo' : 'text-texto')}
           title={gargalo ? 'Gargalo do bloco (menor pç/h OEE)' : undefined}
         >
-          {oee != null ? NUMERO.format(oee) : '—'}
+          {oee != null ? formatarNumeroBr(oee, 0) : '—'}
         </td>
         {/* Ações à direita, fora da grade: ocupam a altura da operação inteira (valores + investimentos). */}
         <td rowSpan={aberta ? 3 : 2} className="pt-1.5 pl-1.5 align-top">
@@ -352,15 +373,13 @@ export function OperacaoDaTabela({
                       {ROTULO_CATEGORIA[categoria]}
                       <Ajuda texto={`${AJUDA_CATEGORIA[categoria]} Em branco = existente (sem investimento).`} />
                     </legend>
-                    <input
+                    <EntradaNumero
                       aria-label={`${ROTULO_CATEGORIA[categoria]}: valor em reais`}
-                      type="number"
-                      min={0}
-                      step="0.01"
+                      casas={2}
                       placeholder="R$ (vazio = existente)"
                       className={clsx(CLASSE_CELULA_EDITAVEL, 'text-right')}
-                      value={item.valor}
-                      onChange={(e) => aoMudarInvestimento(categoria, 'valor', e.target.value)}
+                      valor={item.valor}
+                      aoMudar={(v) => aoMudarInvestimento(categoria, 'valor', v)}
                     />
                     <input
                       aria-label={`${ROTULO_CATEGORIA[categoria]}: descrição`}

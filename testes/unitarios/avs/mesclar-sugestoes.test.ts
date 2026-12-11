@@ -66,6 +66,19 @@ describe('aceitarOperacoes', () => {
     expect([...sugeridas.values()]).toEqual(['Baseado na AV 26-004', 'Baseado na AV 26-004']);
     expect(sugeridas.has(novos.raiz!.operacoes[1]!.chave)).toBe(true);
   });
+
+  it('marca a origem da pç/h sugerida: número da AV de base, ou IA; sem pç/h, sem origem', () => {
+    const { blocos: novos } = aceitarOperacoes({}, [
+      operacao('raiz', 'Soldar', { maquina: 'SOL-1', pecasHora: 120 }),
+      operacao('raiz', 'Lavar', { maquina: 'ML-05', pecasHora: 900, origem: { tipo: 'ia' } }),
+      operacao('raiz', 'Dobrar', { pecasHora: null }),
+    ]);
+    expect(novos.raiz!.operacoes.map((l) => [l.pecasHoraOrigem, l.pecasHoraReferencia])).toEqual([
+      ['av', 'AV 26-004'],
+      ['ia', 'Sugestão da IA'],
+      [null, null],
+    ]);
+  });
 });
 
 describe('aplicarEficienciasNasSugeridas', () => {

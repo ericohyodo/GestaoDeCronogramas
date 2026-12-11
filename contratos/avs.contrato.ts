@@ -544,6 +544,11 @@ export type PagadorInvestimentoDTO = (typeof PAGADORES_INVESTIMENTO)[number];
  */
 export type OrigemEficienciaDTO = 'safer' | 'manual' | 'padrao';
 
+/** De onde veio a pç/h: `maquina` = padrão da máquina no SAFER, `folha` = folha de processo de um item no SAFER,
+ * `template`, `av` = outra AV, `ia` ou `manual` (digitada). */
+export const ORIGENS_PECAS_HORA = ['manual', 'maquina', 'folha', 'template', 'av', 'ia'] as const;
+export type OrigemPecasHoraDTO = (typeof ORIGENS_PECAS_HORA)[number];
+
 /** Bloco da peça principal / montagem final. */
 export const BLOCO_PROCESSO_RAIZ = 'raiz';
 
@@ -564,6 +569,9 @@ export interface OperacaoDTO {
   qtdeOperadores: number | null;
   /** Peças por hora a 100%. */
   pecasHora: number | null;
+  pecasHoraOrigem: OrigemPecasHoraDTO | null;
+  /** Referência da pç/h (ex.: "OEE vigente 07/2026", "AV 26-012"). */
+  pecasHoraReferencia: string | null;
   /** Eficiência em % (ex.: 72,87). */
   eficiencia: number | null;
   eficienciaOrigem: OrigemEficienciaDTO | null;
@@ -578,6 +586,8 @@ export interface OperacaoEntrada {
   descricao: string;
   maquina?: string | null;
   pecasHora?: number | null;
+  pecasHoraOrigem?: OrigemPecasHoraDTO | null;
+  pecasHoraReferencia?: string | null;
   bloco?: string | null;
   setor?: string | null;
   qtdeOperadores?: number | null;

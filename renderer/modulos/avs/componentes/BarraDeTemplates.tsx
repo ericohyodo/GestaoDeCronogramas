@@ -27,7 +27,8 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
   tipo: T;
   /** Itens atuais da tabela, no formato gravado no template. */
   itens: () => ItensDoTipo<T>;
-  aoCarregar: (itens: ItensDoTipo<T>) => void;
+  /** Recebe os itens e o nome do template carregado. */
+  aoCarregar: (itens: ItensDoTipo<T>, nome: string) => void;
   rotuloSalvar?: string;
   rotuloCarregar?: string;
   /** Texto curto de apoio embaixo do botão de salvar (opcional). */
@@ -81,7 +82,7 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
     executar(async () => {
       const template = templates.find((item) => item.id === escolhido);
       if (!template) throw new Error('Escolha um template.');
-      aoCarregar(template.itens as ItensDoTipo<T>);
+      aoCarregar(template.itens as ItensDoTipo<T>, template.nome);
       setModo('fechado');
       return `Template "${template.nome}" carregado. Salve a aba para gravar.`;
     });

@@ -61,7 +61,9 @@ export interface PropsAv extends CamposComerciaisAv {
 }
 
 /** Campos que mudam de produto para produto: não são herdados do grupo e ficam em alerta até serem preenchidos. */
-export const CAMPOS_DO_PRODUTO = ['descricao', 'codigo', 'volumeAnual', 'linha', 'programa'] as const;
+/** Campos próprios de cada produto (não herdados do grupo). O Programa saiu da tela na 0.18.0: não é herdado
+ * (`marcarHerdadoDoGrupo` o esvazia), mas também não fica pendente. */
+export const CAMPOS_DO_PRODUTO = ['descricao', 'codigo', 'volumeAnual', 'linha'] as const;
 
 export interface DadosNovaAv {
   id: string;

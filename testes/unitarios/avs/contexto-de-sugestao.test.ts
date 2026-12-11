@@ -90,6 +90,8 @@ function operacao(bloco: string, descricao: string): OperacaoDTO {
     setor: 'Estamparia',
     qtdeOperadores: 1,
     pecasHora: 600,
+    pecasHoraOrigem: null,
+    pecasHoraReferencia: null,
     eficiencia: 61,
     eficienciaOrigem: 'safer',
     eficienciaLidaEm: null,

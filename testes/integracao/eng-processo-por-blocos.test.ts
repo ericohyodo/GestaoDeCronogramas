@@ -143,6 +143,23 @@ describe('Eng. Processo por blocos', () => {
     expect((await obter.executar('av1')).operacoes[0]).toMatchObject({ eficiencia: 65, eficienciaOrigem: 'padrao' });
   });
 
+  it('grava de onde veio a pç/h; pç/h digitada sem origem é manual e sem pç/h não há origem', async () => {
+    await salvar.executar({
+      avId: 'av1',
+      operacoes: [
+        { bloco: 'raiz', descricao: 'Cortar', maquina: 'PR-060', pecasHora: 13223, pecasHoraOrigem: 'maquina', pecasHoraReferencia: 'OEE vigente 07/2026' },
+        { bloco: 'raiz', descricao: 'Dobrar', pecasHora: 500 },
+        { bloco: 'raiz', descricao: 'Lavar', pecasHoraOrigem: 'maquina', pecasHoraReferencia: 'OEE vigente 07/2026' },
+      ],
+      investimentos: [],
+    });
+    expect((await obter.executar('av1')).operacoes.map((o) => [o.descricao, o.pecasHoraOrigem, o.pecasHoraReferencia])).toEqual([
+      ['Cortar', 'maquina', 'OEE vigente 07/2026'],
+      ['Dobrar', 'manual', null],
+      ['Lavar', null, null],
+    ]);
+  });
+
   it('recusa croqui que não é imagem e eficiência fora do limite', async () => {
     const base = { avId: 'av1', operacoes: [], investimentos: [] };
     await expect(
@@ -171,6 +188,8 @@ class AccessFalso implements ConsultaAccess {
         { idMaquina: 52, txtMaquina: 'PR-054', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7948, intProducaoHoraPadrao: 1500 },
         { idMaquina: 188, txtMaquina: 'MU-001 (B)', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0.7075, intProducaoHoraPadrao: 1000 },
         { idMaquina: 259, txtMaquina: 'MU-004', ANO_BASE: 2026, MES_BASE: 7, IND_EFIC_CUSTO: 0, intProducaoHoraPadrao: 972 },
+        // Linha de um mês mais antigo da mesma máquina, vindo depois: não pode valer.
+        { idMaquina: 45, txtMaquina: 'PR-046', ANO_BASE: 2026, MES_BASE: 3, IND_EFIC_CUSTO: 0.5, intProducaoHoraPadrao: 900 },
       ];
     }
     if (sql.includes('GROUP BY f.CLIENTE')) {

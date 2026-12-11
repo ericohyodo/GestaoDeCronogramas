@@ -26,6 +26,8 @@ export function operacao(descricao: string, maquina: string | null, extra: Parti
     setor: null,
     qtdeOperadores: 1,
     pecasHora: 100,
+    pecasHoraOrigem: 'manual',
+    pecasHoraReferencia: null,
     eficiencia: 70,
     eficienciaOrigem: 'manual',
     eficienciaLidaEm: null,

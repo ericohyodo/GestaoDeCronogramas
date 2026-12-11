@@ -8,6 +8,7 @@ import {
   type OperacaoDTO,
   type OperacaoEntrada,
   type OrigemEficienciaDTO,
+  type OrigemPecasHoraDTO,
   type PagadorInvestimentoDTO,
 } from '@contratos/avs.contrato';
 
@@ -48,6 +49,10 @@ export interface LinhaOperacaoProcesso {
   setor: string;
   qtdeOperadores: string;
   pecasHora: string;
+  /** De onde veio a pç/h (`null` = sem pç/h). */
+  pecasHoraOrigem: OrigemPecasHoraDTO | null;
+  /** Referência da pç/h (ex.: "OEE vigente 07/2026", "AV 26-012"). */
+  pecasHoraReferencia: string | null;
   /** Eficiência em %. */
   eficiencia: string;
   eficienciaOrigem: OrigemEficienciaDTO | null;
@@ -166,6 +171,8 @@ export function novaLinhaOperacao(chave: string = chaveLocal()): LinhaOperacaoPr
     setor: '',
     qtdeOperadores: '',
     pecasHora: '',
+    pecasHoraOrigem: null,
+    pecasHoraReferencia: null,
     eficiencia: '',
     eficienciaOrigem: null,
     eficienciaLidaEm: null,
@@ -174,12 +181,24 @@ export function novaLinhaOperacao(chave: string = chaveLocal()): LinhaOperacaoPr
   };
 }
 
+/** Fonte de onde a operação foi carregada (template, outra AV, folha do SAFER, IA), para marcar a origem da pç/h. */
+export interface FonteDaPecasHora {
+  origem: OrigemPecasHoraDTO;
+  referencia: string | null;
+}
+
 /**
  * Operação vinda do banco, de template, do SAFER ou de outra AV → linha do formulário.
  * @param item operação (DTO ou entrada)
  * @param chave chave da linha
+ * @param fonte quando a operação vem de outra fonte (template, outra AV, SAFER, IA): a pç/h passa a ter essa origem
  */
-export function paraLinha(item: OperacaoDTO | OperacaoEntrada, chave: string = chaveLocal()): LinhaOperacaoProcesso {
+export function paraLinha(
+  item: OperacaoDTO | OperacaoEntrada,
+  chave: string = chaveLocal(),
+  fonte?: FonteDaPecasHora,
+): LinhaOperacaoProcesso {
+  const temPecasHora = item.pecasHora != null;
   const investimentos = investimentosVazios();
   for (const categoria of CATEGORIAS_INVESTIMENTO_OPERACAO) {
     const origem = item.investimentos?.[categoria];
@@ -197,6 +216,9 @@ export function paraLinha(item: OperacaoDTO | OperacaoEntrada, chave: string = c
     setor: item.setor ?? '',
     qtdeOperadores: textoDeNumero(item.qtdeOperadores),
     pecasHora: textoDeNumero(item.pecasHora),
+    pecasHoraOrigem: !temPecasHora ? null : (fonte?.origem ?? item.pecasHoraOrigem ?? 'manual'),
+    // A referência é guardada com até 100 caracteres (ex.: "Item … do SAFER, lido em …" pode ser maior).
+    pecasHoraReferencia: !temPecasHora ? null : ((fonte ? fonte.referencia : item.pecasHoraReferencia) ?? null)?.slice(0, 100) ?? null,
     eficiencia: textoDeNumero(item.eficiencia),
     eficienciaOrigem: item.eficiencia != null ? (item.eficienciaOrigem ?? 'manual') : null,
     eficienciaLidaEm: item.eficienciaLidaEm ?? null,
@@ -221,13 +243,16 @@ export function paraNumero(texto: string): number | null {
  */
 export function paraEntrada(linha: LinhaOperacaoProcesso, bloco: string, comInvestimentos = true): OperacaoEntrada {
   const eficiencia = paraNumero(linha.eficiencia);
+  const pecasHora = paraNumero(linha.pecasHora);
   return {
     bloco,
     descricao: linha.descricao.trim(),
     maquina: linha.maquina.trim() || null,
     setor: linha.setor.trim() || null,
     qtdeOperadores: paraNumero(linha.qtdeOperadores),
-    pecasHora: paraNumero(linha.pecasHora),
+    pecasHora,
+    pecasHoraOrigem: pecasHora == null ? null : (linha.pecasHoraOrigem ?? 'manual'),
+    pecasHoraReferencia: pecasHora == null ? null : linha.pecasHoraReferencia,
     eficiencia,
     eficienciaOrigem: eficiencia == null ? null : (linha.eficienciaOrigem ?? 'manual'),
     eficienciaLidaEm: eficiencia == null ? null : linha.eficienciaLidaEm,
@@ -329,6 +354,16 @@ export const operacaoCompleta = (linha: LinhaOperacaoProcesso): boolean =>
   !!linha.descricao.trim() && !!linha.maquina.trim() && paraNumero(linha.pecasHora) != null;
 
 /**
+ * Mês do OEE vigente do SAFER como referência ("2026-07" → "OEE vigente 07/2026").
+ * @param referencia mês aaaa-mm
+ * @returns o texto, ou `null` sem mês
+ */
+export function oeeVigente(referencia: string | null): string | null {
+  const [ano, mes] = (referencia ?? '').split('-');
+  return ano && mes ? `OEE vigente ${mes}/${ano}` : null;
+}
+
+/**
  * Botão "Puxar dados da máquina" da linha: grava as pçs/h padrão e a eficiência do SAFER (ou o padrão de 65%),
  * mesmo sobre valores digitados, porque é um pedido explícito para aquela operação.
  * @param linha operação da tela
@@ -339,7 +374,9 @@ export const operacaoCompleta = (linha: LinhaOperacaoProcesso): boolean =>
 export function aplicarDadosDaMaquina(linha: LinhaOperacaoProcesso, dados: EficienciaMaquinaDTO, lidaEm: string): LinhaOperacaoProcesso {
   return {
     ...linha,
-    pecasHora: dados.pecasHora != null ? String(dados.pecasHora) : linha.pecasHora,
+    ...(dados.pecasHora != null
+      ? { pecasHora: String(dados.pecasHora), pecasHoraOrigem: 'maquina' as const, pecasHoraReferencia: oeeVigente(dados.referencia) }
+      : {}),
     eficiencia: String(dados.eficiencia),
     eficienciaOrigem: dados.eficienciaOrigem,
     eficienciaLidaEm: lidaEm,

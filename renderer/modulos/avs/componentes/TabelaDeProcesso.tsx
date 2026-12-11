@@ -3,6 +3,7 @@
 import { Calculator, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
@@ -119,11 +120,10 @@ export function TabelaDeProcesso({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
+                    <EntradaNumero
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.pecasHora}
-                      onChange={(e) => aoMudar(linha.chave, 'pecasHora', e.target.value)}
+                      valor={linha.pecasHora}
+                      aoMudar={(v) => aoMudar(linha.chave, 'pecasHora', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela
@@ -133,50 +133,46 @@ export function TabelaDeProcesso({
                     {pecasHoraOeeDaLinha(linha)?.toLocaleString('pt-BR') ?? '—'}
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
+                    <EntradaNumero
+                      casas={1}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.qtdeColaboradores}
-                      onChange={(e) => aoMudar(linha.chave, 'qtdeColaboradores', e.target.value)}
+                      valor={linha.qtdeColaboradores}
+                      aoMudar={(v) => aoMudar(linha.chave, 'qtdeColaboradores', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.taxaMod}
-                      onChange={(e) => aoMudar(linha.chave, 'taxaMod', e.target.value)}
+                      valor={linha.taxaMod}
+                      aoMudar={(v) => aoMudar(linha.chave, 'taxaMod', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.taxaMoi}
-                      onChange={(e) => aoMudar(linha.chave, 'taxaMoi', e.target.value)}
+                      valor={linha.taxaMoi}
+                      aoMudar={(v) => aoMudar(linha.chave, 'taxaMoi', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.taxaGgf}
-                      onChange={(e) => aoMudar(linha.chave, 'taxaGgf', e.target.value)}
+                      valor={linha.taxaGgf}
+                      aoMudar={(v) => aoMudar(linha.chave, 'taxaGgf', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
                     <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        step="0.01"
+                      <EntradaNumero
+                        casas={4}
                         aria-label="Custo total da operação"
                         title={linha.custoManual ? 'Valor digitado à mão' : '(MOD + MOI + GGF) ÷ peças por hora'}
                         className={CLASSE_CELULA_EDITAVEL}
-                        value={linha.custoTotal}
-                        onChange={(e) => aoMudar(linha.chave, 'custoTotal', e.target.value)}
+                        valor={linha.custoTotal}
+                        aoMudar={(v) => aoMudar(linha.chave, 'custoTotal', v)}
                       />
                       {linha.custoManual && (
                         <BotaoIcone
