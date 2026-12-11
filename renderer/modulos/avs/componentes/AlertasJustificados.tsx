@@ -53,7 +53,7 @@ export function AlertasJustificados({ avId, etapaNumero }: Props) {
             className="flex gap-2.5 rounded-lg border border-borda/60 bg-superficie-solida/60 px-3 py-2 text-sm"
           >
             <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-sucesso" />
-            <div className="min-w-0">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               <p>
                 <span className="font-medium">{ROTULO_SECAO[alerta.secao]}:</span> {alerta.mensagem}
               </p>

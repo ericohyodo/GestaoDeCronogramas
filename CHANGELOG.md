@@ -1,5 +1,13 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.17.2 — 11/12/2026
+
+### Correções
+- **Página da AV com textos longos (todas as abas):** um código do cliente ou uma descrição muito longa (sem espaços)
+  não alarga mais a página. Na Eng. Processo, o cabeçalho de cada peça quebra a linha e a tabela de operações,
+  os indicadores e a coluna da equipe voltam a caber na tela. A estrutura do item de portfólio e as mensagens de
+  verificação, alertas abertos, alertas justificados, sugestões da IA e item similar também quebram a linha.
+
 ## 0.17.1 — 11/12/2026
 
 ### Correções

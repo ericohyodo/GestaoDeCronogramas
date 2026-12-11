@@ -103,7 +103,7 @@ export function BlocoDeProcesso({
           <p className="text-[11px] font-medium uppercase tracking-wide text-texto-secundario">
             {definicao.titulo} · cód. cliente
           </p>
-          <p className="truncate text-sm font-semibold text-titulo-secao" title={definicao.descricao ?? undefined}>
+          <p className="text-sm font-semibold text-titulo-secao [overflow-wrap:anywhere]" title={definicao.descricao ?? undefined}>
             {definicao.codigoCliente ?? '—'}
             {definicao.descricao && <span className="ml-2 font-normal text-texto-secundario">{definicao.descricao}</span>}
           </p>

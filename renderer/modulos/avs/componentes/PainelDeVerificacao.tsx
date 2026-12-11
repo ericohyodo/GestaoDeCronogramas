@@ -31,7 +31,7 @@ function LinhaDeAlerta({ alerta }: { alerta: AlertaDTO }) {
           alerta.gravidade === 'info' ? 'text-texto-sutil' : alerta.justificativa ? 'text-sucesso' : 'text-alerta',
         )}
       />
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <p>{alerta.mensagem}</p>
         {alerta.referencias.length > 0 && (
           <p className="text-xs text-texto-sutil">Referência: {alerta.referencias.join(', ')}</p>

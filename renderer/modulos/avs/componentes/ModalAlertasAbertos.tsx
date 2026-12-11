@@ -53,7 +53,7 @@ export function ModalAlertasAbertos({ alertas, enviando, erro, aoFechar, aoConfi
             <li key={alerta.chave} className="flex flex-col gap-2 rounded-lg border border-alerta/40 bg-alerta/5 p-3">
               <div className="flex gap-2 text-sm">
                 <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-alerta" />
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <p>{alerta.mensagem}</p>
                   {alerta.referencias.length > 0 && (
                     <p className="text-xs text-texto-sutil">Referência: {alerta.referencias.join(', ')}</p>

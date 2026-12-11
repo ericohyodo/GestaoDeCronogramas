@@ -331,7 +331,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
         <div data-tour="abas-av">
           <AbasDaAv abaAtiva={abaAtiva} aoSelecionar={selecionarAba} etapaAtual={etapa} />
         </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+        {/* minmax(0, …): um texto longo sem espaços (códigos do cliente) não alarga a coluna além da tela. */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <RegistroDaAbaContexto.Provider value={registrar}>
             <RecarregarAbaContexto.Provider value={recarregarAba}>
             <div key={`${abaAtiva}-${recarga}`} className="flex flex-col gap-5">

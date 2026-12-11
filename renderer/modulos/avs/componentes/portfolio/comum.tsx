@@ -159,9 +159,9 @@ export function EstruturaSomenteLeitura({ nos }: { nos: NoEstruturaDTO[] }) {
       ) : (
         <ul className="flex flex-col gap-0.5 rounded-lg border border-borda/60 bg-superficie-solida/60 p-2">
           {nos.map((no) => (
-            <li key={no.id} className="flex items-center gap-2 py-0.5 text-sm" style={{ paddingLeft: `${(nivel.get(no.id) ?? 0) * 20}px` }}>
-              <IconeDeEstrutura tipo={no.tipo} className="size-4" />
-              <span className="min-w-0 flex-1 truncate" title={ROTULO_DO_TIPO[no.tipo]}>
+            <li key={no.id} className="flex items-start gap-2 py-0.5 text-sm" style={{ paddingLeft: `${(nivel.get(no.id) ?? 0) * 20}px` }}>
+              <IconeDeEstrutura tipo={no.tipo} className="mt-0.5 size-4" />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" title={ROTULO_DO_TIPO[no.tipo]}>
                 {[no.codigo, no.descricao].filter(Boolean).join(' — ')}
               </span>
               <span className="shrink-0 text-xs tabular-nums text-texto-secundario">

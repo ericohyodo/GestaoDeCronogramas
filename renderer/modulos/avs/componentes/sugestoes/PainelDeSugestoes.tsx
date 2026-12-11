@@ -86,7 +86,7 @@ export function PainelDeSugestoes({
             const origem = item.sugestao.origem;
             return (
               <li key={item.id} className="flex items-start gap-3 rounded-lg border border-dashed border-primaria/40 bg-primaria/4 px-3 py-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-texto">{alvo}</span>
                     <span

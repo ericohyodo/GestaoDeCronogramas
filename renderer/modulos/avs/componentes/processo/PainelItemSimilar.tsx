@@ -269,7 +269,7 @@ export function PainelItemSimilar({
                         SAFER
                       </span>
                     </span>
-                    <span className="text-texto-secundario">
+                    <span className="text-texto-secundario [overflow-wrap:anywhere]">
                       {[item.cliente, item.descricao, item.codigoCliente && `cód. cliente ${item.codigoCliente}`].filter(Boolean).join(' · ')}
                     </span>
                     <span className="text-texto-sutil">
