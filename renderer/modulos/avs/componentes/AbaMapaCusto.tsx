@@ -22,7 +22,8 @@ import { AreaTexto, Selecao } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
-import { componentesDaEstrutura, estruturaDeDto } from './ArvoreDeEstrutura';
+import { estruturaDeDto } from './ArvoreDeEstrutura';
+import { itensDaEstruturaParaCusto, type ItemDaEstruturaParaCusto } from '../estrutura-para-custo';
 import { BarraDeTemplates } from './BarraDeTemplates';
 import { calcularCustoTotal, novaLinhaMaterial, TabelaDeMateriais, type LinhaMaterialEditavel } from './TabelaDeMateriais';
 import {
@@ -130,7 +131,7 @@ function paraItensProcesso(linhas: LinhaProcessoEditavel[]): ItemCustoProcessoEn
   }));
 }
 
-type ComponenteDaEstrutura = ReturnType<typeof componentesDaEstrutura>[number];
+type ComponenteDaEstrutura = ItemDaEstruturaParaCusto;
 
 /** Tipos da estrutura do produto que alimentam cada seção do mapa (insumos da árvore → "Outros insumos"). */
 const TIPOS_DA_ESTRUTURA_POR_SECAO: Record<SecaoCustoMaterialDTO, readonly TipoNoEstruturaDTO[]> = {
@@ -140,7 +141,7 @@ const TIPOS_DA_ESTRUTURA_POR_SECAO: Record<SecaoCustoMaterialDTO, readonly TipoN
 };
 
 const ROTULO_ITENS_DA_ESTRUTURA: Record<SecaoCustoMaterialDTO, string> = {
-  materia_prima: 'componente(s)',
+  materia_prima: 'matéria(s)-prima(s) e componente(s) comprado(s)',
   outros_insumos: 'insumo(s)',
   embalagem: 'embalagem(ns)',
 };
@@ -148,25 +149,31 @@ const ROTULO_ITENS_DA_ESTRUTURA: Record<SecaoCustoMaterialDTO, string> = {
 const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
- * Traz os componentes da estrutura do produto para as matérias-primas: quem já está na lista (mesmo código ou
- * mesma descrição) só tem a quantidade e a unidade atualizadas, mantendo custos; os novos entram no fim.
+ * Traz os itens da estrutura do produto (já somados) para a seção: quem já está na lista (mesmo código ou
+ * mesma descrição) tem a quantidade e a unidade trocadas pelo total da estrutura, mantendo custos; os novos
+ * entram no fim. Trazer de novo dá o mesmo resultado (a quantidade é substituída, nunca somada).
  */
 function mesclarComponentes(linhas: LinhaMaterialEditavel[], componentes: ComponenteDaEstrutura[]): LinhaMaterialEditavel[] {
   const resultado = [...linhas];
+  // Linha já atualizada nesta passada não recebe outro item (ex.: mesmo código em outra unidade).
+  const usadas = new Set<number>();
   for (const componente of componentes) {
     const existente = resultado.findIndex(
-      (linha) =>
-        (componente.codigo && linha.codigoItem && igual(linha.codigoItem, componente.codigo)) ||
-        igual(linha.descricao, componente.descricao),
+      (linha, indice) =>
+        !usadas.has(indice) &&
+        ((componente.codigo && linha.codigoItem && igual(linha.codigoItem, componente.codigo)) ||
+          igual(linha.descricao, componente.descricao)),
     );
     const quantidade = componente.quantidade != null ? String(componente.quantidade) : '';
     if (existente >= 0) {
+      usadas.add(existente);
       resultado[existente] = {
         ...resultado[existente]!,
         qtdeBruta: quantidade,
         unidadeMedida: componente.unidade || resultado[existente]!.unidadeMedida,
       };
     } else {
+      usadas.add(resultado.length);
       resultado.push({
         ...novaLinhaMaterial(chaveLocal()),
         codigoItem: componente.codigo,
@@ -231,7 +238,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         const arvore = estruturaDeDto(secaoProduto.estrutura);
         const daEstrutura = {} as Record<SecaoCustoMaterialDTO, ComponenteDaEstrutura[]>;
         for (const secaoAtual of SECOES_CUSTO_MATERIAL) {
-          daEstrutura[secaoAtual] = componentesDaEstrutura(arvore, TIPOS_DA_ESTRUTURA_POR_SECAO[secaoAtual]);
+          daEstrutura[secaoAtual] = itensDaEstruturaParaCusto(arvore, TIPOS_DA_ESTRUTURA_POR_SECAO[secaoAtual]);
         }
         setItensDaEstrutura(daEstrutura);
         // Seção sem itens salvos já nasce com o que a Eng. Produto especificou na estrutura, nas quantidades da árvore.
@@ -458,7 +465,9 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
                     title={
                       itensDaEstrutura[secaoAtual].length === 0
                         ? `A Eng. Produto ainda não salvou ${ROTULO_ITENS_DA_ESTRUTURA[secaoAtual]} na estrutura do produto`
-                        : undefined
+                        : secaoAtual === 'materia_prima'
+                          ? 'Traz as matérias-primas somadas de todos os componentes e os componentes comprados. Componente fabricado (com matéria-prima dentro) não entra: o custo dele vem da matéria-prima e do processo.'
+                          : 'Traz os itens da estrutura do produto, com os iguais somados.'
                     }
                     onClick={() => {
                       setPorSecao[secaoAtual]((atual) => mesclarComponentes(atual, itensDaEstrutura[secaoAtual]));

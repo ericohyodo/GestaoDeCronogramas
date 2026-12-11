@@ -73,31 +73,6 @@ export function estruturaParaEnvio(nos: readonly NoEditavel[]): NoEstruturaEntra
 }
 
 /**
- * Componentes e matérias-primas da estrutura com a quantidade acumulada por conjunto principal (a quantidade do item vezes a
- * dos itens em que ele está dentro). São eles que vão para as matérias-primas do Mapa de Custo.
- */
-export function componentesDaEstrutura(
-  nos: readonly NoEditavel[],
-  tipos: readonly NoEditavel['tipo'][] = ['componente', 'materia_prima'],
-): { codigo: string; descricao: string; quantidade: number | null; unidade: string }[] {
-  const porChave = new Map(nos.map((no) => [no.chave, no]));
-  const acumulada = (no: NoEditavel): number => {
-    const propria = no.quantidade.trim() === '' ? 1 : Number(no.quantidade) || 0;
-    const pai = no.paiChave ? porChave.get(no.paiChave) : undefined;
-    return pai ? propria * acumulada(pai) : propria;
-  };
-  return nos
-    .filter((no) => tipos.includes(no.tipo) && no.descricao.trim())
-    .map((no) => ({
-      codigo: no.codigo.trim(),
-      descricao: no.descricao.trim(),
-      // 8 casas: embalagens viram frações pequenas (1/30 000 pç/cx) que 4 casas zerariam.
-      quantidade: Math.round(acumulada(no) * 100_000_000) / 100_000_000,
-      unidade: no.unidade.trim(),
-    }));
-}
-
-/**
  * Estrutura do produto em árvore, no estilo das árvores de montagem de CAD: o conjunto principal (nome vindo do
  * desenho/código do cliente) na raiz e, dentro dele, conjuntos, componentes, embalagens e insumos, cada um com a
  * sua quantidade à direita. Itens novos entram pelo botão "Inserir item".
