@@ -1,5 +1,11 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.17.1 — 11/12/2026
+
+### Correções
+- **Estrutura do produto (Eng. Produto):** código e descrição muito longos (ex.: vários códigos do cliente
+  separados por "/") quebram a linha dentro do cartão, em vez de alargar a página e esconder a quantidade.
+
 ## 0.17.0 — 10/12/2026
 
 ### Novidades

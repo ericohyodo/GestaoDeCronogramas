@@ -143,12 +143,12 @@ export function ArvoreDeEstrutura({
           e.stopPropagation();
           alternar(chave);
         }}
-        className="grid size-4 shrink-0 place-items-center border border-texto-sutil/70 bg-superficie-solida text-[11px] font-semibold leading-none text-texto-secundario hover:text-texto"
+        className="mt-1.5 grid size-4 shrink-0 place-items-center border border-texto-sutil/70 bg-superficie-solida text-[11px] font-semibold leading-none text-texto-secundario hover:text-texto"
       >
         {recolhidos.has(chave) ? '+' : '−'}
       </button>
     ) : (
-      <span className="size-4 shrink-0" aria-hidden />
+      <span className="mt-1.5 size-4 shrink-0" aria-hidden />
     );
 
   const ramo = (no: NoEditavel) => {
@@ -169,13 +169,13 @@ export function ArvoreDeEstrutura({
         <div
           onClick={() => setSelecionada(no.chave)}
           className={clsx(
-            'group flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
+            'group flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
             selecionada === no.chave && 'bg-primaria/10 ring-1 ring-primaria/60',
           )}
         >
           {expansor(no.chave, filhosDoNo.length > 0)}
-          <IconeDeEstrutura tipo={no.tipo} />
-          <span className="min-w-0 flex-1 truncate text-sm" title={`${ROTULO_DO_TIPO[no.tipo]}: ${nome}`}>
+          <IconeDeEstrutura tipo={no.tipo} className="mt-1 size-5" />
+          <span className="min-w-0 flex-1 py-1 text-sm leading-5 [overflow-wrap:anywhere]" title={`${ROTULO_DO_TIPO[no.tipo]}: ${nome}`}>
             {nome || '(sem descrição)'}
           </span>
           <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
@@ -247,7 +247,7 @@ export function ArvoreDeEstrutura({
   const itensDoPrimeiroNivel = filhos.get(null) ?? [];
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <TituloSecao>Estrutura do produto</TituloSecao>
@@ -261,17 +261,17 @@ export function ArvoreDeEstrutura({
           <div
             onClick={() => setSelecionada(RAIZ)}
             className={clsx(
-              'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
+              'flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
               selecionada === RAIZ && 'bg-primaria/10 ring-1 ring-primaria/60',
             )}
           >
             {expansor(RAIZ, itensDoPrimeiroNivel.length > 0)}
-            <IconeDeEstrutura tipo="conjunto" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold" title="Nome automático: código do cliente">
+            <IconeDeEstrutura tipo="conjunto" className="mt-1 size-5" />
+            <span className="min-w-0 flex-1 py-1 text-sm font-semibold leading-5 [overflow-wrap:anywhere]" title="Nome automático: código do cliente">
               {nomeDoConjunto || 'Conjunto (preencha o Código do cliente na aba Comercial)'}
             </span>
-            <span className="rounded-full border border-borda px-2 text-[10px] font-medium text-texto-sutil">automático</span>
-            <span className="flex shrink-0 items-center gap-1 text-xs text-texto-sutil">
+            <span className="mt-1.5 shrink-0 rounded-full border border-borda px-2 text-[10px] font-medium text-texto-sutil">automático</span>
+            <span className="mt-1.5 flex shrink-0 items-center gap-1 text-xs text-texto-sutil">
               <span className="w-20 pr-2 text-right tabular-nums">1</span>
               <span className="w-7">un</span>
             </span>
