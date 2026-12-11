@@ -3,18 +3,21 @@
 ## 0.18.1 — 11/12/2026
 
 ### Correções
-- **Mapa de Custo → "Trazer da Estrutura do produto":** a mesma matéria-prima usada em vários componentes (ex.: AL 1070
-  em cada tubo) agora vem numa linha só com as quantidades **somadas**; antes ficava só a quantidade do último
-  componente. Itens iguais com unidades diferentes ficam em linhas separadas ("kg" e "KG" contam como a mesma).
-- **Componente fabricado não entra mais no custo:** componente com matéria-prima, insumo ou outro componente dentro é
-  fabricado (o custo dele vem da matéria-prima e do processo). Entram só a matéria-prima e os componentes comprados,
-  sem nada dentro (ex.: porca).
-- Trazer da estrutura duas vezes dá o mesmo resultado: a quantidade de uma linha existente é trocada pelo total, nunca
-  somada de novo.
+- **Mapa de Custo → "Trazer da Estrutura do produto":** cada item da estrutura vira uma linha, na ordem da árvore — o
+  componente e, logo abaixo, a matéria-prima dele —, cada um com a sua quantidade (vezes a dos itens em que está
+  dentro). Antes, a mesma matéria-prima usada em vários componentes (ex.: AL 1070 em cada tubo) ficava numa linha só,
+  com a quantidade do último componente. Assim o custo por kg informado compõe o custo item a item.
+- Trazer da estrutura de novo casa as linhas repetidas uma a uma (o 2º AL 1070 da estrutura cai no 2º AL 1070 da
+  tabela): a quantidade é atualizada e o custo digitado em cada linha fica.
+
+### Melhorias
+- **Modo DEV bem visível** (só ao rodar com `npm run dev`): barra de título tingida de vermelho com a etiqueta "Modo
+  DEV · banco de teste", "DEV" sobre o ícone do app (barra de título e login) e "[DEV]" no título da janela e da barra
+  de tarefas. O app instalado não muda.
 
 ### Atenção
-- AVs com o Mapa de Custo já salvo não mudam sozinhas: apague as linhas dos componentes fabricados (ou use "Limpar
-  Campos") e clique em "Trazer da Estrutura do produto".
+- AVs com o Mapa de Custo já salvo não mudam sozinhas: use "Limpar Campos" e clique em "Trazer da Estrutura do
+  produto".
 
 ## 0.18.0 — 11/12/2026
 

@@ -26,7 +26,8 @@ export function criarJanelaPrincipal(opcoes: OpcoesJanelaPrincipal): BrowserWind
   const corDeFundo = () => (opcoes.vidroNativo ? TRANSPARENTE : cores().fundo);
 
   const janela = new BrowserWindow({
-    title: 'Gestão de Novos Desenvolvimentos (AV-SD-PRO)',
+    // Em dev (npm run dev) o título leva [DEV], como a barra de título do renderer.
+    title: `${app.isPackaged ? '' : '[DEV] '}Gestão de Novos Desenvolvimentos (AV-SD-PRO)`,
     icon: CAMINHO_DO_ICONE,
     width: 1280,
     height: 800,

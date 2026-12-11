@@ -1,9 +1,9 @@
 import type { TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 
 // =====================================================================================================
-// Estrutura do produto → linhas do Mapa de Custo. Vai para o custo só o que se compra: matéria-prima,
-// insumo, embalagem e componente sem nada fabricado dentro. Itens iguais (mesmo código, ou mesma descrição
-// sem código, e mesma unidade) viram uma linha só, com as quantidades somadas.
+// Estrutura do produto → linhas do Mapa de Custo. Cada item da estrutura vira uma linha, na ordem da árvore
+// (o componente e logo abaixo a matéria-prima dele), com a quantidade por conjunto principal. Itens iguais em
+// componentes diferentes NÃO são somados: o custo por kg da matéria-prima compõe o custo item a item.
 // =====================================================================================================
 
 /** O que a conversão usa de um nó da árvore da tela. */
@@ -26,49 +26,95 @@ export interface ItemDaEstruturaParaCusto {
   unidade: string;
 }
 
-/** Tipos que, dentro de um componente, mostram que ele é fabricado aqui (o custo vem deles e do processo). */
-const TIPOS_QUE_FABRICAM: readonly TipoNoEstruturaDTO[] = ['componente', 'materia_prima', 'insumo'];
-
 // 8 casas: embalagens viram frações pequenas (1/30 000 pç/cx) que 4 casas zerariam.
 const arredondar = (valor: number) => Math.round(valor * 100_000_000) / 100_000_000;
 
-const normalizar = (texto: string) => texto.trim().toLowerCase();
+const quantidadePropria = (no: NoDaEstrutura) => (no.quantidade.trim() === '' ? 1 : Number(no.quantidade) || 0);
 
 /**
- * Itens da estrutura que vão para uma seção do Mapa de Custo, com a quantidade por conjunto principal (a do
- * item vezes a dos itens em que ele está dentro) e os iguais somados.
- * @param nos árvore da Eng. Produto
+ * Itens da estrutura que vão para uma seção do Mapa de Custo, um por linha.
+ * @param nos árvore da Eng. Produto (em qualquer ordem; a ordem entre irmãos é a da lista)
  * @param tipos tipos de nó da seção (ex.: componente e matéria-prima para "Matéria-prima")
- * @returns linhas na ordem da 1ª ocorrência; componente fabricado (com componente, matéria-prima ou insumo
- *   dentro) não entra
+ * @returns linhas na ordem da árvore (pai, depois os filhos), com a quantidade do item vezes a dos itens em
+ *   que ele está dentro
  */
 export function itensDaEstruturaParaCusto(
   nos: readonly NoDaEstrutura[],
   tipos: readonly TipoNoEstruturaDTO[],
 ): ItemDaEstruturaParaCusto[] {
-  const porChave = new Map(nos.map((no) => [no.chave, no]));
-  const fabricados = new Set(
-    nos.filter((no) => no.paiChave && TIPOS_QUE_FABRICAM.includes(no.tipo)).map((no) => no.paiChave as string),
-  );
-  const acumulada = (no: NoDaEstrutura, visitados = new Set<string>()): number => {
-    const propria = no.quantidade.trim() === '' ? 1 : Number(no.quantidade) || 0;
-    const pai = no.paiChave ? porChave.get(no.paiChave) : undefined;
-    // Árvore com ciclo (dado corrompido) não trava a tela.
-    if (!pai || visitados.has(no.chave)) return propria;
-    visitados.add(no.chave);
-    return propria * acumulada(pai, visitados);
-  };
-
-  const somados = new Map<string, ItemDaEstruturaParaCusto>();
+  const chaves = new Set(nos.map((no) => no.chave));
+  const filhos = new Map<string | null, NoDaEstrutura[]>();
   for (const no of nos) {
-    if (!tipos.includes(no.tipo) || !no.descricao.trim()) continue;
-    if (no.tipo === 'componente' && fabricados.has(no.chave)) continue;
-    const codigo = no.codigo.trim();
-    const chave = `${codigo ? `c:${normalizar(codigo)}` : `d:${normalizar(no.descricao)}`}|${normalizar(no.unidade)}`;
-    const quantidade = acumulada(no);
-    const existente = somados.get(chave);
-    if (existente) existente.quantidade = (existente.quantidade ?? 0) + quantidade;
-    else somados.set(chave, { codigo, descricao: no.descricao.trim(), quantidade, unidade: no.unidade.trim() });
+    // Pai que não está na lista: trata como raiz, para o item não sumir.
+    const pai = no.paiChave && chaves.has(no.paiChave) ? no.paiChave : null;
+    filhos.set(pai, [...(filhos.get(pai) ?? []), no]);
   }
-  return [...somados.values()].map((item) => ({ ...item, quantidade: item.quantidade == null ? null : arredondar(item.quantidade) }));
+
+  const resultado: ItemDaEstruturaParaCusto[] = [];
+  const visitados = new Set<string>();
+  const visitar = (no: NoDaEstrutura, multiplicador: number) => {
+    // Árvore com ciclo (dado corrompido) não trava a tela.
+    if (visitados.has(no.chave)) return;
+    visitados.add(no.chave);
+    const quantidade = quantidadePropria(no) * multiplicador;
+    if (tipos.includes(no.tipo) && no.descricao.trim()) {
+      resultado.push({ codigo: no.codigo.trim(), descricao: no.descricao.trim(), quantidade: arredondar(quantidade), unidade: no.unidade.trim() });
+    }
+    for (const filho of filhos.get(no.chave) ?? []) visitar(filho, quantidade);
+  };
+  for (const raiz of filhos.get(null) ?? []) visitar(raiz, 1);
+  return resultado;
+}
+
+/** O que a mescla usa de uma linha de material do Mapa de Custo. */
+interface LinhaDeMaterial {
+  codigoItem: string;
+  descricao: string;
+  qtdeBruta: string;
+  unidadeMedida: string;
+}
+
+const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Traz os itens da estrutura para as linhas de uma seção do custo. Cada item casa com uma linha que já existe
+ * (mesmo código ou mesma descrição), uma a uma e na ordem: o 2º AL 1070 da estrutura cai no 2º AL 1070 da
+ * tabela. A linha casada tem a quantidade e a U.M. trocadas pelas da estrutura e mantém os custos digitados;
+ * item sem linha entra no fim. Trazer de novo dá o mesmo resultado.
+ * @param linhas linhas atuais da seção
+ * @param itens itens da estrutura (de `itensDaEstruturaParaCusto`)
+ * @param novaLinha cria uma linha em branco (recebe o índice do item)
+ * @returns as linhas atualizadas
+ */
+export function mesclarItensDaEstrutura<L extends LinhaDeMaterial>(
+  linhas: readonly L[],
+  itens: readonly ItemDaEstruturaParaCusto[],
+  novaLinha: (indice: number) => L,
+): L[] {
+  const resultado = [...linhas];
+  const usadas = new Set<number>();
+  itens.forEach((item, indiceDoItem) => {
+    const existente = resultado.findIndex(
+      (linha, indice) =>
+        !usadas.has(indice) &&
+        ((item.codigo !== '' && linha.codigoItem.trim() !== '' && igual(linha.codigoItem, item.codigo)) ||
+          igual(linha.descricao, item.descricao)),
+    );
+    const quantidade = item.quantidade != null ? String(item.quantidade) : '';
+    if (existente >= 0) {
+      usadas.add(existente);
+      const atual = resultado[existente]!;
+      resultado[existente] = { ...atual, qtdeBruta: quantidade, unidadeMedida: item.unidade || atual.unidadeMedida };
+    } else {
+      usadas.add(resultado.length);
+      resultado.push({
+        ...novaLinha(indiceDoItem),
+        codigoItem: item.codigo,
+        descricao: item.descricao,
+        qtdeBruta: quantidade,
+        unidadeMedida: item.unidade,
+      });
+    }
+  });
+  return resultado;
 }
