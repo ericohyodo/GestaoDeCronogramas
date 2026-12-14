@@ -378,6 +378,7 @@ export function OperacaoDaTabela({
                       casas={2}
                       placeholder="R$ (vazio = existente)"
                       className={clsx(CLASSE_CELULA_EDITAVEL, 'text-right')}
+                      moeda
                       valor={item.valor}
                       aoMudar={(v) => aoMudarInvestimento(categoria, 'valor', v)}
                     />

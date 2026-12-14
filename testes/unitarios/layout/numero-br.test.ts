@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { formatarNumeroBr, lerNumeroBr } from '../../../renderer/compartilhado/numero';
+import { CASAS_MINIMAS_MOEDA, formatarNumeroBr, lerNumeroBr } from '../../../renderer/compartilhado/numero';
 
 describe('formatarNumeroBr', () => {
+  it('valor em R$: sempre ao menos 2 casas, até o máximo quando existem', () => {
+    const moeda = { minimas: CASAS_MINIMAS_MOEDA };
+    expect(formatarNumeroBr('0', 2, moeda)).toBe('0,00');
+    expect(formatarNumeroBr('1.5', 2, moeda)).toBe('1,50');
+    expect(formatarNumeroBr('1234', 4, moeda)).toBe('1.234,00');
+    expect(formatarNumeroBr('0.0234', 4, moeda)).toBe('0,0234');
+    expect(formatarNumeroBr('22.125', 4, moeda)).toBe('22,125');
+    expect(formatarNumeroBr('', 4, moeda)).toBe('');
+    // Mínimo maior que o máximo não quebra: vale o máximo.
+    expect(formatarNumeroBr('3', 0, moeda)).toBe('3');
+  });
+
   it('separa o milhar com ponto e o decimal com vírgula', () => {
     expect(formatarNumeroBr('500000', 0)).toBe('500.000');
     expect(formatarNumeroBr('1234.56', 2)).toBe('1.234,56');

@@ -5,14 +5,14 @@
 // do mesmo material (código igual ou descrição parecida). Lista o que vai mudar e pede "Aplicar a todas"
 // ou "Não aplicar".
 // =====================================================================================================
-import { formatarNumeroBr } from '@/compartilhado/numero';
+import { CASAS_MINIMAS_MOEDA, formatarNumeroBr } from '@/compartilhado/numero';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import type { LinhaSimilar } from '../materiais-similares';
 import { ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
 
-/** Custo em R$ com até 4 casas, no padrão brasileiro; vazio vira "—". */
-const custoEmTexto = (texto: string): string => (texto.trim() ? `R$ ${formatarNumeroBr(texto, 4)}` : '—');
+/** Custo em R$ com 2 a 4 casas, no padrão brasileiro; vazio vira "—". */
+const custoEmTexto = (texto: string): string => (texto.trim() ? `R$ ${formatarNumeroBr(texto, 4, { minimas: CASAS_MINIMAS_MOEDA })}` : '—');
 
 /**
  * @param proposta material de origem, custo digitado e linhas encontradas; `null` = fechado

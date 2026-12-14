@@ -151,6 +151,7 @@ export function TabelaDeMateriais({
                     <EntradaNumero
                       casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.custoUnitario}
                       aoMudar={(v) => aoMudar(linha.chave, 'custoUnitario', v)}
                       onFocus={() => {
@@ -167,6 +168,7 @@ export function TabelaDeMateriais({
                     <EntradaNumero
                       casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.custoTotal}
                       aoMudar={(v) => aoMudar(linha.chave, 'custoTotal', v)}
                     />

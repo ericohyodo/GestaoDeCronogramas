@@ -14,6 +14,9 @@
   - Valores fixos (sem fórmulas), em R$ no padrão do Windows (4 casas no custo por peça, 2 nos investimentos).
   - Botão só para quem edita o Mapa de Custo (o app confere de novo ao exportar). O arquivo abre sozinho
     depois de salvo.
+- **Valores em R$ sempre com ao menos 2 casas** (taxas MOD/MOI/GGF, custos unitários e totais, investimentos,
+  custos logísticos e custos do portfólio): "1,50", "0,00". Custos por peça e unitários continuam aceitando até
+  4 casas e as mostram quando existem ("0,0234"), para não perder precisão. Vale também no Excel exportado.
 - **Mapa de Custo → custo unitário replicado:** ao digitar o custo unitário de um item e sair do campo, o app
   procura o mesmo material nas tabelas Matéria-prima, Outros insumos e Embalagem (ex.: o AL 1070 repetido em
   cada componente) e pergunta, num modal com a lista do que vai mudar, se aplica o custo a todos ("Aplicar a

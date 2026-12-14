@@ -16,6 +16,7 @@ import {
 } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { CASAS_MINIMAS_MOEDA, formatarNumeroBr } from '@/compartilhado/numero';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { FileSpreadsheet, ListOrdered, Network } from 'lucide-react';
 import { AreaTexto, Selecao } from '@/compartilhado/ui/Campos';
@@ -459,9 +460,9 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
             if (item.tipo === 'taxas') {
               const t = item.sugestao;
               const taxas = [
-                t.taxaMod !== null && `MOD ${textoDoNumero(t.taxaMod)}`,
-                t.taxaMoi !== null && `MOI ${textoDoNumero(t.taxaMoi)}`,
-                t.taxaGgf !== null && `GGF ${textoDoNumero(t.taxaGgf)}`,
+                t.taxaMod !== null && `MOD R$ ${formatarNumeroBr(t.taxaMod, 2, { minimas: CASAS_MINIMAS_MOEDA })}`,
+                t.taxaMoi !== null && `MOI R$ ${formatarNumeroBr(t.taxaMoi, 2, { minimas: CASAS_MINIMAS_MOEDA })}`,
+                t.taxaGgf !== null && `GGF R$ ${formatarNumeroBr(t.taxaGgf, 2, { minimas: CASAS_MINIMAS_MOEDA })}`,
               ].filter(Boolean);
               return {
                 alvo: `Taxas · ${[t.processo, t.maquina].filter(Boolean).join(' · ')}`,

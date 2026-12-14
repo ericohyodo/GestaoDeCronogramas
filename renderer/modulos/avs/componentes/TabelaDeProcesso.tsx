@@ -144,6 +144,7 @@ export function TabelaDeProcesso({
                     <EntradaNumero
                       casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.taxaMod}
                       aoMudar={(v) => aoMudar(linha.chave, 'taxaMod', v)}
                     />
@@ -152,6 +153,7 @@ export function TabelaDeProcesso({
                     <EntradaNumero
                       casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.taxaMoi}
                       aoMudar={(v) => aoMudar(linha.chave, 'taxaMoi', v)}
                     />
@@ -160,6 +162,7 @@ export function TabelaDeProcesso({
                     <EntradaNumero
                       casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.taxaGgf}
                       aoMudar={(v) => aoMudar(linha.chave, 'taxaGgf', v)}
                     />
@@ -171,6 +174,7 @@ export function TabelaDeProcesso({
                         aria-label="Custo total da operação"
                         title={linha.custoManual ? 'Valor digitado à mão' : '(MOD + MOI + GGF) ÷ peças por hora'}
                         className={CLASSE_CELULA_EDITAVEL}
+                        moeda
                         valor={linha.custoTotal}
                         aoMudar={(v) => aoMudar(linha.chave, 'custoTotal', v)}
                       />

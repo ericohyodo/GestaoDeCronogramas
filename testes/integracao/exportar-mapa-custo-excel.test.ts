@@ -165,7 +165,7 @@ describe('Exportar Mapa de Custo em Excel', () => {
     expect(textos).toContain('Sem itens');
     expect(textos).toContain('Custo por peça');
     expect(folha).not.toContain('<f>');
-    expect(strFromU8(arquivos['xl/styles.xml']!)).toContain('&quot;R$&quot; #,##0.0000');
+    expect(strFromU8(arquivos['xl/styles.xml']!)).toContain('&quot;R$&quot; #,##0.00##');
 
     // Todas as linhas com o mesmo número de colunas (a mais larga: 3).
     const { linhas, larguras } = montarLinhasDaPlanilha(planilha);

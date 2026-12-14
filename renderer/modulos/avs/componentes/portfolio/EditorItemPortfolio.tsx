@@ -291,6 +291,7 @@ export function EditorItemPortfolio({ id, podeEditar }: { id: string | null; pod
                 key={chave}
                 rotulo={`${rotulo} (R$)`}
                 casas={4}
+                moeda
                 valor={form.custos[chave]}
                 aoMudar={(v) => setForm((atual) => ({ ...atual, custos: { ...atual.custos, [chave]: v } }))}
               />

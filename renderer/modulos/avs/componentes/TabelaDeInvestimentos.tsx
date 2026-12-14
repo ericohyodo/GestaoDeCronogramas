@@ -125,6 +125,7 @@ export function TabelaDeInvestimentos({
                     <EntradaNumero
                       casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.valor}
                       aoMudar={(v) => aoMudar(linha.chave, 'valor', v)}
                     />

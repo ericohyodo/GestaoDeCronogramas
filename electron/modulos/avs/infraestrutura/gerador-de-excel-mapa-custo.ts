@@ -17,7 +17,8 @@ const BORDA = '#C9D3E0';
 const FORMATO: Record<Exclude<TipoColunaPlanilha, 'texto'>, string> = {
   numero: '#,##0.00##',
   inteiro: '#,##0',
-  moeda_peca: '"R$" #,##0.0000',
+  // Valores em R$: sempre ao menos 2 casas; custo por peça mostra até 4 quando existem ("R$ 0,0234").
+  moeda_peca: '"R$" #,##0.00##',
   moeda: '"R$" #,##0.00',
 };
 

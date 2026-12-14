@@ -355,6 +355,7 @@ function FormularioDeCusto({ av, dados }: { av: AvDetalheDTO; dados: PortfolioDa
                     casas={4}
                     aria-label={`${rotulo} atualizado`}
                     className="h-8 w-full rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-sm tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
+                    moeda
                     valor={novos[chave]}
                     aoMudar={(v) => setNovos((atual) => ({ ...atual, [chave]: v }))}
                   />

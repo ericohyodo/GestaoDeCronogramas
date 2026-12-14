@@ -7,7 +7,12 @@
 export interface OpcoesFormatacao {
   /** Mostra sempre todas as casas ("1,000"); padrão: só as que existem ("1,5"). */
   fixas?: boolean;
+  /** Casas sempre mostradas, mesmo zeradas ("1,50"); as demais, até `casas`, só se existirem ("0,0234"). */
+  minimas?: number;
 }
+
+/** Valores em R$ (taxas, preços, custos) mostram sempre ao menos 2 casas: "1,50", "0,00". */
+export const CASAS_MINIMAS_MOEDA = 2;
 
 /** Opções de leitura. */
 export interface OpcoesLeitura {
@@ -21,7 +26,7 @@ export interface OpcoesLeitura {
  * Número para exibição em pt-BR.
  * @param valor texto canônico ("1234.5") ou número; vazio/null/inválido → ""
  * @param casas casas decimais máximas (0 a 4)
- * @param opcoes `fixas` para sempre mostrar todas as casas
+ * @param opcoes `fixas` para sempre mostrar todas as casas; `minimas` para um mínimo de casas
  * @returns o número formatado ("1.234,5") ou ""
  */
 export function formatarNumeroBr(valor: string | number | null | undefined, casas: number, opcoes: OpcoesFormatacao = {}): string {
@@ -30,7 +35,7 @@ export function formatarNumeroBr(valor: string | number | null | undefined, casa
   const numero = typeof valor === 'number' ? valor : Number(valor);
   if (!Number.isFinite(numero)) return '';
   return numero.toLocaleString('pt-BR', {
-    minimumFractionDigits: opcoes.fixas ? casas : 0,
+    minimumFractionDigits: opcoes.fixas ? casas : Math.min(opcoes.minimas ?? 0, casas),
     maximumFractionDigits: casas,
   });
 }

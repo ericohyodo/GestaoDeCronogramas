@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { type ComponentProps, useEffect, useId, useRef, useState } from 'react';
-import { formatarNumeroBr, lerNumeroBr } from '../numero';
+import { CASAS_MINIMAS_MOEDA, formatarNumeroBr, lerNumeroBr } from '../numero';
 import { CLASSE_CAMPO, Campo } from './Campos';
 
 // =====================================================================================================
@@ -21,6 +21,8 @@ type PropsEntradaNumero = Omit<ComponentProps<'input'>, 'value' | 'onChange' | '
   casas?: number;
   /** Mostra sempre todas as casas ao sair do campo ("1,000"). */
   casasFixas?: boolean;
+  /** Valor em R$ (taxa, preço, custo): ao sair do campo mostra sempre ao menos 2 casas ("1,50", "0,00"). */
+  moeda?: boolean;
   /** Aceita valores negativos. */
   negativo?: boolean;
   /** Valor máximo aceito. */
@@ -39,6 +41,7 @@ export function EntradaNumero({
   aoMudar,
   casas = 0,
   casasFixas = false,
+  moeda = false,
   negativo = false,
   maximo,
   onBlur,
@@ -46,14 +49,15 @@ export function EntradaNumero({
   className,
   ...props
 }: PropsEntradaNumero) {
-  const formatar = (texto: string) => formatarNumeroBr(texto, casas, { fixas: casasFixas });
+  const opcoesDeFormato = { fixas: casasFixas, minimas: moeda ? CASAS_MINIMAS_MOEDA : 0 };
+  const formatar = (texto: string) => formatarNumeroBr(texto, casas, opcoesDeFormato);
   const [texto, setTexto] = useState(() => formatar(valor));
   const focado = useRef(false);
 
   // Valor mudou por fora (outro campo, recarga, IA): reformata, exceto durante a digitação.
   useEffect(() => {
-    if (!focado.current) setTexto(formatarNumeroBr(valor, casas, { fixas: casasFixas }));
-  }, [valor, casas, casasFixas]);
+    if (!focado.current) setTexto(formatarNumeroBr(valor, casas, { fixas: casasFixas, minimas: moeda ? CASAS_MINIMAS_MOEDA : 0 }));
+  }, [valor, casas, casasFixas, moeda]);
 
   return (
     <input

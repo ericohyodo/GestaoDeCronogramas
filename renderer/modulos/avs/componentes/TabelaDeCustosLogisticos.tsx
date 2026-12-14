@@ -83,6 +83,7 @@ export function TabelaDeCustosLogisticos({
                       casas={2}
                       aria-label={`Valor do custo ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
+                      moeda
                       valor={linha.valor}
                       aoMudar={(v) => aoMudar(linha.chave, 'valor', v)}
                     />
