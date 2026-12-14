@@ -11,6 +11,7 @@ import {
   ETAPAS_DE_DECLINIO,
   INCOTERMS,
   SECOES_CUSTO_MATERIAL,
+  TIPOS_COLUNA_PLANILHA,
   PAPEIS_AV,
   PAPEIS_ESPECIAIS,
   SECOES_VERIFICADAS,
@@ -84,6 +85,7 @@ import type { ObterSecaoProduto } from '../aplicacao/casos-de-uso/obter-secao-pr
 import type { ObterRelatorioAvs } from '../aplicacao/casos-de-uso/obter-relatorio-avs';
 import type { ObterSecaoPcp, SalvarSecaoPcp } from '../aplicacao/casos-de-uso/secao-pcp';
 import type { SalvarSecaoCusto } from '../aplicacao/casos-de-uso/salvar-secao-custo';
+import type { ExportarMapaCustoExcel } from '../aplicacao/casos-de-uso/exportar-mapa-custo-excel';
 import type { SalvarSecaoProcesso } from '../aplicacao/casos-de-uso/salvar-secao-processo';
 import type {
   BuscarItemSimilar,
@@ -133,6 +135,7 @@ export interface CasosDeUsoAvs {
   obterCatalogoCusto: ObterCatalogoCusto;
   obterSecaoCusto: ObterSecaoCusto;
   salvarSecaoCusto: SalvarSecaoCusto;
+  exportarMapaCustoExcel: ExportarMapaCustoExcel;
   obterSecaoProduto: ObterSecaoProduto;
   salvarSecaoProduto: SalvarSecaoProduto;
   salvarEmbalagens: SalvarEmbalagens;
@@ -266,6 +269,25 @@ const esquemaSalvarSecaoCusto = z.object({
   observacoes: z.string().nullish(),
   materiais: z.array(esquemaItemMaterial),
   processo: z.array(esquemaItemProcesso),
+});
+
+// Exportação em Excel: limites folgados para uma AV real, mas que barram pedidos absurdos.
+const TEXTO_DA_PLANILHA = z.string().max(2_000);
+const esquemaColunaPlanilha = z.object({ titulo: z.string().min(1).max(80), tipo: z.enum(TIPOS_COLUNA_PLANILHA) });
+const esquemaTabelaPlanilha = z.object({
+  titulo: z.string().min(1).max(120),
+  colunas: z.array(esquemaColunaPlanilha).min(1).max(15),
+  linhas: z.array(z.array(z.union([TEXTO_DA_PLANILHA, z.number(), z.null()])).max(15)).max(2_000),
+  subtotal: z.number().nullable(),
+});
+const esquemaExportarMapaCustoExcel = z.object({
+  avId: esquemaId,
+  incoterm: z.string().max(20).nullable(),
+  observacoes: z.string().max(10_000).nullable(),
+  tabelas: z.array(esquemaTabelaPlanilha).max(20),
+  resumo: z
+    .array(z.object({ rotulo: z.string().min(1).max(120), valor: z.number(), tipo: z.enum(['moeda_peca', 'moeda']) }))
+    .max(20),
 });
 
 const esquemaInvestimento = z.object({
@@ -522,6 +544,10 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.salvarSecaoCusto, 'tarefas', esquemaSalvarSecaoCusto, (entrada) =>
     casos.salvarSecaoCusto.executar(entrada),
+  );
+  // Quem edita o Custo exporta (conferido também no caso de uso).
+  ipc.registrar(CANAIS.avs.exportarMapaCustoExcel, 'tarefas', esquemaExportarMapaCustoExcel, (entrada) =>
+    casos.exportarMapaCustoExcel.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.obterSecaoProduto, 'leitura', esquemaId, (avId) =>
     casos.obterSecaoProduto.executar(avId),

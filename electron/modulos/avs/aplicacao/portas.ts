@@ -1,3 +1,4 @@
+import type { LinhaResumoPlanilhaDTO, TabelaPlanilhaDTO } from '@contratos/avs.contrato';
 import type { PerfilDeSimilaridade } from '../dominio/similaridade';
 import type { PadraoDaArea } from './equipe-padrao';
 import type { PerfilDTO } from '@contratos/sessao.contrato';
@@ -111,4 +112,21 @@ export interface ConsultaAccess {
 /** Perfis de todas as AVs para a busca de similares (uma consulta só: com menos de 100 AVs, cabe em memória). */
 export interface ConsultaDeSimilaridade {
   listarPerfis(): Promise<PerfilDeSimilaridade[]>;
+}
+
+/** Planilha do Mapa de Custo pronta para virar `.xlsx`: cabeçalho da AV, tabelas dos blocos e resumo. */
+export interface PlanilhaMapaCusto {
+  titulo: string;
+  /** Pares rótulo/valor do cabeçalho (número = volume anual). */
+  cabecalho: { rotulo: string; valor: string | number | null }[];
+  tabelas: TabelaPlanilhaDTO[];
+  resumo: LinhaResumoPlanilhaDTO[];
+}
+
+/** Como a coluna é formatada (repassado à infraestrutura, que não importa os contratos). */
+export type TipoColunaPlanilha = TabelaPlanilhaDTO['colunas'][number]['tipo'];
+
+/** Gera os bytes do `.xlsx` (a biblioteca de Excel fica na infraestrutura). */
+export interface GeradorDeExcelMapaCusto {
+  gerar(planilha: PlanilhaMapaCusto): Promise<Uint8Array>;
 }

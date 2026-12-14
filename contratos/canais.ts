@@ -177,6 +177,7 @@ export const CANAIS = {
     obterCatalogoCusto: 'avs:obter-catalogo-custo',
     obterSecaoCusto: 'avs:obter-secao-custo',
     salvarSecaoCusto: 'avs:salvar-secao-custo',
+    exportarMapaCustoExcel: 'avs:exportar-mapa-custo-excel',
     obterSecaoProduto: 'avs:obter-secao-produto',
     salvarSecaoProduto: 'avs:salvar-secao-produto',
     salvarEmbalagens: 'avs:salvar-embalagens',

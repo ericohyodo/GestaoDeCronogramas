@@ -307,6 +307,50 @@ export interface AtualizarSecaoCustoEntrada {
   processo: ItemCustoProcessoEntrada[];
 }
 
+// --- Exportação do Mapa de Custo em Excel ---
+
+/** Como a coluna é formatada no Excel: texto, número (até 4 casas), inteiro, R$ com 4 casas (custo por peça) ou R$ com 2 casas. */
+export const TIPOS_COLUNA_PLANILHA = ['texto', 'numero', 'inteiro', 'moeda_peca', 'moeda'] as const;
+export type TipoColunaPlanilhaDTO = (typeof TIPOS_COLUNA_PLANILHA)[number];
+
+export interface ColunaPlanilhaDTO {
+  titulo: string;
+  tipo: TipoColunaPlanilhaDTO;
+}
+
+/** Um bloco da tela vira uma tabela: título, colunas, linhas e o subtotal (na última coluna). */
+export interface TabelaPlanilhaDTO {
+  titulo: string;
+  colunas: ColunaPlanilhaDTO[];
+  /** Células na ordem das colunas: texto nas colunas `texto`, número (ou vazio) nas demais. */
+  linhas: (string | number | null)[][];
+  /** `null` = tabela sem linha de subtotal. */
+  subtotal: number | null;
+}
+
+export interface LinhaResumoPlanilhaDTO {
+  rotulo: string;
+  valor: number;
+  tipo: 'moeda_peca' | 'moeda';
+}
+
+/**
+ * Pedido de exportação montado pela aba Mapa de Custo com o que está na tela (custos) e o que está salvo
+ * (investimentos e logística). O cabeçalho da AV, quem exportou e a data são preenchidos no app, não aqui.
+ */
+export interface ExportarMapaCustoExcelEntrada {
+  avId: string;
+  incoterm: string | null;
+  observacoes: string | null;
+  tabelas: TabelaPlanilhaDTO[];
+  resumo: LinhaResumoPlanilhaDTO[];
+}
+
+/** Planilha gravada; `null` na resposta quando a pessoa cancela a escolha do arquivo. */
+export interface ExportacaoExcelDTO {
+  caminho: string;
+}
+
 export interface ItemCatalogoMaterialDTO {
   codigo: string;
   descricao: string;

@@ -1,9 +1,7 @@
 import type { ResultadoChecagemDTO } from '@contratos/portfolio.contrato';
 import type {
   AreaEquipeAvDTO,
-  ClassificacaoInvestimentoDTO,
   EtapaDeDeclinioDTO,
-  SecaoCustoMaterialDTO,
 } from '@contratos/avs.contrato';
 import type { Tom } from '@/compartilhado/ui/Etiqueta';
 
@@ -16,18 +14,8 @@ export const ROTULO_AREA: Record<AreaEquipeAvDTO, string> = {
   embalagem: 'Embalagem',
 };
 
-export const ROTULO_SECAO_CUSTO_MATERIAL: Record<SecaoCustoMaterialDTO, string> = {
-  materia_prima: 'Matéria-prima',
-  outros_insumos: 'Outros insumos',
-  embalagem: 'Embalagem',
-};
-
-export const ROTULO_CLASSIFICACAO_INVESTIMENTO: Record<ClassificacaoInvestimentoDTO, string> = {
-  capex: 'Capex',
-  suporte_desenvolvimento: 'Suporte Desenvolvimento',
-  sup_des_ou_cliente: 'Sup. Des. ou Cliente',
-  cliente: 'Cliente',
-};
+// Rótulos sem dependência de componentes (usados também fora da tela, ex.: exportação em Excel).
+export { ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from './rotulos-de-valores';
 
 /** Itens do checklist "Dados de Entrada Técnica" — cada um vira um par de campos `<chave>Existente`/`<chave>Disponivel`. */
 export const ITENS_CHECKLIST_PRODUTO = [

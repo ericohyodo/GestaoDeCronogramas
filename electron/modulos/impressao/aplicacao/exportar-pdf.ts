@@ -1,6 +1,7 @@
 import type { ExportacaoPdfDTO } from '@contratos/impressao.contrato';
 import type { CasoDeUso } from '../../../nucleo/aplicacao/caso-de-uso';
 import { ErroNaoEncontrado } from '../../../nucleo/aplicacao/erros';
+import { nomeDeArquivo } from '../../../nucleo/aplicacao/portas/destino-do-arquivo';
 import type { ConsultaDeCronogramas, DestinoDoArquivo, GeradorDePdf } from './portas';
 
 /** Pergunta onde salvar antes de gerar: quem cancela não espera o PDF ficar pronto. */
@@ -24,12 +25,5 @@ export class ExportarPdf implements CasoDeUso<string, ExportacaoPdfDTO | null> {
   }
 }
 
-/** Tira os caracteres que o Windows não aceita em nomes de arquivo. */
-export function nomeDeArquivo(nome: string): string {
-  const limpo = nome
-    .replace(/[<>:"/\\|?*]/g, '-')
-    .replace(/[\u0000-\u001f]/g, '')
-    .replace(/[. ]+$/, '')
-    .trim();
-  return limpo || 'Cronograma';
-}
+/** Nome seguro para o Windows (regra comum do núcleo; reexportada para quem já importava daqui). */
+export { nomeDeArquivo };

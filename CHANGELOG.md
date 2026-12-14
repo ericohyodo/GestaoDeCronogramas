@@ -1,5 +1,24 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.19.0 — 14/12/2026
+
+### Novidades
+- **Mapa de Custo → "Exportar Excel":** gera um `.xlsx` com tudo que tem valor, numa aba só, cada bloco como uma
+  tabela com subtotal: Matéria-prima, Outros insumos, Embalagem, Mão de obra por processo, Investimentos da
+  Eng. Produto, Investimentos da Eng. Processo (por peça, operação e categoria, com quem paga) e Custos
+  logísticos do PCP. No fim, o resumo: custo por peça, investimentos (Produto, Processo e total) e logística —
+  sem somar R$/peça com R$ totais.
+  - Os blocos do Mapa de Custo saem **como estão na tela** (mesmo sem salvar); investimentos e logística saem
+    como estão **salvos** nas outras abas.
+  - Cabeçalho com nº da AV, descrição, cliente, volume anual, Incoterm, observações, quem exportou e quando.
+  - Valores fixos (sem fórmulas), em R$ no padrão do Windows (4 casas no custo por peça, 2 nos investimentos).
+  - Botão só para quem edita o Mapa de Custo (o app confere de novo ao exportar). O arquivo abre sozinho
+    depois de salvo.
+
+### Técnico
+- Nova dependência `write-excel-file` 4.1.17 (versão fixa) para gerar o Excel; `fflate` fixa para os testes.
+- O "Salvar como" e a gravação do arquivo passaram a ser comuns ao PDF e ao Excel.
+
 ## 0.18.1 — 11/12/2026
 
 ### Correções

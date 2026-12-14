@@ -95,6 +95,9 @@ import { GerenciadorDePastasFs, RepositorioConfigPastaDasAvsSqlite } from './inf
 import { podeDarAceiteDaSd } from './dominio/papel-av';
 import { ROTULO_DA_AREA } from './aplicacao/notificacoes-av';
 import { SalvarSecaoCusto } from './aplicacao/casos-de-uso/salvar-secao-custo';
+import { ExportarMapaCustoExcel } from './aplicacao/casos-de-uso/exportar-mapa-custo-excel';
+import { GeradorDeExcelMapaCustoArquivo } from './infraestrutura/gerador-de-excel-mapa-custo';
+import { DestinoDoArquivoElectron } from '../../nucleo/infraestrutura/destino-do-arquivo-electron';
 import { SalvarSecaoProcesso } from './aplicacao/casos-de-uso/salvar-secao-processo';
 import {
   BuscarItemSimilar,
@@ -519,6 +522,19 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     obterCatalogoCusto: new ObterCatalogoCusto(repositorioCatalogoCusto),
     obterSecaoCusto: new ObterSecaoCusto(repositorioSecaoCusto, versoes),
     salvarSecaoCusto: salvarSecaoCusto,
+    exportarMapaCustoExcel: new ExportarMapaCustoExcel(
+      repositorio,
+      autorizacao,
+      deps.relogio,
+      new GeradorDeExcelMapaCustoArquivo(),
+      new DestinoDoArquivoElectron({
+        titulo: 'Salvar Mapa de Custo em Excel',
+        nomeDoFiltro: 'Planilha do Excel',
+        extensao: 'xlsx',
+        artigoENome: 'a planilha',
+        prefixoDoLog: '[avs]',
+      }),
+    ),
     obterSecaoProduto: new ObterSecaoProduto(repositorioSecaoProduto, versoes),
     salvarSecaoProduto: salvarSecaoProduto,
     salvarEmbalagens: new SalvarEmbalagens(repositorio, repositorioSecaoProduto, autorizacao, deps.geradorDeId),

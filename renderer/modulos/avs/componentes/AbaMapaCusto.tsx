@@ -17,7 +17,7 @@ import {
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { formatarMoeda } from '@/compartilhado/formatacao';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { ListOrdered, Network } from 'lucide-react';
+import { FileSpreadsheet, ListOrdered, Network } from 'lucide-react';
 import { AreaTexto, Selecao } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
@@ -44,6 +44,7 @@ import { PainelDeSugestoes } from './sugestoes/PainelDeSugestoes';
 import { SeloSugerido } from './sugestoes/SeloSugerido';
 import { aceitarMateriais, aceitarTaxas, type ItemDeSugestao, textoDoNumero } from '../sugestoes/mesclar';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
+import { montarExportacaoDoMapaDeCusto } from '../planilha-mapa-custo';
 
 /** Selo de uma tabela com linhas sugeridas e ainda não gravadas. */
 function seloDaTabela(linhas: readonly { chave: string }[], sugeridas: ReadonlySet<string>): string | undefined {
@@ -188,6 +189,9 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
   const [sugestoes, setSugestoes] = useState<{ pedido: number; dados: SugestoesSecaoAvDTO } | null>(null);
   const [sugeridas, setSugeridas] = useState<ReadonlySet<string>>(new Set());
   const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
+  // Exportação em Excel (só quem edita o Custo; o app confere de novo).
+  const [exportando, setExportando] = useState(false);
+  const [erroExportar, setErroExportar] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -322,6 +326,39 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
 
   useRegistrarAba({ sujo, salvar });
 
+  /**
+   * Exporta em Excel o que está na tela (custos) com os investimentos e custos logísticos salvos nas outras
+   * abas, lidos agora para virem atualizados. Cancelar o "Salvar como" não é erro.
+   */
+  const exportarExcel = async () => {
+    setErroExportar(null);
+    setExportando(true);
+    try {
+      const [produto, processoSalvo, pcp] = await Promise.all([
+        clienteDesktop.avs.obterSecaoProduto(av.id),
+        clienteDesktop.avs.obterSecaoProcesso(av.id),
+        clienteDesktop.avs.obterSecaoPcp(av.id),
+      ]);
+      await clienteDesktop.avs.exportarMapaCustoExcel(
+        montarExportacaoDoMapaDeCusto({
+          avId: av.id,
+          av: { codigo: av.codigo, descricao: av.descricao },
+          incoterm,
+          observacoes,
+          materiais: totaisPorSecao,
+          processo,
+          produto,
+          processoSalvo,
+          pcp,
+        }),
+      );
+    } catch (falha) {
+      setErroExportar(mensagemDeErro(falha));
+    } finally {
+      setExportando(false);
+    }
+  };
+
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
@@ -353,13 +390,26 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
       <PainelDeVerificacao avId={av.id} secao="custo" versaoSalva={versao} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ProgressoDaAba estados={estadosBlocos} rotulos={['Condições', 'Matéria-prima', 'Outros insumos', 'Embalagem', 'Processo']} />
-        <BotaoSugerirComIa
-          avId={av.id}
-          secao="custo"
-          podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.custo?.id, 'custo')}
-          aoReceber={(dados) => setSugestoes({ pedido: Date.now(), dados })}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          {podeEditarAreaDaAv(meuPerfil, av.membros.custo?.id, 'custo') && (
+            <Botao
+              icone={FileSpreadsheet}
+              onClick={() => void exportarExcel()}
+              disabled={exportando}
+              title="Gera um arquivo Excel com os blocos desta aba (como estão na tela), os investimentos da Eng. Produto e da Eng. Processo e os custos logísticos do PCP (como estão salvos)."
+            >
+              {exportando ? 'Gerando Excel…' : 'Exportar Excel'}
+            </Botao>
+          )}
+          <BotaoSugerirComIa
+            avId={av.id}
+            secao="custo"
+            podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.custo?.id, 'custo')}
+            aoReceber={(dados) => setSugestoes({ pedido: Date.now(), dados })}
+          />
+        </div>
       </div>
+      {erroExportar && <MensagemErro mensagem={erroExportar} />}
       {sugestoes && (
         <PainelDeSugestoes
           key={sugestoes.pedido}

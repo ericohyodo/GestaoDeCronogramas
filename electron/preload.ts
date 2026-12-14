@@ -134,6 +134,7 @@ const api: ApiDesktop = {
     obterCatalogoCusto: () => invocar(CANAIS.avs.obterCatalogoCusto),
     obterSecaoCusto: (avId) => invocar(CANAIS.avs.obterSecaoCusto, avId),
     salvarSecaoCusto: (entrada) => invocar(CANAIS.avs.salvarSecaoCusto, entrada),
+    exportarMapaCustoExcel: (entrada) => invocar(CANAIS.avs.exportarMapaCustoExcel, entrada),
     obterSecaoProduto: (avId) => invocar(CANAIS.avs.obterSecaoProduto, avId),
     salvarSecaoProduto: (entrada) => invocar(CANAIS.avs.salvarSecaoProduto, entrada),
     salvarEmbalagens: (entrada) => invocar(CANAIS.avs.salvarEmbalagens, entrada),

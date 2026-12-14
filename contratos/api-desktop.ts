@@ -49,6 +49,8 @@ import type {
   AtualizarComercialEntrada,
   AtualizarEquipeEntrada,
   AtualizarSecaoCustoEntrada,
+  ExportacaoExcelDTO,
+  ExportarMapaCustoExcelEntrada,
   AtualizarSecaoPcpEntrada,
   AtualizarSecaoProcessoEntrada,
   BuscaItemSimilarDTO,
@@ -325,6 +327,8 @@ export interface ApiDesktop {
     obterCatalogoCusto(): Promise<Resultado<CatalogoCustoDTO>>;
     obterSecaoCusto(avId: string): Promise<Resultado<SecaoCustoDTO>>;
     salvarSecaoCusto(entrada: AtualizarSecaoCustoEntrada): Promise<Resultado<SecaoCustoDTO>>;
+    /** Exporta o Mapa de Custo em Excel; `null` quando a pessoa cancela o "Salvar como". */
+    exportarMapaCustoExcel(entrada: ExportarMapaCustoExcelEntrada): Promise<Resultado<ExportacaoExcelDTO | null>>;
     obterSecaoProduto(avId: string): Promise<Resultado<SecaoProdutoDTO>>;
     salvarSecaoProduto(entrada: AtualizarSecaoProdutoEntrada): Promise<Resultado<SecaoProdutoDTO>>;
     salvarEmbalagens(entrada: SalvarEmbalagensEntrada): Promise<Resultado<NoEstruturaDTO[]>>;
