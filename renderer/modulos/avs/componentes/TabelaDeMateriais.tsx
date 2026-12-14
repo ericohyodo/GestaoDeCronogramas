@@ -1,7 +1,7 @@
 'use client';
 
 import { Calculator, Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { ItemCatalogoMaterialDTO } from '@contratos/avs.contrato';
 import { formatarMoeda } from '@/compartilhado/formatacao';
 import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
@@ -28,7 +28,10 @@ export function TabelaDeMateriais({
   aoLimpar,
   aoCalcular,
   acoes,
+  aoSairDoCustoUnitario,
 }: {
+  /** Chamado ao sair do campo "Custo unit." quando o valor mudou (ex.: oferecer o custo às linhas iguais). */
+  aoSairDoCustoUnitario?: (chave: string) => void;
   aoLimpar: () => void;
   /** Recalcula o custo total de todos os itens (quantidade bruta × custo unitário). */
   aoCalcular: () => void;
@@ -45,6 +48,8 @@ export function TabelaDeMateriais({
   aoRemover: (chave: string) => void;
 }) {
   const total = linhas.reduce((soma, linha) => soma + (Number(linha.custoTotal) || 0), 0);
+  // Custo unitário ao entrar no campo: ao sair, só avisa se mudou.
+  const custoAoEntrar = useRef<string | null>(null);
 
   return (
     <div className="flex flex-col gap-2">
@@ -148,6 +153,14 @@ export function TabelaDeMateriais({
                       className={CLASSE_CELULA_EDITAVEL}
                       valor={linha.custoUnitario}
                       aoMudar={(v) => aoMudar(linha.chave, 'custoUnitario', v)}
+                      onFocus={() => {
+                        custoAoEntrar.current = linha.custoUnitario;
+                      }}
+                      onBlur={() => {
+                        const mudou = custoAoEntrar.current !== linha.custoUnitario;
+                        custoAoEntrar.current = null;
+                        if (mudou && linha.custoUnitario.trim()) aoSairDoCustoUnitario?.(linha.chave);
+                      }}
                     />
                   </CelulaTabela>
                   <CelulaTabela>

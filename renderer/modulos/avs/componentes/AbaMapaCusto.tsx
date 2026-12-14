@@ -45,6 +45,8 @@ import { SeloSugerido } from './sugestoes/SeloSugerido';
 import { aceitarMateriais, aceitarTaxas, type ItemDeSugestao, textoDoNumero } from '../sugestoes/mesclar';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { montarExportacaoDoMapaDeCusto } from '../planilha-mapa-custo';
+import { aplicarCustoUnitario, encontrarSimilares, type LinhaSimilar } from '../materiais-similares';
+import { ModalAplicarCustoNasIguais } from './ModalAplicarCustoNasIguais';
 
 /** Selo de uma tabela com linhas sugeridas e ainda não gravadas. */
 function seloDaTabela(linhas: readonly { chave: string }[], sugeridas: ReadonlySet<string>): string | undefined {
@@ -192,6 +194,12 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
   // Exportação em Excel (só quem edita o Custo; o app confere de novo).
   const [exportando, setExportando] = useState(false);
   const [erroExportar, setErroExportar] = useState<string | null>(null);
+  // Custo unitário recém-digitado oferecido às linhas do mesmo material (modal de confirmação).
+  const [propostaDeCusto, setPropostaDeCusto] = useState<{
+    descricao: string;
+    custoUnitario: string;
+    similares: LinhaSimilar[];
+  } | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -325,6 +333,29 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
   };
 
   useRegistrarAba({ sujo, salvar });
+
+  /**
+   * Ao sair do "Custo unit." de uma linha: procura o mesmo material nas três tabelas e, se houver, abre o modal.
+   * @param chave linha em que o custo foi digitado
+   */
+  const oferecerCustoNasIguais = (chave: string) => {
+    const similares = encontrarSimilares(totaisPorSecao, chave);
+    if (similares.length === 0) return;
+    const origem = [...materiaPrima, ...outrosInsumos, ...embalagem].find((linha) => linha.chave === chave);
+    if (!origem) return;
+    setPropostaDeCusto({ descricao: origem.descricao.trim() || origem.codigoItem.trim(), custoUnitario: origem.custoUnitario, similares });
+  };
+
+  /** "Aplicar a todas": grava o custo (na tela) nas linhas listadas no modal. */
+  const aplicarPropostaDeCusto = () => {
+    if (!propostaDeCusto) return;
+    const chaves = new Set(propostaDeCusto.similares.map((item) => item.linha.chave));
+    const novas = aplicarCustoUnitario(totaisPorSecao, chaves, propostaDeCusto.custoUnitario);
+    setMateriaPrima(novas.materia_prima);
+    setOutrosInsumos(novas.outros_insumos);
+    setEmbalagem(novas.embalagem);
+    setPropostaDeCusto(null);
+  };
 
   /**
    * Exporta em Excel o que está na tela (custos) com os investimentos e custos logísticos salvos nas outras
@@ -498,6 +529,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
               </div>
             }
             aoLimpar={() => setPorSecao[secaoAtual]([])}
+            aoSairDoCustoUnitario={oferecerCustoNasIguais}
             aoCalcular={() => setPorSecao[secaoAtual]((atual) => atual.map(calcularCustoTotal))}
             titulo={ROTULO_SECAO_CUSTO_MATERIAL[secaoAtual]}
             idCatalogo={`av-catalogo-materiais-${secaoAtual}`}
@@ -578,6 +610,12 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
           }
         />
       </SecaoAv>
+
+      <ModalAplicarCustoNasIguais
+        proposta={propostaDeCusto}
+        aoAplicar={aplicarPropostaDeCusto}
+        aoFechar={() => setPropostaDeCusto(null)}
+      />
 
       <div className="flex items-center justify-between">
         <p className="text-sm">

@@ -14,6 +14,14 @@
   - Valores fixos (sem fórmulas), em R$ no padrão do Windows (4 casas no custo por peça, 2 nos investimentos).
   - Botão só para quem edita o Mapa de Custo (o app confere de novo ao exportar). O arquivo abre sozinho
     depois de salvo.
+- **Mapa de Custo → custo unitário replicado:** ao digitar o custo unitário de um item e sair do campo, o app
+  procura o mesmo material nas tabelas Matéria-prima, Outros insumos e Embalagem (ex.: o AL 1070 repetido em
+  cada componente) e pergunta, num modal com a lista do que vai mudar, se aplica o custo a todos ("Aplicar a
+  todas" / "Não aplicar"). O custo total de cada linha é recalculado pela sua quantidade bruta; nada é gravado
+  antes do "Salvar".
+  - Mesmo material = mesmo código (sem diferença de caixa, espaço ou hífen); sem código numa das linhas, a
+    descrição, aceitando pequenos erros de digitação e acentos nas letras, mas **nunca nos números**
+    ("AL 1070" não casa com "AL 1050"; "2mm" não casa com "3mm").
 
 ### Técnico
 - Nova dependência `write-excel-file` 4.1.17 (versão fixa) para gerar o Excel; `fflate` fixa para os testes.
