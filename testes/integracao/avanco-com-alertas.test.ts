@@ -142,21 +142,21 @@ describe('avanço com alertas', () => {
 
   it('não avança com alerta de atenção aberto (código ALERTAS_SEM_JUSTIFICATIVA)', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
     await expect(avancar.executar({ avId })).rejects.toMatchObject({ codigo: 'ALERTAS_SEM_JUSTIFICATIVA' });
     expect(etapa()).toBe(3);
   });
 
   it('avança depois de justificar', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
-    const p1a = await alertaAberto('P1a');
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
+    const p4 = await alertaAberto('P4');
     const depois = await justificar.executar({
       avId,
-      itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: '  Peça menor, prensa dedicada  ' }],
+      itens: [{ chave: p4.chave, assinatura: p4.assinatura, motivo: '  Pç/h vem do teste de try-out  ' }],
     });
-    expect(depois.alertas.find((a) => a.chave === p1a.chave)?.justificativa).toMatchObject({
-      motivo: 'Peça menor, prensa dedicada',
+    expect(depois.alertas.find((a) => a.chave === p4.chave)?.justificativa).toMatchObject({
+      motivo: 'Pç/h vem do teste de try-out',
       por: 'Admin',
     });
     await avancar.executar({ avId });
@@ -165,21 +165,21 @@ describe('avanço com alertas', () => {
 
   it('volta a travar quando o valor muda (assinatura nova)', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
-    const p1a = await alertaAberto('P1a');
-    await justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: 'Peça menor' }] });
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 400 })]);
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
+    const p4 = await alertaAberto('P4');
+    await justificar.executar({ avId, itens: [{ chave: p4.chave, assinatura: p4.assinatura, motivo: 'Peça menor' }] });
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null, eficiencia: 50 })]);
     await expect(avancar.executar({ avId })).rejects.toMatchObject({ codigo: 'ALERTAS_SEM_JUSTIFICATIVA' });
   });
 
   it('o registro guarda seção, mensagem, motivo, quem e quando, mesmo depois de o alerta sumir', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
-    const p1a = await alertaAberto('P1a');
-    await justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: 'Peça menor' }] });
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
+    const p4 = await alertaAberto('P4');
+    await justificar.executar({ avId, itens: [{ chave: p4.chave, assinatura: p4.assinatura, motivo: 'Peça menor' }] });
     await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 120 })]);
     expect(await listar.executar(avId)).toEqual([
-      { chave: p1a.chave, secao: 'processo', mensagem: p1a.mensagem, motivo: 'Peça menor', por: 'Admin', em: '2026-12-10T12:00:00.000Z' },
+      { chave: p4.chave, secao: 'processo', mensagem: p4.mensagem, motivo: 'Peça menor', por: 'Admin', em: '2026-12-10T12:00:00.000Z' },
     ]);
   });
 
@@ -218,31 +218,31 @@ describe('avanço com alertas', () => {
 
   it('quem não edita a área não justifica (ErroSemPermissaoNaArea)', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
-    const p1a = await alertaAberto('P1a');
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
+    const p4 = await alertaAberto('P4');
     atual = { id: 'pro', nome: 'Produto', perfil: 'gestor' };
     await expect(
-      justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: 'Tentativa de outra área' }] }),
+      justificar.executar({ avId, itens: [{ chave: p4.chave, assinatura: p4.assinatura, motivo: 'Tentativa de outra área' }] }),
     ).rejects.toBeInstanceOf(ErroSemPermissaoNaArea);
   });
 
   it('motivo com 4 caracteres é recusado', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
-    const p1a = await alertaAberto('P1a');
-    await expect(justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: p1a.assinatura, motivo: ' ok! ' }] })).rejects.toThrow(
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
+    const p4 = await alertaAberto('P4');
+    await expect(justificar.executar({ avId, itens: [{ chave: p4.chave, assinatura: p4.assinatura, motivo: ' ok! ' }] })).rejects.toThrow(
       /motivo/i,
     );
   });
 
   it('alerta que mudou (chave ou assinatura) é recusado', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
-    const p1a = await alertaAberto('P1a');
-    await expect(justificar.executar({ avId, itens: [{ chave: 'P1a:nada', assinatura: 'x', motivo: 'Qualquer motivo' }] })).rejects.toThrow(
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: null })]);
+    const p4 = await alertaAberto('P4');
+    await expect(justificar.executar({ avId, itens: [{ chave: 'P4:nada', assinatura: 'x', motivo: 'Qualquer motivo' }] })).rejects.toThrow(
       'O alerta mudou; verifique de novo.',
     );
-    await expect(justificar.executar({ avId, itens: [{ chave: p1a.chave, assinatura: 'velha', motivo: 'Qualquer motivo' }] })).rejects.toThrow(
+    await expect(justificar.executar({ avId, itens: [{ chave: p4.chave, assinatura: 'velha', motivo: 'Qualquer motivo' }] })).rejects.toThrow(
       'O alerta mudou; verifique de novo.',
     );
   });

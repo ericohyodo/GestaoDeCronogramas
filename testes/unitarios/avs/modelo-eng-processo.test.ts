@@ -10,6 +10,7 @@ import {
   gargaloDoBloco,
   matrizDeInvestimentos,
   novaLinhaOperacao,
+  operacaoCompleta,
   paraEntrada,
   paraLinha,
   paraNumero,
@@ -68,6 +69,7 @@ describe('Blocos da Eng. Processo', () => {
           descricao: 'Cortar',
           maquina: 'PR-054',
           setor: null,
+          indireta: false,
           qtdeOperadores: 1,
           pecasHora: 1200,
           pecasHoraOrigem: null,
@@ -186,5 +188,22 @@ describe('origem da pç/h da operação', () => {
     const linha = { ...novaLinhaOperacao('f'), descricao: 'Cortar', pecasHora: '13223', pecasHoraOrigem: 'maquina' as const, pecasHoraReferencia: 'OEE vigente 07/2026' };
     expect(paraEntrada(linha, 'raiz')).toMatchObject({ pecasHoraOrigem: 'maquina', pecasHoraReferencia: 'OEE vigente 07/2026' });
     expect(paraEntrada({ ...linha, pecasHora: '' }, 'raiz')).toMatchObject({ pecasHoraOrigem: null, pecasHoraReferencia: null });
+  });
+
+  it('operação completa: descrição e pç/h (máquina opcional); a indireta só precisa da descrição', () => {
+    const base = { ...novaLinhaOperacao('c'), descricao: 'Embalar' };
+    expect(operacaoCompleta({ ...base, pecasHora: '6000' })).toBe(true);
+    expect(operacaoCompleta(base)).toBe(false);
+    expect(operacaoCompleta({ ...base, descricao: 'Recebimento', indireta: true })).toBe(true);
+    expect(operacaoCompleta({ ...base, descricao: ' ', indireta: true })).toBe(false);
+  });
+
+  it('a marca de indireta vai e volta entre a tela e o salvamento; a indireta não é gargalo', () => {
+    const recebimento = { ...novaLinhaOperacao('r'), descricao: 'Recebimento', pecasHora: '10', indireta: true };
+    const estampar = { ...novaLinhaOperacao('e'), descricao: 'Estampar', pecasHora: '500' };
+    expect(paraEntrada(recebimento, 'raiz')).toMatchObject({ indireta: true });
+    expect(paraLinha(paraEntrada(recebimento, 'raiz'), 'x').indireta).toBe(true);
+    expect(novaLinhaOperacao('n').indireta).toBe(false);
+    expect(gargaloDoBloco([recebimento, estampar])?.chave).toBe('e');
   });
 });

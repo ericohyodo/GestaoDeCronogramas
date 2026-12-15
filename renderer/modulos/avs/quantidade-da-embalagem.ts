@@ -1,5 +1,7 @@
 // Funções puras (sem React) da embalagem na estrutura do produto: peças por embalagem → quantidade 1/peças.
 
+import type { NoEstruturaEntrada } from '@contratos/avs.contrato';
+
 /**
  * Converte o texto de peças por embalagem em peças válidas.
  * @param texto o que foi digitado
@@ -48,4 +50,43 @@ export function lerQuantidadeDigitada(texto: string): string | null {
   if (!new RegExp(`^\\d*[.,]?\\d{0,${CASAS_DA_QUANTIDADE}}$`).test(limpo)) return null;
   const comPonto = limpo.replace(',', '.');
   return comPonto === '.' ? null : comPonto;
+}
+
+/** Linha do bloco Embalagem como está na tela (campos de texto do formulário). */
+export interface EmbalagemDaTela {
+  chave: string;
+  paiChave: string | null;
+  codigo: string;
+  descricao: string;
+  quantidade: string;
+  unidade: string;
+  pecasPorEmbalagem: string;
+  qtdEmbalagens: string;
+}
+
+/**
+ * Embalagens do bloco para gravar. Cada linha vai com o seu "Entra em" (`paiChave`), mesmo que o pai seja um
+ * item da estrutura que não está na lista: o servidor confere o pai e, se ele não existir mais, põe a
+ * embalagem no conjunto principal. (Antes, `estruturaParaEnvio` só visitava as raízes da própria lista e
+ * descartava em silêncio a embalagem que entrava num componente.)
+ * @param embalagens linhas do bloco
+ * @returns as entradas, sem as linhas sem descrição
+ */
+export function embalagensParaEnvio(embalagens: readonly EmbalagemDaTela[]): NoEstruturaEntrada[] {
+  return embalagens
+    .filter((no) => no.descricao.trim() !== '')
+    .map((no) => {
+      const pecas = pecasValidas(no.pecasPorEmbalagem);
+      return {
+        chave: no.chave,
+        paiChave: no.paiChave,
+        tipo: 'embalagem' as const,
+        codigo: no.codigo.trim() || null,
+        descricao: no.descricao,
+        quantidade: no.quantidade.trim() === '' ? null : Number(no.quantidade),
+        unidade: no.unidade.trim() || null,
+        pecasPorEmbalagem: pecas,
+        qtdEmbalagens: pecas !== null ? (pecasValidas(no.qtdEmbalagens) ?? 1) : null,
+      };
+    });
 }

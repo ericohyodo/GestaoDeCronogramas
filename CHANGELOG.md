@@ -1,5 +1,45 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.20.0 — 15/12/2026
+
+### Correções
+- **Embalagem que "Entra em" um componente não era salva:** o bloco Embalagem da Eng. Produto descartava, antes
+  de enviar, a embalagem ligada a um conjunto/componente da estrutura (só ia a do conjunto principal). A tela
+  dizia "Embalagem salva." e a linha sumia. Agora toda embalagem vai com o item em que entra; se o item não
+  existir mais, ela vai para o conjunto principal.
+- O bloco Embalagem passa a dizer por que o botão **Salvar embalagem** está desabilitado (falta descrição ou o
+  número de peças, inteiro, em alguma linha).
+- O "Entra em" da embalagem passa a mostrar o item recém-incluído na estrutura logo depois de salvar a aba
+  (antes só aparecia ao reabrir a AV).
+
+### Mudanças nas regras da Eng. Processo
+- **Máquina opcional:** operações manuais (embalar, receber) ficam sem máquina. Some o alerta
+  "Operação … sem máquina"; o bloco Operações fica completo com descrição e pç/h.
+- **Operação "Indireta (rateio)":** caixinha nova em cada operação (abaixo do setor). Mão de obra indireta, como
+  o Recebimento, vai para o rateio: a operação só precisa da descrição, não gera alertas, não vai para a Carga
+  Máquina do PCP nem para o Mapa de Custo ("Trazer operações" a deixa de fora) e não conta como gargalo. A
+  máquina dela também não entra nas comparações com as similares (máquina faltando / máquina nova). A marca vai
+  junto ao copiar o item de outra AV e ao salvar/aplicar um modelo de operações; a sugestão com IA a recebe.
+- **"Trazer operações" (PCP e Mapa de Custo) casa pela operação + máquina:** cada operação atualiza a linha de
+  mesmo nome e máquina (depois, a próxima livre), sem desalinhar as cargas, taxas e custos já digitados quando
+  uma operação vira indireta ou muda de lugar. A linha de uma operação indireta sai.
+- **Saiu a comparação de pç/h com as AVs similares** (alerta "similares: mediana …"): o tamanho da peça muda a
+  pç/h e a AV não tem como saber isso. Fica a comparação com o padrão da máquina no SAFER. A "Faixa de pç/h"
+  saiu das Configurações da verificação.
+
+### PCP
+- **Carga Máquina com o OEE vigente:** ao abrir a aba, o app lê no SAFER o OEE mais recente de cada máquina e
+  a conta de turnos passa a usá-lo no lugar da eficiência gravada na Eng. Processo (a eficiência própria do PCP,
+  quando digitada, continua valendo antes). A linha mostra "OEE vigente mm/aaaa". O valor é gravado com a carga
+  ao salvar, e a verificação e a trava do avanço usam esse valor gravado. Se o OEE mudou no SAFER desde o
+  último salvamento, a aba fica marcada como alterada para gravar o novo. Sem SAFER, vale o último gravado.
+- O OEE só é levado às linhas para quem edita o PCP (quem só lê vê o gravado, sem a aba ficar alterada). Máquina
+  digitada ou trocada depois de abrir a aba tem o OEE lido ao parar de digitar. Leitura fora de 0–150% é
+  ignorada (e descartada no salvamento, sem recusar a aba). Vale também no PCP da AV de Portfólio.
+
+### Técnico
+- Migração 0074: `av_operacoes.indireta` (0/1) e `av_pcp_cargas.oee_vigente` / `oee_vigente_referencia`.
+
 ## 0.19.0 — 14/12/2026
 
 ### Novidades

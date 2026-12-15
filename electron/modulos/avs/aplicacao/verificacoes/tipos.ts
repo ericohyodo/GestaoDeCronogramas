@@ -134,6 +134,7 @@ export function paraOperacaoDeReferencia(operacao: Operacao): OperacaoDeReferenc
     maquina: operacao.maquina,
     eficiencia: operacao.eficiencia,
     investimentoMaquina: operacao.investimentos.maquina.valor,
+    indireta: operacao.indireta,
   };
 }
 

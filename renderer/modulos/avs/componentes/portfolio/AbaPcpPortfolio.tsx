@@ -1,7 +1,7 @@
 'use client';
 
 import { ListOrdered } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AvDetalheDTO, CapacidadeConfigDTO } from '@contratos/avs.contrato';
 import type { OperacaoPortfolioDTO, PortfolioDaAvDTO } from '@contratos/portfolio.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
@@ -16,6 +16,8 @@ import { ProgressoDaAba, SecaoAv } from '../SecaoAv';
 import { type LinhaCargaEditavel, novaLinhaCarga, TabelaDeCargas } from '../TabelaDeCargas';
 import { ChecagemDaArea, checagemCompleta, checagemInicial } from './comum';
 import { PainelDeVerificacao } from '../PainelDeVerificacao';
+import { useOeeVigente } from '../../oee-vigente';
+import { podeEditarAreaDaAv, useMeuPerfilAv } from '../../store/use-meu-perfil-av';
 
 let contador = 0;
 const chaveLocal = () => `local-${Date.now()}-${contador++}`;
@@ -24,12 +26,19 @@ const numeroOuNull = (valor: string) => (valor.trim() === '' ? null : Number(val
 
 /** Linhas da carga a partir das operações do item (mantém as cargas já digitadas na mesma posição). */
 function cargasDoItem(linhas: LinhaCargaEditavel[], operacoes: OperacaoPortfolioDTO[]): LinhaCargaEditavel[] {
-  const atualizadas = operacoes.map((operacao, indice) => ({
-    ...(linhas[indice] ?? novaLinhaCarga(chaveLocal())),
-    operacao: operacao.descricao,
-    maquina: operacao.maquina ?? '',
-    pecasHora: texto(operacao.pecasHora),
-  }));
+  const atualizadas = operacoes.map((operacao, indice) => {
+    const base = linhas[indice] ?? novaLinhaCarga(chaveLocal());
+    const maquina = operacao.maquina ?? '';
+    // Máquina diferente: o OEE gravado na linha era o da outra máquina.
+    const mesmaMaquina = base.maquina.trim().toLocaleLowerCase('pt-BR') === maquina.trim().toLocaleLowerCase('pt-BR');
+    return {
+      ...base,
+      operacao: operacao.descricao,
+      maquina,
+      pecasHora: texto(operacao.pecasHora),
+      ...(mesmaMaquina ? {} : { oeeVigente: null, oeeVigenteReferencia: null }),
+    };
+  });
   return [...atualizadas, ...linhas.slice(operacoes.length)];
 }
 
@@ -60,6 +69,8 @@ export function AbaPcpPortfolio({ av }: { av: AvDetalheDTO }) {
           conversao: texto(carga.conversao),
           cargaAtual: texto(carga.cargaAtualPecas),
           eficiencia: texto(carga.eficiencia),
+          oeeVigente: carga.oeeVigente,
+          oeeVigenteReferencia: carga.oeeVigenteReferencia,
         }));
         // Sem carga salva, já nasce com as operações do item.
         setCargasSalvas({
@@ -97,6 +108,17 @@ function Formulario({
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Máquinas acima de 3 turnos avisadas à equipe no último salvamento.
   const [estourosAvisados, setEstourosAvisados] = useState<string[]>([]);
+  // OEE vigente do SAFER nas linhas (só para quem edita o PCP; a aba fica alterada se ele mudou).
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
+  const maquinasIniciais = useMemo(
+    () => [...inicial.linhas.map((linha) => linha.maquina), ...(dados.item?.operacoes ?? []).map((op) => op.maquina ?? '')],
+    [inicial.linhas, dados.item],
+  );
+  const { aoTrocarMaquina } = useOeeVigente(cargas, setCargas, {
+    pronto: true,
+    podeEditar: podeEditarAreaDaAv(meuPerfil, av.membros.pcp?.id, 'pcp'),
+    maquinasIniciais,
+  });
   const { sujo, marcarLimpo } = useAlteracoes({ cargas, checagem }, true);
 
   const salvar = async (): Promise<boolean> => {
@@ -114,6 +136,8 @@ function Formulario({
             conversao: numeroOuNull(linha.conversao),
             cargaAtualPecas: numeroOuNull(linha.cargaAtual),
             eficiencia: numeroOuNull(linha.eficiencia),
+            oeeVigente: linha.oeeVigente ?? null,
+            oeeVigenteReferencia: linha.oeeVigente != null ? (linha.oeeVigenteReferencia ?? null) : null,
           })),
         custos: [],
       });
@@ -159,7 +183,13 @@ function Formulario({
           aoAdicionar={() => setCargas((atual) => [...atual, novaLinhaCarga(chaveLocal())])}
           aoRemover={(chave) => setCargas((atual) => atual.filter((linha) => linha.chave !== chave))}
           aoMudar={(chave, campo, valor) =>
-            setCargas((atual) => atual.map((linha) => (linha.chave === chave ? { ...linha, [campo]: valor } : linha)))
+            setCargas((atual) =>
+              atual.map((linha) => {
+                if (linha.chave !== chave) return linha;
+                const nova = { ...linha, [campo]: valor };
+                return campo === 'maquina' ? aoTrocarMaquina(nova) : nova;
+              }),
+            )
           }
           acoes={
             <Botao

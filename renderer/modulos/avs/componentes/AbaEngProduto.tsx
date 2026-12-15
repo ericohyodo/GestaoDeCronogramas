@@ -155,6 +155,9 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [estrutura, setEstrutura] = useState<NoEditavel[]>([]);
   // Bloco Embalagem: parte da estrutura, com responsável e gravação próprios.
   const [embalagens, setEmbalagens] = useState<NoEditavel[]>([]);
+  // Estrutura como está gravada (ids reais): é onde a embalagem pode entrar. Atualiza ao carregar e a cada
+  // salvamento, para o item novo aparecer no "Entra em" logo depois de salvar a aba.
+  const [estruturaGravada, setEstruturaGravada] = useState<NoEditavel[]>([]);
   const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
   const responsavelEmbalagem = av.membros.embalagem ?? av.membros.produto ?? null;
   const podeEditarEmbalagem =
@@ -195,6 +198,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         setInvestimentos(linhasIniciais(secao));
         const nos = estruturaDeDto(secao.estrutura);
         setEstrutura(nos.filter((no) => no.tipo !== 'embalagem'));
+        setEstruturaGravada(nos.filter((no) => no.tipo !== 'embalagem'));
         setEmbalagens(nos.filter((no) => no.tipo === 'embalagem'));
   };
 
@@ -315,6 +319,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         estrutura: estruturaParaEnvio(estrutura),
       });
       setVersao(salva.versao);
+      setEstruturaGravada(estruturaDeDto(salva.estrutura).filter((no) => no.tipo !== 'embalagem'));
       setSugeridos(new Map());
       setAvisoSugestao(null);
       if (proposta && proposta.status !== 'pendente') {
@@ -633,7 +638,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       <SecaoAv estado={estadosBlocos[3]} tom="ciano" className="p-5">
         <BlocoEmbalagem
           avId={av.id}
-          materiais={estrutura}
+          materiais={estruturaGravada}
           embalagens={embalagens}
           aoMudar={setEmbalagens}
           podeEditar={podeEditarEmbalagem}

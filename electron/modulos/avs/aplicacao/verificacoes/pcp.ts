@@ -1,6 +1,7 @@
 /** Regras do PCP (K1–K5): carga que falta, pç/h divergente, eficiência própria, estouro de turnos, eficiência 0. */
 import {
   classificarLinha,
+  eficienciaDeReferenciaDaLinha,
   estourosDaCarga,
   type LinhaDeCarga,
   normalizarNome,
@@ -27,6 +28,7 @@ const paraLinhaDeCarga = (carga: CargaMaquina): LinhaDeCarga => ({
   conversao: carga.conversao,
   cargaAtual: carga.cargaAtualPecas,
   eficiencia: carga.eficiencia,
+  oeeVigente: carga.oeeVigente,
 });
 
 /**
@@ -44,6 +46,8 @@ export function verificarPcp(ctx: ContextoDeVerificacao): Alerta[] {
   if (operacoes && referencia) {
     const chavesDoPcp = new Set(cargas.map((c) => chaveOperacaoMaquina(c.operacao, c.maquina)));
     for (const op of operacoes) {
+      // Mão de obra indireta (rateio) não vai para a Carga Máquina.
+      if (op.indireta) continue;
       const chave = chaveOperacaoMaquina(op.descricao, op.maquina);
       const maquina = normalizarNome(op.maquina);
       if (chavesDoPcp.has(chave) || (maquina && referencia.maquinasNovas.has(maquina))) continue;
@@ -81,20 +85,22 @@ export function verificarPcp(ctx: ContextoDeVerificacao): Alerta[] {
     }
 
     // K3: eficiência própria do PCP (diferença permitida, só informa).
-    if (positivo(carga.eficiencia) && classe.eficienciaReferencia !== null && carga.eficiencia !== classe.eficienciaReferencia) {
+    const eficienciaReferencia = eficienciaDeReferenciaDaLinha(carga, classe);
+    const origemDaReferencia = positivo(carga.oeeVigente) ? 'OEE vigente no SAFER' : 'Eng. Processo';
+    if (positivo(carga.eficiencia) && eficienciaReferencia !== null && carga.eficiencia !== eficienciaReferencia) {
       alertas.adicionar(
         'K3',
         'info',
         chave,
-        `Eficiência ${formatar(carga.eficiencia)}% no PCP para "${nome}"; Eng. Processo: ${formatar(classe.eficienciaReferencia)}%.`,
+        `Eficiência ${formatar(carga.eficiencia)}% no PCP para "${nome}"; ${origemDaReferencia}: ${formatar(eficienciaReferencia)}%.`,
         nome,
         [],
         medidos,
       );
     }
 
-    // K5: a Eng. Processo lançou eficiência 0 e o PCP não informou a própria.
-    if (classe.eficienciaReferenciaZerada && !positivo(carga.eficiencia)) {
+    // K5: a Eng. Processo lançou eficiência 0 e o PCP não informou a própria (nem há OEE vigente).
+    if (classe.eficienciaReferenciaZerada && !positivo(carga.eficiencia) && !positivo(carga.oeeVigente)) {
       alertas.adicionar(
         'K5',
         'atencao',

@@ -168,6 +168,7 @@ export function OperacaoDaTabela({
   idListaMaquinas,
   aoMudar,
   aoMudarCroqui,
+  aoMudarIndireta,
   aoMudarInvestimento,
   aoAlternar,
   aoMover,
@@ -188,6 +189,8 @@ export function OperacaoDaTabela({
   aoMudar: (campo: CampoDaOperacao, valor: string) => void;
   /** Troca (ou remove, com `null`) o croqui da operação. */
   aoMudarCroqui: (croqui: string | null) => void;
+  /** Marca/desmarca a mão de obra indireta (rateio). */
+  aoMudarIndireta: (indireta: boolean) => void;
   aoMudarInvestimento: (categoria: Categoria, campo: keyof InvestimentoEditavel, valor: string) => void;
   aoAlternar: () => void;
   aoMover: (direcao: -1 | 1) => void;
@@ -254,6 +257,18 @@ export function OperacaoDaTabela({
             maxLength={100}
             onChange={(e) => aoMudar('setor', e.target.value)}
           />
+          <label
+            className="mt-1 flex cursor-pointer items-center gap-1 text-[11px] text-texto-secundario"
+            title="Mão de obra indireta (ex.: Recebimento): vai para o rateio. Não precisa de máquina nem de pç/h e não entra na Carga Máquina do PCP nem no Mapa de Custo."
+          >
+            <input
+              type="checkbox"
+              className="size-3.5 accent-primaria"
+              checked={linha.indireta}
+              onChange={(e) => aoMudarIndireta(e.target.checked)}
+            />
+            Indireta (rateio)
+          </label>
         </td>
         <td className={celula}>
           <EntradaNumero

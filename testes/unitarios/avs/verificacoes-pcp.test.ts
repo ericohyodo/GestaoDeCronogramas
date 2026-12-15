@@ -19,6 +19,26 @@ describe('verificarPcp', () => {
     ]);
   });
 
+  it('K1 não cobra carga de operação indireta (rateio)', () => {
+    const ctx = contexto({
+      processo: processo([operacao('Recebimento', null, { pecasHora: null, indireta: true }), operacao('Estampar', 'PR-004')]),
+      pcp: pcp([carga('Estampar', 'PR-004')]),
+    });
+    expect(regras(verificarPcp(ctx))).not.toContain('K1');
+  });
+
+  it('K4 usa o OEE vigente gravado na linha no lugar da eficiência da Eng. Processo', () => {
+    // 15.000/mês ÷ (100 pç/h × 8 h × 22 d) = 0,85 turno a 100%: estoura com 25% e não com 90%.
+    const comOee = (oeeVigente: number | null) =>
+      contexto({
+        volumeAnual: 180_000,
+        processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 100, eficiencia: 90 })]),
+        pcp: pcp([carga('Estampar', 'PR-004', { pecasHora: 100, oeeVigente, oeeVigenteReferencia: '2026-11' })]),
+      });
+    expect(regras(verificarPcp(comOee(25)))).toContain('K4');
+    expect(regras(verificarPcp(comOee(null)))).not.toContain('K4');
+  });
+
   it('K1 também vale com o PCP ainda não gravado', () => {
     const ctx = contexto({ processo: processo([operacao('Estampar', 'PR-004')]) });
     expect(regras(verificarPcp(ctx))).toEqual(['K1']);

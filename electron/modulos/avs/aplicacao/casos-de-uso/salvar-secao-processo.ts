@@ -71,6 +71,7 @@ export class SalvarSecaoProcesso implements CasoDeUso<AtualizarSecaoProcessoEntr
         descricao: validarDescricaoDaOperacao(item.descricao),
         maquina: normalizarMaquinaDaOperacao(item.maquina),
         setor: textoCurtoOpcional(item.setor, 'O setor'),
+        indireta: item.indireta ?? false,
         qtdeOperadores: numeroOpcionalNaoNegativo(item.qtdeOperadores, 'A quantidade de operadores', 1000),
         pecasHora,
         // Pç/h sem origem informada foi digitada; sem pç/h não há origem.

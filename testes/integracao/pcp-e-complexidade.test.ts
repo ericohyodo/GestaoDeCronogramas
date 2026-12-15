@@ -94,6 +94,25 @@ describe('PCP e complexidade', () => {
     await expect(salvarPcp.executar({ avId, cargas: [{ operacao: ' ' }], custos: [] })).rejects.toThrow(/operação/i);
   });
 
+  it('grava o OEE vigente lido do SAFER em cada linha; o mês só vale junto com o valor', async () => {
+    await salvarPcp.executar({
+      avId,
+      cargas: [
+        { operacao: 'Estampar', maquina: 'PR-004', pecasHora: 100, oeeVigente: 72.5, oeeVigenteReferencia: '2026-11' },
+        { operacao: 'Embalar', pecasHora: 6000, oeeVigenteReferencia: '2026-11' },
+      ],
+      custos: [],
+    });
+    const lida = await obterPcp.executar(avId);
+    expect(lida.cargas.map((c) => [c.operacao, c.oeeVigente, c.oeeVigenteReferencia])).toEqual([
+      ['Estampar', 72.5, '2026-11'],
+      ['Embalar', null, null],
+    ]);
+    // Leitura fora da faixa (ex.: 162% no SAFER) é descartada, sem recusar a aba.
+    await salvarPcp.executar({ avId, cargas: [{ operacao: 'X', oeeVigente: 162, oeeVigenteReferencia: '2026-11' }], custos: [] });
+    expect((await obterPcp.executar(avId)).cargas[0]).toMatchObject({ oeeVigente: null, oeeVigenteReferencia: null });
+  });
+
   it('grava as declarações "Sem alterações significativas" e recusa declaração com conteúdo', async () => {
     expect(await obterPcp.executar(avId)).not.toHaveProperty('layoutSemAlteracoes');
     expect(await obterPcp.executar(avId)).toMatchObject({

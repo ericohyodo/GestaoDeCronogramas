@@ -24,6 +24,7 @@ export function operacao(descricao: string, maquina: string | null, extra: Parti
     descricao,
     maquina,
     setor: null,
+    indireta: false,
     qtdeOperadores: 1,
     pecasHora: 100,
     pecasHoraOrigem: 'manual',
@@ -96,6 +97,8 @@ export function carga(operacaoNome: string, maquina: string | null, extra: Parti
     conversao: 1,
     cargaAtualPecas: 0,
     eficiencia: null,
+    oeeVigente: null,
+    oeeVigenteReferencia: null,
     ...extra,
   };
 }

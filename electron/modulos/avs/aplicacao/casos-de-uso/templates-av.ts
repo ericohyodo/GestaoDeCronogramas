@@ -50,6 +50,8 @@ export class SalvarTemplateAv implements CasoDeUso<TemplateAvEntrada, TemplateAv
             descricao: validarDescricaoDaOperacao(item.descricao),
             maquina: normalizarMaquinaDaOperacao(item.maquina),
             pecasHora: item.pecasHora ?? null,
+            // A marca de indireta (rateio) é parte da sequência: o modelo a leva para a próxima AV.
+            ...(item.indireta ? { indireta: true } : {}),
           }))
         : entrada.itens;
 

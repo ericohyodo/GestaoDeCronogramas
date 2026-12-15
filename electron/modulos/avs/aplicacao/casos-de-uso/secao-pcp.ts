@@ -60,6 +60,8 @@ function paraSecaoPcpDTO(dados: DadosSecaoPcp | null, versao: number, estourosAv
       conversao: carga.conversao,
       cargaAtualPecas: carga.cargaAtualPecas,
       eficiencia: carga.eficiencia,
+      oeeVigente: carga.oeeVigente,
+      oeeVigenteReferencia: carga.oeeVigenteReferencia,
     })),
     custos: dados.custos.map((custo) => ({ id: custo.id, descricao: custo.descricao, valor: custo.valor })),
     atualizadoEm: dados.secao.atualizadoEm ? dados.secao.atualizadoEm.toISOString() : null,
@@ -150,6 +152,9 @@ export class SalvarSecaoPcp implements CasoDeUso<AtualizarSecaoPcpEntrada, Secao
         conversao: validarConversao(carga.conversao),
         cargaAtualPecas: validarQuantidadeDaCarga(carga.cargaAtualPecas, 'A carga atual'),
         eficiencia: validarEficienciaDaCarga(carga.eficiencia),
+        // OEE vigente lido do SAFER pela tela (ninguém o digita): fora da faixa é descartado, sem recusar a aba.
+        // O mês só vale junto com o valor.
+        ...oeeVigenteDaCarga(carga.oeeVigente, carga.oeeVigenteReferencia),
       })),
       custos: entrada.custos.map((custo, ordem) => ({
         id: this.geradorDeId.gerar(),
@@ -224,7 +229,22 @@ export class SalvarSecaoPcp implements CasoDeUso<AtualizarSecaoPcpEntrada, Secao
         maquina: operacao.maquina,
         eficiencia: operacao.eficiencia,
         investimentoMaquina: operacao.investimentos.maquina.valor,
+        indireta: operacao.indireta,
       })),
     );
   }
+}
+
+/**
+ * OEE vigente da linha como veio da tela: válido (maior que zero e até 150%) ou descartado.
+ * @param valor eficiência em %
+ * @param referencia mês AAAA-MM
+ * @returns valor e mês, ou os dois nulos
+ */
+function oeeVigenteDaCarga(
+  valor: number | null | undefined,
+  referencia: string | null | undefined,
+): { oeeVigente: number | null; oeeVigenteReferencia: string | null } {
+  if (valor == null || !Number.isFinite(valor) || valor <= 0 || valor > 150) return { oeeVigente: null, oeeVigenteReferencia: null };
+  return { oeeVigente: valor, oeeVigenteReferencia: referencia ?? null };
 }

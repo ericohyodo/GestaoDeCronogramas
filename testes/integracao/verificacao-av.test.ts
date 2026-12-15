@@ -91,11 +91,12 @@ describe('VerificarAv', () => {
     });
   });
 
-  it('pç/h 3× a mediana gera P1a com as 3 AVs nas referências', async () => {
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+  it('máquina das 3 similares ausente gera P3 com as 3 AVs nas referências; pç/h longe da mediana não alerta', async () => {
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-009', { pecasHora: 360 })]);
     const resultado = await verificar.executar({ avId: 'alvo', secao: 'processo' });
-    const p1a = resultado.alertas.find((a) => a.regra === 'P1a');
-    expect(p1a).toMatchObject({ gravidade: 'atencao', referencias: ['AV 26-004', 'AV 26-003', 'AV 26-002'], justificativa: null });
+    const p3 = resultado.alertas.find((a) => a.regra === 'P3');
+    expect(p3).toMatchObject({ gravidade: 'atencao', referencias: ['AV 26-004', 'AV 26-003', 'AV 26-002'], justificativa: null });
+    expect(resultado.alertas.map((a) => a.regra)).not.toContain('P1a');
     expect(resultado.referenciasPorSecao.processo).toBe(3);
     expect(resultado.similares.map((s) => s.numero)).toEqual(['AV 26-004', 'AV 26-003', 'AV 26-002']);
     expect(resultado.saferDisponivel).toBe(true);
@@ -107,17 +108,17 @@ describe('VerificarAv', () => {
       criarAv(`vazia${i}`, 20 + i, 11, 'Venturi');
       db.prepare('UPDATE av SET descricao = ? WHERE id = ?').run('Descalvo', `vazia${i}`);
     }
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-009', { pecasHora: 360 })]);
     const resultado = await verificar.executar({ avId: 'alvo', secao: 'processo' });
     expect(resultado.referenciasPorSecao.processo).toBe(3);
-    expect(resultado.alertas.map((a) => a.regra)).toContain('P1a');
+    expect(resultado.alertas.map((a) => a.regra)).toContain('P3');
   });
 
   it('AV sem similares: nenhum alerta estatístico e referenciasPorSecao.processo = 0', async () => {
     await gravarProcesso('sozinha', [operacao('Estampar', 'PR-004', { pecasHora: 9999 })]);
     const resultado = await verificar.executar({ avId: 'sozinha' });
     expect(resultado.referenciasPorSecao.processo).toBe(0);
-    expect(resultado.alertas.filter((a) => ['P1a', 'P3', 'P5'].includes(a.regra))).toEqual([]);
+    expect(resultado.alertas.filter((a) => ['P3', 'P5'].includes(a.regra))).toEqual([]);
   });
 
   it('SAFER lança erro → saferDisponivel false e sem P1b/P2', async () => {
@@ -136,31 +137,31 @@ describe('VerificarAv', () => {
   });
 
   it('alerta justificado vem com justificativa; com assinatura diferente vem sem', async () => {
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: null })]);
     const antes = await verificar.executar({ avId: 'alvo', secao: 'processo' });
-    const p1a = antes.alertas.find((a) => a.regra === 'P1a');
-    if (!p1a) throw new Error('P1a esperado');
+    const p4 = antes.alertas.find((a) => a.regra === 'P4');
+    if (!p4) throw new Error('P4 esperado');
     const em = new Date('2026-12-10T12:00:00Z');
     await justificativas.salvarJustificativas('alvo', [
-      { chave: p1a.chave, assinatura: p1a.assinatura, motivo: 'Peça menor que as similares', usuarioId: 'u1', justificadoEm: em },
+      { chave: p4.chave, assinatura: p4.assinatura, motivo: 'Pç/h vem do try-out', usuarioId: 'u1', justificadoEm: em },
     ]);
 
     const depois = await verificar.executar({ avId: 'alvo', secao: 'processo' });
-    expect(depois.alertas.find((a) => a.chave === p1a.chave)?.justificativa).toEqual({
-      motivo: 'Peça menor que as similares',
+    expect(depois.alertas.find((a) => a.chave === p4.chave)?.justificativa).toEqual({
+      motivo: 'Pç/h vem do try-out',
       por: 'Erico',
       em: em.toISOString(),
     });
     expect(await verificar.abertosQueBloqueiam('alvo', 'processo')).toEqual([]);
 
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 400 })]);
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: null, eficiencia: 75 })]);
     const mudou = await verificar.executar({ avId: 'alvo', secao: 'processo' });
-    expect(mudou.alertas.find((a) => a.chave === p1a.chave)?.justificativa).toBeNull();
-    expect((await verificar.abertosQueBloqueiam('alvo', 'processo')).map((a) => a.regra)).toEqual(['P1a']);
+    expect(mudou.alertas.find((a) => a.chave === p4.chave)?.justificativa).toBeNull();
+    expect((await verificar.abertosQueBloqueiam('alvo', 'processo')).map((a) => a.regra)).toEqual(['P4']);
   });
 
   it('secao filtra os alertas; sem secao vêm todas', async () => {
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 360 })]);
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: null })]);
     const soPcp = await verificar.executar({ avId: 'alvo', secao: 'pcp' });
     expect(new Set(soPcp.alertas.map((a) => a.secao))).toEqual(new Set(['pcp']));
     const todas = await verificar.executar({ avId: 'alvo' });

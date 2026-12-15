@@ -25,6 +25,7 @@ import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
 import { estruturaDeDto } from './ArvoreDeEstrutura';
 import { itensDaEstruturaParaCusto, mesclarItensDaEstrutura, type ItemDaEstruturaParaCusto } from '../estrutura-para-custo';
+import { casarComOperacoes } from '../casar-operacoes';
 import { BarraDeTemplates } from './BarraDeTemplates';
 import { calcularCustoTotal, novaLinhaMaterial, TabelaDeMateriais, type LinhaMaterialEditavel } from './TabelaDeMateriais';
 import {
@@ -112,13 +113,13 @@ function linhaDeProcessoComOperacao(chave: string, operacao: OperacaoDTO, base?:
   };
 }
 
-/** Traz a sequência da Eng. Processo: a n-ésima operação atualiza a n-ésima linha (colaboradores = operadores da Eng. Processo; preserva
- * taxas e custo já digitados) e as operações que ainda não têm linha são acrescentadas ao final. */
-function aplicarOperacoes(linhas: LinhaProcessoEditavel[], operacoes: OperacaoDTO[]): LinhaProcessoEditavel[] {
-  const atualizadas = operacoes.map((operacao, indice) =>
-    linhaDeProcessoComOperacao(chaveLocal(), operacao, linhas[indice]),
-  );
-  return [...atualizadas, ...linhas.slice(operacoes.length)];
+/** Traz a sequência da Eng. Processo: cada operação atualiza a linha de mesma operação + máquina (senão a próxima livre;
+ * colaboradores = operadores da Eng. Processo; preserva taxas e custo já digitados) e as que ainda não têm linha entram
+ * ao final. Mão de obra indireta (rateio) não entra no custo da peça: a linha dela sai (ver casarComOperacoes). */
+function aplicarOperacoes(linhas: LinhaProcessoEditavel[], todas: OperacaoDTO[]): LinhaProcessoEditavel[] {
+  const { pares, sobras } = casarComOperacoes(linhas, todas, (linha) => ({ operacao: linha.processo, maquina: linha.maquina }));
+  const atualizadas = pares.map(({ operacao, base }) => linhaDeProcessoComOperacao(chaveLocal(), operacao, base));
+  return [...atualizadas, ...sobras];
 }
 
 function paraItensProcesso(linhas: LinhaProcessoEditavel[]): ItemCustoProcessoEntrada[] {
@@ -183,6 +184,8 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
     embalagem: [],
   });
   const [operacoesDaEngenharia, setOperacoesDaEngenharia] = useState<OperacaoDTO[]>([]);
+  // As indiretas (rateio) não entram no custo da peça.
+  const operacoesDiretas = operacoesDaEngenharia.filter((op) => !op.indireta);
   const [avisoImportacao, setAvisoImportacao] = useState<string | null>(null);
 
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
@@ -575,16 +578,18 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
                 <Botao
                   tamanho="sm"
                   icone={ListOrdered}
-                  disabled={operacoesDaEngenharia.length === 0}
+                  disabled={operacoesDiretas.length === 0}
                   title={
-                    operacoesDaEngenharia.length === 0
-                      ? 'A Eng. Processo ainda não salvou operações'
+                    operacoesDiretas.length === 0
+                      ? operacoesDaEngenharia.length === 0
+                        ? 'A Eng. Processo ainda não salvou operações'
+                        : 'Todas as operações da Eng. Processo são indiretas (rateio)'
                       : undefined
                   }
                   onClick={() => {
                     setProcesso((atual) => aplicarOperacoes(atual, operacoesDaEngenharia));
                     setAvisoImportacao(
-                      `${operacoesDaEngenharia.length} operações da Eng. Processo trazidas. Salve o mapa para gravar.`,
+                      `${operacoesDiretas.length} operações da Eng. Processo trazidas. Salve o mapa para gravar.`,
                     );
                   }}
                 >

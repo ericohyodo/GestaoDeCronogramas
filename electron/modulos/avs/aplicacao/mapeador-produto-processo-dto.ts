@@ -15,6 +15,7 @@ export function paraOperacaoDTO(item: Operacao): OperacaoDTO {
     descricao: item.descricao,
     maquina: item.maquina,
     setor: item.setor,
+    indireta: item.indireta,
     qtdeOperadores: item.qtdeOperadores,
     pecasHora: item.pecasHora,
     pecasHoraOrigem: item.pecasHoraOrigem,

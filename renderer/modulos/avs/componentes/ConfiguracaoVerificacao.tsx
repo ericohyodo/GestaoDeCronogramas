@@ -10,7 +10,7 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 
 type Campo = keyof ConfigVerificacaoDTO;
-type Formulario = Record<Campo, string>;
+type Formulario = Partial<Record<Campo, string>>;
 
 /** Padrões do design (iguais aos do processo principal); "Restaurar padrões" volta a eles. */
 const PADRAO: ConfigVerificacaoDTO = {
@@ -22,15 +22,12 @@ const PADRAO: ConfigVerificacaoDTO = {
   presencaMinimaPct: 60,
 };
 
-/** Rótulo, ajuda e faixa aceita de cada tolerância (a mesma faixa que o processo principal valida). */
+/**
+ * Rótulo, ajuda e faixa aceita de cada tolerância (a mesma faixa que o processo principal valida).
+ * A faixa de pç/h saiu da tela em 0.20.0 (a comparação de pç/h com as similares deixou de existir); o valor
+ * gravado continua indo no salvamento.
+ */
 const CAMPOS: { campo: Campo; rotulo: string; ajuda: string; min: number; max: number; inteiro?: boolean }[] = [
-  {
-    campo: 'toleranciaPecasHoraPct',
-    rotulo: 'Faixa de pç/h (%)',
-    ajuda: 'Quanto a pç/h de uma operação pode se afastar da mediana das AVs similares na mesma máquina.',
-    min: 1,
-    max: 200,
-  },
   {
     campo: 'diferencaEficienciaPp',
     rotulo: 'Diferença de eficiência (p.p.)',
@@ -90,9 +87,8 @@ export function ConfiguracaoVerificacao() {
       .catch((falha: unknown) => setErro(mensagemDeErro(falha)));
   }, []);
 
-  const valores = form
-    ? (Object.fromEntries(CAMPOS.map(({ campo }) => [campo, Number(form[campo])])) as unknown as ConfigVerificacaoDTO)
-    : null;
+  const valores: ConfigVerificacaoDTO | null =
+    form && salvo ? { ...salvo, ...Object.fromEntries(CAMPOS.map(({ campo }) => [campo, Number(form[campo])])) } : null;
   const valido =
     !!valores &&
     CAMPOS.every(({ campo, min, max, inteiro }) => {
@@ -102,7 +98,7 @@ export function ConfiguracaoVerificacao() {
   const sujo = !!form && !!salvo && JSON.stringify(form) !== JSON.stringify(paraFormulario(salvo));
   const ehPadrao = !!form && JSON.stringify(form) === JSON.stringify(paraFormulario(PADRAO));
 
-  /** Grava as seis tolerâncias de uma vez. */
+  /** Grava as tolerâncias de uma vez. */
   const salvar = async (evento: FormEvent) => {
     evento.preventDefault();
     if (!valido || !valores) return;
@@ -148,7 +144,7 @@ export function ConfiguracaoVerificacao() {
                 ajuda={`${ajuda} Entre ${min} e ${max}.`}
                 casas={inteiro ? 0 : 2}
                 maximo={max}
-                valor={form[campo]}
+                valor={form[campo] ?? ''}
                 aoMudar={(v) => setForm((atual) => (atual ? { ...atual, [campo]: v } : atual))}
               />
             ))}

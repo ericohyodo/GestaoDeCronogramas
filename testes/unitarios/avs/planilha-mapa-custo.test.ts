@@ -14,6 +14,7 @@ function operacao(parcial: Partial<OperacaoDTO>): OperacaoDTO {
     descricao: 'Dobrar',
     maquina: 'DOB-01',
     setor: null,
+    indireta: false,
     qtdeOperadores: 1,
     pecasHora: 100,
     pecasHoraOrigem: null,

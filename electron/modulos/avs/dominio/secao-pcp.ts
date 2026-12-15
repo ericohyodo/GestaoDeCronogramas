@@ -32,6 +32,10 @@ export interface CargaMaquina {
   cargaAtualPecas: number | null;
   /** Eficiência própria do PCP (%); nula = a da Eng. Processo (ou 100%). */
   eficiencia: number | null;
+  /** OEE vigente da máquina no SAFER quando a carga foi salva (%); vence a eficiência da Eng. Processo. */
+  oeeVigente: number | null;
+  /** Mês do OEE vigente (AAAA-MM). */
+  oeeVigenteReferencia: string | null;
 }
 
 export interface CustoLogistico {

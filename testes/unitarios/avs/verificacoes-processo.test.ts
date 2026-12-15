@@ -30,33 +30,11 @@ describe('verificarProcesso', () => {
     expect(verificarProcesso(contexto())).toEqual([]);
   });
 
-  it('P1a: pç/h fora da faixa da mediana da mesma máquina nas similares', () => {
+  it('pç/h longe da mediana das similares não alerta mais (P1a saiu: o tamanho da peça muda a pç/h)', () => {
     const ctx = contexto({
       referencias: TRES_SIMILARES,
       processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 300 }), operacao('Lavar', 'Lavadora')]),
     });
-    const [alerta] = verificarProcesso(ctx).filter((a) => a.regra === 'P1a');
-    expect(alerta).toMatchObject({
-      chave: 'P1a:raiz|estampar|pr-004',
-      secao: 'processo',
-      gravidade: 'atencao',
-      referencias: ['AV 26-004', 'AV 26-009', 'AV 26-011'],
-    });
-    expect(alerta?.mensagem).toContain('300');
-    expect(alerta?.mensagem).toContain('120');
-  });
-
-  it('P1a: dentro da faixa não alerta', () => {
-    const ctx = contexto({
-      referencias: TRES_SIMILARES,
-      processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 150 }), operacao('Lavar', 'Lavadora')]),
-    });
-    expect(regras(verificarProcesso(ctx))).not.toContain('P1a');
-  });
-
-  it('P1a não roda com 2 referências', () => {
-    const duas = referenciasEmTodas(TRES_SIMILARES.processo.slice(0, 2));
-    const ctx = contexto({ referencias: duas, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 300 })]) });
     expect(regras(verificarProcesso(ctx))).not.toContain('P1a');
   });
 
@@ -108,20 +86,31 @@ describe('verificarProcesso', () => {
     expect(regras(verificarProcesso(com))).not.toContain('P3');
   });
 
-  it('P4: operação sem máquina ou sem pç/h, e peça da Estrutura sem operação', () => {
+  it('P4: operação sem pç/h (com ou sem máquina) e peça da Estrutura sem operação; sem máquina não alerta', () => {
     const ctx = contexto({
       produto: produto([no('componente', 'Flange', { codigo: 'fl-10' }), no('componente', 'Tubo')]),
       processo: processo([
-        operacao('Cortar', null),
+        operacao('Embalar', null),
+        operacao('Cortar', null, { pecasHora: null }),
         operacao('Dobrar', 'Dobradeira', { pecasHora: 0 }),
         operacao('Soldar', 'Solda', { bloco: 'cod:FL-10' }),
       ]),
     });
-    expect(verificarProcesso(ctx).filter((a) => a.regra === 'P4').map((a) => a.chave)).toEqual([
-      'P4:op:raiz|cortar|',
-      'P4:op:raiz|dobrar|dobradeira',
-      'P4:bloco:desc:TUBO',
-    ]);
+    const p4 = verificarProcesso(ctx).filter((a) => a.regra === 'P4');
+    expect(p4.map((a) => a.chave)).toEqual(['P4:op:raiz|cortar|', 'P4:op:raiz|dobrar|dobradeira', 'P4:bloco:desc:TUBO']);
+    expect(p4[0]?.mensagem).toBe('Operação "Cortar" sem pç/h.');
+  });
+
+  it('operação indireta (rateio) não gera nenhum alerta de processo, mesmo sem máquina nem pç/h', () => {
+    const safer = new Map([['pr-004', maquinaNoSafer({ pecasHora: 10, eficiencia: 90 })]]);
+    const ctx = contexto({
+      safer,
+      processo: processo([
+        operacao('Recebimento', null, { pecasHora: null, eficiencia: null, indireta: true }),
+        operacao('Conferir', 'PR-004', { pecasHora: 500, eficiencia: 20, indireta: true }),
+      ]),
+    });
+    expect(verificarProcesso(ctx)).toEqual([]);
   });
 
   it('P5: máquina que nenhuma similar usa (info)', () => {
@@ -130,6 +119,20 @@ describe('verificarProcesso', () => {
       processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 }), operacao('Lavar', 'Lavadora'), operacao('Gravar', 'Laser')]),
     });
     expect(verificarProcesso(ctx).filter((a) => a.regra === 'P5')).toMatchObject([{ chave: 'P5:laser', gravidade: 'info' }]);
+  });
+
+  it('máquina de operação indireta (rateio) não conta para P3 nem P5', () => {
+    const ctx = contexto({
+      referencias: TRES_SIMILARES,
+      processo: processo([
+        operacao('Estampar', 'PR-004', { pecasHora: 120 }),
+        operacao('Lavar', 'Lavadora', { indireta: true }),
+        operacao('Gravar', 'Laser', { indireta: true }),
+      ]),
+    });
+    const alertas = verificarProcesso(ctx);
+    expect(alertas.find((a) => a.regra === 'P3')).toMatchObject({ chave: 'P3:lavadora' });
+    expect(regras(alertas)).not.toContain('P5');
   });
 
   it('máquina em aquisição não gera P5', () => {
@@ -145,13 +148,15 @@ describe('verificarProcesso', () => {
   });
 
   it('mesma situação gera mesma chave e mesma assinatura; mudar o pç/h muda a assinatura e mantém a chave', () => {
+    const safer = new Map([['pr-004', maquinaNoSafer({ pecasHora: 200 })]]);
     const com = (pecasHora: number) =>
-      verificarProcesso(
-        contexto({ referencias: TRES_SIMILARES, processo: processo([operacao('Estampar', 'PR-004', { pecasHora }), operacao('Lavar', 'Lavadora')]) }),
-      ).find((a) => a.regra === 'P1a');
+      verificarProcesso(contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { pecasHora })]) })).find(
+        (a) => a.regra === 'P1b',
+      );
     const a = com(300);
     const b = com(300);
     const c = com(310);
+    expect(a).toBeDefined();
     expect(a?.chave).toBe(b?.chave);
     expect(a?.assinatura).toBe(b?.assinatura);
     expect(c?.chave).toBe(a?.chave);
@@ -172,7 +177,7 @@ describe('verificarProcesso', () => {
   it('chave e assinatura cabem nos limites do canal de justificativa mesmo com nomes longos', () => {
     const longo = (letra: string, n: number) => letra.repeat(n);
     const ctx = contexto({
-      processo: processo([operacao(longo('a', 200), null, { bloco: `desc:${longo('B', 120)}` })]),
+      processo: processo([operacao(longo('a', 200), null, { pecasHora: null, bloco: `desc:${longo('B', 120)}` })]),
     });
     const alertas = verificarProcesso(ctx);
     expect(alertas.length).toBeGreaterThan(0);

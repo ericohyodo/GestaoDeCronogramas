@@ -36,6 +36,8 @@ export interface OperacaoDeItemSimilar {
   setor: string | null;
   qtdeOperadores: number | null;
   pecasHora: number | null;
+  /** Mão de obra indireta (rateio): faz parte da sequência e vai junto na cópia. */
+  indireta: boolean;
 }
 
 /** Peça de uma AV anterior com sequência de operações. */

@@ -5,7 +5,9 @@
 //   diferenciar maiúsculas e sem espaços nas pontas (os ids das operações mudam a cada salvamento).
 // - Máquina nova: máquina com investimento em "Máquina" em qualquer operação da Eng. Processo; todas as
 //   linhas dessa máquina ficam fora da análise de carga.
-// - Eficiência efetiva: a do PCP; senão a da Eng. Processo (> 0); senão o padrão de 65%.
+// - Eficiência efetiva: a do PCP; senão o OEE vigente da máquina no SAFER gravado na linha (lido ao abrir a
+//   aba PCP e gravado ao salvar); senão a da Eng. Processo (> 0); senão o padrão de 65%.
+// - Operação indireta (mão de obra indireta, rateio) fica fora: não liga linha nem cobra carga.
 // - Estouro: turnos com o item acima de TURNOS_MAXIMOS_POR_DIA, agrupado por máquina (maior valor).
 // =====================================================================================================
 
@@ -25,6 +27,16 @@ export interface OperacaoDeReferencia {
   eficiencia: number | null;
   /** Valor do investimento na categoria "Máquina" (> 0 = máquina em aquisição). */
   investimentoMaquina: number | null;
+  /** Mão de obra indireta (rateio): fica fora do PCP. */
+  indireta?: boolean;
+}
+
+/** OEE vigente de uma máquina no SAFER (eficiência de custo robusta do mês mais recente). */
+export interface OeeVigente {
+  /** Eficiência em %. */
+  eficiencia: number;
+  /** Mês de referência (AAAA-MM), quando conhecido. */
+  referencia: string | null;
 }
 
 export interface ReferenciaDoProcesso {
@@ -56,6 +68,8 @@ export interface LinhaDeCarga {
   cargaAtual: number | null;
   /** Eficiência própria do PCP, em %; nula = referência. */
   eficiencia: number | null;
+  /** OEE vigente da máquina no SAFER gravado na linha (%); vence a eficiência da Eng. Processo. */
+  oeeVigente?: number | null;
 }
 
 export interface Estouro {
@@ -92,6 +106,7 @@ export function referenciaDoProcesso(operacoes: readonly OperacaoDeReferencia[])
     eficienciasZeradas: new Set(),
   };
   for (const operacao of operacoes) {
+    if (operacao.indireta) continue;
     const chave = chaveDa(operacao.descricao, operacao.maquina);
     referencia.chaves.add(chave);
     const maquina = normalizarNome(operacao.maquina);
@@ -133,6 +148,19 @@ export function classificarLinha(
  * zero ou máquina desconhecida) e, no PCP, operação sem eficiência nenhuma. Decisão do Érico em 10/12/2026.
  */
 export const EFICIENCIA_PADRAO = 65;
+
+/**
+ * Eficiência de referência de uma linha da carga (quando o PCP não digitou a própria).
+ * @param linha OEE vigente gravado na linha
+ * @param classificacao situação da linha diante da Eng. Processo
+ * @returns o OEE vigente (> 0), senão a eficiência da Eng. Processo, senão `null`
+ */
+export function eficienciaDeReferenciaDaLinha(
+  linha: { oeeVigente?: number | null },
+  classificacao: Pick<ClassificacaoDaLinha, 'eficienciaReferencia'>,
+): number | null {
+  return linha.oeeVigente != null && linha.oeeVigente > 0 ? linha.oeeVigente : classificacao.eficienciaReferencia;
+}
 
 /**
  * Eficiência usada na conta de turnos.
@@ -185,7 +213,7 @@ export function estourosDaCarga(
     if (classificacao.maquinaNova || linha.cargaAtual == null || linha.cargaAtual < 0) continue;
     const conversao = linha.conversao ?? 1;
     if (!(conversao > 0)) continue;
-    const eficiencia = eficienciaEfetiva(linha.eficiencia, classificacao.eficienciaReferencia);
+    const eficiencia = eficienciaEfetiva(linha.eficiencia, eficienciaDeReferenciaDaLinha(linha, classificacao));
     const turnos = turnosPorDia(linha.cargaAtual + volumeAnual / 12 / conversao, linha.pecasHora, eficiencia, parametros);
     if (turnos === null || turnos <= TURNOS_MAXIMOS_POR_DIA) continue;
     const temMaquina = normalizarNome(linha.maquina) !== '';

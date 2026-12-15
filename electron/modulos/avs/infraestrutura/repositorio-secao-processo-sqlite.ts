@@ -37,6 +37,7 @@ interface LinhaOperacao {
   descricao: string;
   maquina: string | null;
   setor: string | null;
+  indireta: number;
   qtde_operadores: number | null;
   pecas_hora: number | null;
   pecas_hora_origem: OrigemPecasHora | null;
@@ -75,9 +76,9 @@ export class RepositorioSecaoProcessoSqlite implements RepositorioSecaoProcesso 
       ),
       excluirOperacoes: db.prepare<[string]>('DELETE FROM av_operacoes WHERE av_id = ?'),
       inserirOperacao: db.prepare<[LinhaOperacao]>(`
-        INSERT INTO av_operacoes (id, av_id, ordem, bloco, descricao, maquina, setor, qtde_operadores, pecas_hora,
+        INSERT INTO av_operacoes (id, av_id, ordem, bloco, descricao, maquina, setor, indireta, qtde_operadores, pecas_hora,
                                   pecas_hora_origem, pecas_hora_referencia, eficiencia, eficiencia_origem, eficiencia_lida_em, investimentos, croqui)
-        VALUES (@id, @av_id, @ordem, @bloco, @descricao, @maquina, @setor, @qtde_operadores, @pecas_hora,
+        VALUES (@id, @av_id, @ordem, @bloco, @descricao, @maquina, @setor, @indireta, @qtde_operadores, @pecas_hora,
                 @pecas_hora_origem, @pecas_hora_referencia, @eficiencia, @eficiencia_origem, @eficiencia_lida_em, @investimentos, @croqui)
       `),
       listarBlocos: db.prepare<[string], LinhaBloco>('SELECT * FROM av_processo_blocos WHERE av_id = ? ORDER BY chave'),
@@ -174,6 +175,7 @@ function paraOperacaoEntidade(linha: LinhaOperacao): Operacao {
     descricao: linha.descricao,
     maquina: linha.maquina,
     setor: linha.setor,
+    indireta: linha.indireta === 1,
     qtdeOperadores: linha.qtde_operadores,
     pecasHora: linha.pecas_hora,
     pecasHoraOrigem: linha.pecas_hora_origem ?? null,
@@ -195,6 +197,7 @@ function paraOperacaoLinha(avId: string, item: Operacao): LinhaOperacao {
     descricao: item.descricao,
     maquina: item.maquina,
     setor: item.setor,
+    indireta: item.indireta ? 1 : 0,
     qtde_operadores: item.qtdeOperadores,
     pecas_hora: item.pecasHora,
     pecas_hora_origem: item.pecasHoraOrigem,

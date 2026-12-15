@@ -50,6 +50,7 @@ export function BlocoDeProcesso({
   aoMudarBloco,
   aoMudarOperacao,
   aoMudarCroqui,
+  aoMudarIndireta,
   aoMudarInvestimento,
   aoAdicionar,
   aoMover,
@@ -65,6 +66,8 @@ export function BlocoDeProcesso({
   aoMudarBloco: (campo: 'codigoFerkoda' | 'croqui', valor: string | null) => void;
   aoMudarOperacao: (chave: string, campo: CampoDaOperacao, valor: string) => void;
   aoMudarCroqui: (chave: string, croqui: string | null) => void;
+  /** Marca/desmarca a operação como mão de obra indireta (rateio). */
+  aoMudarIndireta: (chave: string, indireta: boolean) => void;
   aoMudarInvestimento: (chave: string, categoria: Categoria, campo: keyof InvestimentoEditavel, valor: string) => void;
   aoAdicionar: () => void;
   aoMover: (chave: string, direcao: -1 | 1) => void;
@@ -171,6 +174,7 @@ export function BlocoDeProcesso({
                       idListaMaquinas={idListaMaquinas}
                       aoMudar={(campo, valor) => aoMudarOperacao(linha.chave, campo, valor)}
                       aoMudarCroqui={(croqui) => aoMudarCroqui(linha.chave, croqui)}
+                      aoMudarIndireta={(indireta) => aoMudarIndireta(linha.chave, indireta)}
                       aoMudarInvestimento={(categoria, campo, valor) => aoMudarInvestimento(linha.chave, categoria, campo, valor)}
                       aoAlternar={() => alternar(linha)}
                       aoMover={(direcao) => aoMover(linha.chave, direcao)}

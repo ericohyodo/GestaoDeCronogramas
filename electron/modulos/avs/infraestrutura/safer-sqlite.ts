@@ -72,6 +72,7 @@ interface LinhaOperacaoSimilar {
   setor: string | null;
   qtde_operadores: number | null;
   pecas_hora: number | null;
+  indireta: number;
 }
 
 /** Rótulo do bloco para a lista: código/descrição do componente, ou o código da AV na peça principal. */
@@ -110,7 +111,7 @@ export class BuscaDeItensSimilaresNasAvsSqlite implements BuscaDeItensSimilaresN
         LIMIT @limite
       `),
       operacoes: db.prepare<[string, string], LinhaOperacaoSimilar>(
-        'SELECT descricao, maquina, setor, qtde_operadores, pecas_hora FROM av_operacoes WHERE av_id = ? AND bloco = ? ORDER BY ordem',
+        'SELECT descricao, maquina, setor, qtde_operadores, pecas_hora, indireta FROM av_operacoes WHERE av_id = ? AND bloco = ? ORDER BY ordem',
       ),
     };
   }
@@ -143,6 +144,7 @@ export class BuscaDeItensSimilaresNasAvsSqlite implements BuscaDeItensSimilaresN
           setor: operacao.setor,
           qtdeOperadores: operacao.qtde_operadores,
           pecasHora: operacao.pecas_hora,
+          indireta: operacao.indireta === 1,
         }),
       ),
     };

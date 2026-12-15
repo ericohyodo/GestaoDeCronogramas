@@ -42,6 +42,11 @@ export interface Operacao {
   maquina: string | null;
   /** Setor/célula da máquina (ex.: Corte de fogão). */
   setor: string | null;
+  /**
+   * Mão de obra indireta (ex.: Recebimento): vai para o rateio. Não exige máquina nem pç/h e fica fora da
+   * Carga Máquina do PCP e do Mapa de Custo.
+   */
+  indireta: boolean;
   qtdeOperadores: number | null;
   /** Peças por hora a 100%. */
   pecasHora: number | null;

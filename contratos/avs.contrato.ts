@@ -610,6 +610,8 @@ export interface OperacaoDTO {
   descricao: string;
   maquina: string | null;
   setor: string | null;
+  /** Mão de obra indireta (rateio): sem máquina/pç/h obrigatórias, fora do PCP e do Mapa de Custo. */
+  indireta: boolean;
   qtdeOperadores: number | null;
   /** Peças por hora a 100%. */
   pecasHora: number | null;
@@ -634,6 +636,7 @@ export interface OperacaoEntrada {
   pecasHoraReferencia?: string | null;
   bloco?: string | null;
   setor?: string | null;
+  indireta?: boolean;
   qtdeOperadores?: number | null;
   eficiencia?: number | null;
   eficienciaOrigem?: OrigemEficienciaDTO | null;
@@ -916,6 +919,10 @@ export interface CargaMaquinaDTO {
   cargaAtualPecas: number | null;
   /** Eficiência própria do PCP (%); nula = a da Eng. Processo (ou 100%). */
   eficiencia: number | null;
+  /** OEE vigente da máquina no SAFER gravado na linha (%); vence a eficiência da Eng. Processo. */
+  oeeVigente: number | null;
+  /** Mês do OEE vigente (AAAA-MM). */
+  oeeVigenteReferencia: string | null;
 }
 
 export interface CargaMaquinaEntrada {
@@ -926,6 +933,10 @@ export interface CargaMaquinaEntrada {
   cargaAtualPecas?: number | null;
   /** Eficiência própria do PCP (%), maior que zero e no máximo 150; vazia = referência. */
   eficiencia?: number | null;
+  /** OEE vigente da máquina no SAFER lido pela tela (%). */
+  oeeVigente?: number | null;
+  /** Mês do OEE vigente (AAAA-MM). */
+  oeeVigenteReferencia?: string | null;
 }
 
 export interface CustoLogisticoDTO {
@@ -1278,6 +1289,8 @@ export interface OperacaoParaSugestaoDTO {
   setor: string | null;
   qtdeOperadores: number | null;
   pecasHora: number | null;
+  /** Só quando verdadeiro: mão de obra indireta (rateio), sem máquina nem pç/h a sugerir. */
+  indireta?: true;
 }
 
 export interface MaterialParaSugestaoDTO {

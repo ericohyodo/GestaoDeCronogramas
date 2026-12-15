@@ -6,8 +6,8 @@ import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desk
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
-import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
-import { estruturaDeDto, estruturaParaEnvio, type NoEditavel } from './ArvoreDeEstrutura';
+import { embalagensParaEnvio, formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
+import { estruturaDeDto, type NoEditavel } from './ArvoreDeEstrutura';
 import { ROTULO_DO_TIPO } from './ModalDoItemDaEstrutura';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { CabecalhoDaSecao } from './SecaoAv';
@@ -53,6 +53,7 @@ export function BlocoEmbalagem({
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
 
+  const incompletas = embalagens.filter((no) => !embalagemCompleta(no)).length;
   const locais = materiais.filter((no) => FILHOS_RECEBEM.has(no.tipo) && !ehLocal(no));
   const opcoesDoPai = [
     { valor: '', rotulo: `${nomeDoConjunto} (conjunto principal)` },
@@ -94,7 +95,7 @@ export function BlocoEmbalagem({
     setErro(null);
     setSucesso(null);
     try {
-      const gravada = await clienteDesktop.avs.salvarEmbalagens({ avId, embalagens: estruturaParaEnvio(embalagens) });
+      const gravada = await clienteDesktop.avs.salvarEmbalagens({ avId, embalagens: embalagensParaEnvio(embalagens) });
       aoMudar(estruturaDeDto(gravada).filter((no) => no.tipo === 'embalagem'));
       setSucesso('Embalagem salva.');
     } catch (falha) {
@@ -189,7 +190,12 @@ export function BlocoEmbalagem({
           </Botao>
           <div className="flex items-center gap-3">
             {sucesso && <p className="text-xs text-texto-secundario">{sucesso}</p>}
-            <Botao variante="secundario" icone={Save} disabled={salvando || embalagens.some((no) => !embalagemCompleta(no))} onClick={() => void salvar()}>
+            {incompletas > 0 && (
+              <p className="text-xs text-texto-secundario">
+                Para salvar, preencha a descrição e as peças (número inteiro) de {incompletas === 1 ? 'uma embalagem' : `${incompletas} embalagens`}.
+              </p>
+            )}
+            <Botao variante="secundario" icone={Save} disabled={salvando || incompletas > 0} onClick={() => void salvar()}>
               {salvando ? 'Salvando…' : 'Salvar embalagem'}
             </Botao>
           </div>

@@ -531,6 +531,12 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
                   operacoes: bloco.operacoes.map((linha) => (linha.chave === chave ? { ...linha, croqui } : linha)),
                 }))
               }
+              aoMudarIndireta={(chave, indireta) =>
+                mudarBloco(definicao.chave, (bloco) => ({
+                  ...bloco,
+                  operacoes: bloco.operacoes.map((linha) => (linha.chave === chave ? { ...linha, indireta } : linha)),
+                }))
+              }
               aoMudarInvestimento={(chave, categoria, campo, valor) =>
                 mudarBloco(definicao.chave, (bloco) => ({
                   ...bloco,

@@ -8,7 +8,13 @@ import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { formatarNumeroBr } from '@/compartilhado/numero';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
-import { classificarLinha, type ClassificacaoDaLinha, EFICIENCIA_PADRAO, type ReferenciaDoProcesso } from '@contratos/capacidade-pcp';
+import {
+  classificarLinha,
+  type ClassificacaoDaLinha,
+  EFICIENCIA_PADRAO,
+  eficienciaDeReferenciaDaLinha,
+  type ReferenciaDoProcesso,
+} from '@contratos/capacidade-pcp';
 import {
   capacidadeDaLinha,
   EFICIENCIA_MAXIMA,
@@ -35,6 +41,10 @@ export interface LinhaCargaEditavel {
   eficiencia: string;
   /** Veio da Eng. Processo (operação e máquina ficam só leitura); linha digitada à mão fica livre. */
   daEngenharia?: boolean;
+  /** OEE vigente da máquina no SAFER (%), lido ao abrir a aba e gravado ao salvar; vence o da Eng. Processo. */
+  oeeVigente?: number | null;
+  /** Mês do OEE vigente (AAAA-MM). */
+  oeeVigenteReferencia?: string | null;
 }
 
 export function novaLinhaCarga(chave: string): LinhaCargaEditavel {
@@ -68,6 +78,14 @@ export function linhaCompletaOuMaquinaNova(
 /** Origem da eficiência mostrada abaixo do campo quando o PCP não digitou a própria. */
 function OrigemDaEficiencia({ linha, referencia }: { linha: LinhaCargaEditavel; referencia: ClassificacaoDaLinha }) {
   if (linha.eficiencia.trim() !== '') return null;
+  if (linha.oeeVigente != null && linha.oeeVigente > 0) {
+    const [ano, mes] = (linha.oeeVigenteReferencia ?? '').split('-');
+    return (
+      <span className="block text-[11px] text-texto-secundario" title="OEE mais recente da máquina no SAFER, lido ao abrir a aba (gravado ao salvar)">
+        OEE vigente{ano && mes ? ` ${mes}/${ano}` : ''}
+      </span>
+    );
+  }
   if (referencia.eficienciaReferencia !== null) {
     return <span className="block text-[11px] text-texto-secundario">Eng. Processo</span>;
   }
@@ -149,7 +167,7 @@ export function TabelaDeCargas({
               </CelulaCabecalho>
               <CelulaCabecalho
                 className="w-28"
-                ajuda={`Eficiência real da operação (%). Vazia usa a da Eng. Processo (SAFER, manual ou padrão); sem ela, o padrão de ${EFICIENCIA_PADRAO}%. A edição aqui vale só para o PCP. Aceita de 0,01 a ${EFICIENCIA_MAXIMA}%.`}
+                ajuda={`Eficiência real da operação (%). Vazia usa o OEE vigente da máquina no SAFER; sem ele, a da Eng. Processo (manual ou padrão); sem nenhuma, o padrão de ${EFICIENCIA_PADRAO}%. A edição aqui vale só para o PCP. Aceita de 0,01 a ${EFICIENCIA_MAXIMA}%.`}
               >
                 Eficiência (%)
               </CelulaCabecalho>
@@ -183,7 +201,7 @@ export function TabelaDeCargas({
                 linha,
                 volumeAnual,
                 parametros,
-                situacao.eficienciaReferencia,
+                eficienciaDeReferenciaDaLinha(linha, situacao),
               );
               const novaMaquina = situacao.maquinaNova;
               const estoura = !novaMaquina && turnosComItem !== null && turnosComItem > TURNOS_MAXIMOS_POR_DIA;
@@ -238,7 +256,7 @@ export function TabelaDeCargas({
                       aria-label={`Eficiência da operação ${indice + 1}, em %`}
                       className={CLASSE_CELULA_EDITAVEL}
                       valor={linha.eficiencia}
-                      placeholder={formatarNumeroBr(situacao.eficienciaReferencia ?? EFICIENCIA_PADRAO, 2)}
+                      placeholder={formatarNumeroBr(eficienciaDeReferenciaDaLinha(linha, situacao) ?? EFICIENCIA_PADRAO, 2)}
                       disabled={travas.valores}
                       aoMudar={(v) => aoMudar(linha.chave, 'eficiencia', v)}
                     />

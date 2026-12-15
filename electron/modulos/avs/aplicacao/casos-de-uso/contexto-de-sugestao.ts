@@ -203,6 +203,7 @@ function paraOperacoes(operacoes: readonly OperacaoDTO[], estrutura: readonly No
     setor: op.setor,
     qtdeOperadores: op.qtdeOperadores,
     pecasHora: op.pecasHora,
+    ...(op.indireta ? { indireta: true as const } : {}),
   }));
 }
 
@@ -210,7 +211,9 @@ function paraOperacoes(operacoes: readonly OperacaoDTO[], estrutura: readonly No
  * Sem linhas de processo gravadas no custo, a tela já as monta com as operações da Eng. Processo: a IA
  * recebe as mesmas linhas, para as taxas sugeridas casarem com o que a pessoa vê.
  */
-function custoComOperacoes(custo: CustoParaSugestaoDTO, operacoes: readonly OperacaoDTO[]): CustoParaSugestaoDTO {
+function custoComOperacoes(custo: CustoParaSugestaoDTO, todas: readonly OperacaoDTO[]): CustoParaSugestaoDTO {
+  // A tela deixa de fora a mão de obra indireta (rateio): a IA também.
+  const operacoes = todas.filter((op) => !op.indireta);
   if (custo.processo.length > 0 || operacoes.length === 0) return custo;
   return {
     ...custo,

@@ -28,6 +28,8 @@ interface LinhaCarga {
   conversao: number;
   carga_atual_pecas: number | null;
   eficiencia: number | null;
+  oee_vigente: number | null;
+  oee_vigente_referencia: string | null;
 }
 
 interface LinhaCusto {
@@ -77,7 +79,9 @@ export class RepositorioSecaoPcpSqlite implements RepositorioSecaoPcp {
       obterSecao: db.prepare<[string], LinhaSecaoPcp>('SELECT * FROM av_secao_pcp WHERE av_id = ?'),
       // As colunas antigas em % (carga_atual, carga_futura) ficam de fora: legado da 0025.
       listarCargas: db.prepare<[string], LinhaCarga>(
-        'SELECT id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas, eficiencia FROM av_pcp_cargas WHERE av_id = ? ORDER BY ordem',
+        `SELECT id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas, eficiencia,
+                oee_vigente, oee_vigente_referencia
+           FROM av_pcp_cargas WHERE av_id = ? ORDER BY ordem`,
       ),
       listarCustos: db.prepare<[string], LinhaCusto>('SELECT * FROM av_pcp_custos WHERE av_id = ? ORDER BY ordem'),
       salvarSecao: db.prepare<[LinhaSecaoPcp]>(`
@@ -102,8 +106,10 @@ export class RepositorioSecaoPcpSqlite implements RepositorioSecaoPcp {
       ),
       excluirCargas: db.prepare<[string]>('DELETE FROM av_pcp_cargas WHERE av_id = ?'),
       inserirCarga: db.prepare<[LinhaCarga]>(`
-        INSERT INTO av_pcp_cargas (id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas, eficiencia)
-        VALUES (@id, @av_id, @ordem, @operacao, @maquina, @pecas_hora, @conversao, @carga_atual_pecas, @eficiencia)
+        INSERT INTO av_pcp_cargas (id, av_id, ordem, operacao, maquina, pecas_hora, conversao, carga_atual_pecas, eficiencia,
+                                   oee_vigente, oee_vigente_referencia)
+        VALUES (@id, @av_id, @ordem, @operacao, @maquina, @pecas_hora, @conversao, @carga_atual_pecas, @eficiencia,
+                @oee_vigente, @oee_vigente_referencia)
       `),
       excluirCustos: db.prepare<[string]>('DELETE FROM av_pcp_custos WHERE av_id = ?'),
       inserirCusto: db.prepare<[LinhaCusto]>(`
@@ -151,6 +157,8 @@ export class RepositorioSecaoPcpSqlite implements RepositorioSecaoPcp {
           conversao: carga.conversao,
           carga_atual_pecas: carga.cargaAtualPecas,
           eficiencia: carga.eficiencia,
+          oee_vigente: carga.oeeVigente,
+          oee_vigente_referencia: carga.oeeVigenteReferencia,
         });
       }
       this.sql.excluirCustos.run(avId);
@@ -190,6 +198,8 @@ function paraCarga(linha: LinhaCarga): CargaMaquina {
     conversao: linha.conversao,
     cargaAtualPecas: linha.carga_atual_pecas,
     eficiencia: linha.eficiencia,
+    oeeVigente: linha.oee_vigente ?? null,
+    oeeVigenteReferencia: linha.oee_vigente_referencia ?? null,
   };
 }
 

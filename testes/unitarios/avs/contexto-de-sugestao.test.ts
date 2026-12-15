@@ -88,6 +88,7 @@ function operacao(bloco: string, descricao: string): OperacaoDTO {
     descricao,
     maquina: 'PR-042',
     setor: 'Estamparia',
+    indireta: false,
     qtdeOperadores: 1,
     pecasHora: 600,
     pecasHoraOrigem: null,
@@ -228,6 +229,17 @@ describe('MontarContextoDeSugestao', () => {
     expect(contexto.custo?.processo).toEqual([
       { processo: 'Estampar', maquina: 'PR-042', qtdeColaboradores: 1, taxaMod: null, taxaMoi: null, taxaGgf: null },
     ]);
+  });
+
+  it('operação indireta (rateio) fica fora das linhas de custo e vai marcada na lista de operações', async () => {
+    const { caso } = montar();
+    const deps = (caso as unknown as { deps: DependenciasContextoDeSugestao }).deps;
+    deps.processo = {
+      executar: async () =>
+        processo(true, [{ ...operacao('raiz', 'Recebimento'), maquina: null, indireta: true }, operacao('raiz', 'Estampar')]),
+    };
+    const custo = await caso.executar({ avId: 'alvo', secao: 'custo' });
+    expect(custo.custo?.processo.map((l) => l.processo)).toEqual(['Estampar']);
   });
 
   it('AV inexistente é recusada', async () => {

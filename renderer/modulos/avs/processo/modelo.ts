@@ -47,6 +47,8 @@ export interface LinhaOperacaoProcesso {
   descricao: string;
   maquina: string;
   setor: string;
+  /** Mão de obra indireta (ex.: Recebimento): vai para o rateio, fora do PCP e do Mapa de Custo. */
+  indireta: boolean;
   qtdeOperadores: string;
   pecasHora: string;
   /** De onde veio a pç/h (`null` = sem pç/h). */
@@ -169,6 +171,7 @@ export function novaLinhaOperacao(chave: string = chaveLocal()): LinhaOperacaoPr
     descricao: '',
     maquina: '',
     setor: '',
+    indireta: false,
     qtdeOperadores: '',
     pecasHora: '',
     pecasHoraOrigem: null,
@@ -214,6 +217,7 @@ export function paraLinha(
     descricao: item.descricao,
     maquina: item.maquina ?? '',
     setor: item.setor ?? '',
+    indireta: item.indireta ?? false,
     qtdeOperadores: textoDeNumero(item.qtdeOperadores),
     pecasHora: textoDeNumero(item.pecasHora),
     pecasHoraOrigem: !temPecasHora ? null : (fonte?.origem ?? item.pecasHoraOrigem ?? 'manual'),
@@ -249,6 +253,7 @@ export function paraEntrada(linha: LinhaOperacaoProcesso, bloco: string, comInve
     descricao: linha.descricao.trim(),
     maquina: linha.maquina.trim() || null,
     setor: linha.setor.trim() || null,
+    indireta: linha.indireta,
     qtdeOperadores: paraNumero(linha.qtdeOperadores),
     pecasHora,
     pecasHoraOrigem: pecasHora == null ? null : (linha.pecasHoraOrigem ?? 'manual'),
@@ -313,6 +318,7 @@ export function pecasHoraOee(linha: Pick<LinhaOperacaoProcesso, 'pecasHora' | 'e
 export function gargaloDoBloco(linhas: readonly LinhaOperacaoProcesso[]): { chave: string; pecasHora: number; maquina: string } | null {
   let gargalo: { chave: string; pecasHora: number; maquina: string } | null = null;
   for (const linha of linhas) {
+    if (linha.indireta) continue;
     const cadencia = pecasHoraOee(linha) ?? paraNumero(linha.pecasHora);
     if (cadencia == null || cadencia <= 0) continue;
     if (!gargalo || cadencia < gargalo.pecasHora) gargalo = { chave: linha.chave, pecasHora: cadencia, maquina: linha.maquina };
@@ -349,9 +355,12 @@ export function matrizDeInvestimentos(linhas: readonly LinhaOperacaoProcesso[]):
   return matriz;
 }
 
-/** Operação completa para a liberação do bloco: descrição, máquina e pç/h. */
+/**
+ * Operação completa para a liberação do bloco: descrição e pç/h. A máquina é opcional (há operações manuais,
+ * como embalar); a operação indireta (rateio) só precisa da descrição.
+ */
 export const operacaoCompleta = (linha: LinhaOperacaoProcesso): boolean =>
-  !!linha.descricao.trim() && !!linha.maquina.trim() && paraNumero(linha.pecasHora) != null;
+  !!linha.descricao.trim() && (linha.indireta || paraNumero(linha.pecasHora) != null);
 
 /**
  * Mês do OEE vigente do SAFER como referência ("2026-07" → "OEE vigente 07/2026").

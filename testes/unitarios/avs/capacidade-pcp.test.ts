@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classificarLinha,
   EFICIENCIA_PADRAO,
+  eficienciaDeReferenciaDaLinha,
   eficienciaEfetiva,
   estourosDaCarga,
   estourosNovos,
@@ -23,6 +24,28 @@ const linha = (dados: Partial<LinhaDeCarga>): LinhaDeCarga => ({
 });
 
 describe('capacidade do PCP (módulo compartilhado)', () => {
+  it('operação indireta (rateio) fica fora da referência: não liga linha nem empresta eficiência', () => {
+    const referencia = referenciaDoProcesso([
+      { descricao: 'Recebimento', maquina: null, eficiencia: 80, investimentoMaquina: null, indireta: true },
+      { descricao: 'Estampar', maquina: 'Prensa', eficiencia: 70, investimentoMaquina: null },
+    ]);
+    expect(classificarLinha({ operacao: 'Recebimento', maquina: null }, referencia)).toMatchObject({
+      ligadaAoProcesso: false,
+      eficienciaReferencia: null,
+    });
+    expect(classificarLinha({ operacao: 'Estampar', maquina: 'Prensa' }, referencia).ligadaAoProcesso).toBe(true);
+  });
+
+  it('referência da linha: o OEE vigente gravado vence a eficiência da Eng. Processo', () => {
+    expect(eficienciaDeReferenciaDaLinha({ oeeVigente: 72 }, { eficienciaReferencia: 90 })).toBe(72);
+    expect(eficienciaDeReferenciaDaLinha({ oeeVigente: null }, { eficienciaReferencia: 90 })).toBe(90);
+    expect(eficienciaDeReferenciaDaLinha({}, { eficienciaReferencia: null })).toBeNull();
+    // 15.000/mês a 100 pç/h × 8 h × 22 d: com 25% de OEE vigente estoura; com os 90% da Eng. Processo, não.
+    const referencia = referenciaDoProcesso([{ descricao: 'Estampar', maquina: 'Prensa', eficiencia: 90, investimentoMaquina: null }]);
+    expect(estourosDaCarga([linha({ oeeVigente: 25 })], 180_000, P, referencia)).toHaveLength(1);
+    expect(estourosDaCarga([linha({})], 180_000, P, referencia)).toEqual([]);
+  });
+
   it('máquina nova vale para todas as linhas da máquina, ignorando caixa e espaços', () => {
     const referencia = referenciaDoProcesso([
       { descricao: 'Furação', maquina: 'Centro CNC 2', eficiencia: null, investimentoMaquina: 250_000 },

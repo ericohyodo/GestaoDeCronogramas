@@ -160,6 +160,21 @@ describe('Eng. Processo por blocos', () => {
     ]);
   });
 
+  it('grava a operação indireta (rateio) só com a descrição; as demais continuam diretas', async () => {
+    await salvar.executar({
+      avId: 'av1',
+      operacoes: [
+        { bloco: 'raiz', descricao: 'Recebimento', setor: 'Qualidade', indireta: true },
+        { bloco: 'raiz', descricao: 'Embalar', pecasHora: 6000 },
+      ],
+      investimentos: [],
+    });
+    expect((await obter.executar('av1')).operacoes.map((o) => [o.descricao, o.indireta, o.maquina, o.pecasHora])).toEqual([
+      ['Recebimento', true, null, null],
+      ['Embalar', false, null, 6000],
+    ]);
+  });
+
   it('recusa croqui que não é imagem e eficiência fora do limite', async () => {
     const base = { avId: 'av1', operacoes: [], investimentos: [] };
     await expect(
@@ -279,6 +294,18 @@ describe('SAFER na Eng. Processo', () => {
     expect(busca?.parametros).toEqual(['%27651%']);
     expect(busca?.sql).not.toContain('27651');
     expect(access.consultas.some((c) => /tblUsuario/i.test(c.sql))).toBe(false);
+  });
+
+  it('a cópia de item de outra AV leva a marca de operação indireta (rateio)', async () => {
+    inserirAv(db, 'av1', '26-001', 'A1');
+    inserirAv(db, 'av2', '26-002', 'X');
+    db.prepare("INSERT INTO av_operacoes (id, av_id, ordem, descricao, indireta) VALUES ('o1', 'av1', 0, 'Recebimento', 1)").run();
+    db.prepare("INSERT INTO av_operacoes (id, av_id, ordem, descricao, maquina, pecas_hora) VALUES ('o2', 'av1', 1, 'Estampar', 'PR-04', 900)").run();
+    const itens = await deps.avs.listarRecentes('av2', 5);
+    expect(itens[0]?.operacoes.map((o) => [o.descricao, o.indireta])).toEqual([
+      ['Recebimento', true],
+      ['Estampar', false],
+    ]);
   });
 
   it('falha do SAFER não derruba a busca nas AVs', async () => {

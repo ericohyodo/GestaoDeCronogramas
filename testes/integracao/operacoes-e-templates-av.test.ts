@@ -15,6 +15,7 @@ const operacaoBase = {
   avId: 'av1',
   bloco: 'raiz',
   setor: null,
+  indireta: false,
   qtdeOperadores: null,
   pecasHoraOrigem: null,
   pecasHoraReferencia: null,

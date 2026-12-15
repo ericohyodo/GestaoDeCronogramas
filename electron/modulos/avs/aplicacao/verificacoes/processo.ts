@@ -1,7 +1,6 @@
-/** Regras da Eng. Processo (P1a–P5): pç/h, eficiência, máquinas esquecidas ou estranhas, linhas incompletas. */
+/** Regras da Eng. Processo (P1b–P5): pç/h no SAFER, eficiência, máquinas esquecidas ou estranhas, linhas incompletas. */
 import { EFICIENCIA_PADRAO, normalizarNome, referenciaDoProcesso } from '@contratos/capacidade-pcp';
 import type { Operacao } from '../../dominio/operacao';
-import { foraDaFaixa, mediana } from './estatistica';
 import {
   type Alerta,
   chaveDoNo,
@@ -17,10 +16,6 @@ import {
 const rotulo = (op: Operacao): string => (op.maquina ? `${op.descricao} · ${op.maquina}` : op.descricao);
 
 /**
- * Pç/h de uma máquina numa AV similar: as operações de mesmo nome na mesma máquina; se não houver, todas da máquina.
- * @returns a mediana delas, ou `null` se a similar não usa a máquina
- */
-/**
  * Mês do OEE vigente do SAFER para a mensagem ("2026-07" → "OEE vigente 07/2026").
  * @param referencia mês no formato aaaa-mm
  * @returns o texto, ou "" sem mês
@@ -30,16 +25,11 @@ function oeeVigente(referencia: string | null | undefined): string {
   return ano && mes ? `OEE vigente ${mes}/${ano}` : '';
 }
 
-function pecasHoraNaReferencia(operacoes: readonly Operacao[], descricao: string, maquina: string): number | null {
-  const daMaquina = operacoes.filter((op) => normalizarNome(op.maquina) === maquina && positivo(op.pecasHora));
-  const mesmaOperacao = daMaquina.filter((op) => normalizarNome(op.descricao) === descricao);
-  return mediana((mesmaOperacao.length ? mesmaOperacao : daMaquina).map((op) => op.pecasHora as number));
-}
-
-/** Máquinas (normalizadas) de uma lista de operações, com o primeiro nome digitado. */
+/** Máquinas (normalizadas) de uma lista de operações, com o primeiro nome digitado; as indiretas ficam de fora. */
 function maquinasDe(operacoes: readonly Operacao[]): Map<string, string> {
   const maquinas = new Map<string, string>();
   for (const op of operacoes) {
+    if (op.indireta) continue;
     const chave = normalizarNome(op.maquina);
     if (chave && !maquinas.has(chave)) maquinas.set(chave, (op.maquina as string).trim());
   }
@@ -69,31 +59,17 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
     const sufixo = `${normalizarNome(op.bloco)}|${descricao}|${maquina}`;
     const medidos = { pecasHora: op.pecasHora, maquina, eficiencia: op.eficiencia };
 
-    // P4: linha incompleta.
-    if (!maquina || !positivo(op.pecasHora)) {
-      const falta = !maquina ? 'sem máquina' : 'sem pç/h';
-      alertas.adicionar('P4', 'atencao', `op:${sufixo}`, `Operação "${op.descricao}" ${falta}.`, rotulo(op), [], medidos);
+    // Mão de obra indireta (ex.: Recebimento) vai para o rateio: fora da conta, sem cobrança de pç/h.
+    if (op.indireta) continue;
+
+    // P4: linha incompleta. A máquina é opcional (há operações manuais, como embalar e receber).
+    if (!positivo(op.pecasHora)) {
+      alertas.adicionar('P4', 'atencao', `op:${sufixo}`, `Operação "${op.descricao}" sem pç/h.`, rotulo(op), [], medidos);
     }
 
     if (maquina && positivo(op.pecasHora)) {
-      // P1a: pç/h longe da mediana das similares na mesma máquina.
-      const porReferencia = referencias
-        .map((r) => ({ numero: r.numero, valor: pecasHoraNaReferencia(r.processo.operacoes, descricao, maquina) }))
-        .filter((r): r is { numero: string; valor: number } => r.valor !== null);
-      const meio = porReferencia.length >= config.minimoReferencias ? mediana(porReferencia.map((r) => r.valor)) : null;
-      if (meio !== null && foraDaFaixa(op.pecasHora, meio, config.toleranciaPecasHoraPct)) {
-        const numeros = porReferencia.map((r) => r.numero);
-        alertas.adicionar(
-          'P1a',
-          'atencao',
-          sufixo,
-          `pç/h ${formatar(op.pecasHora)} em "${rotulo(op)}"; similares: mediana ${formatar(meio)} (${numeros.join(', ')}).`,
-          rotulo(op),
-          numeros,
-          medidos,
-        );
-      }
-
+      // (P1a, a pç/h comparada com a mediana das similares, saiu em 0.20.0: o tamanho da peça muda a pç/h e
+      // a AV não tem como saber isso. Fica só a comparação com o SAFER.)
       // P1b: acima do padrão da máquina (a 100%) no SAFER.
       const noSafer = safer?.get(maquina);
       if (noSafer && positivo(noSafer.pecasHora) && op.pecasHora > noSafer.pecasHora) {

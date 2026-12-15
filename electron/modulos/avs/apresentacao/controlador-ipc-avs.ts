@@ -377,6 +377,7 @@ const esquemaOperacao = z.object({
   pecasHoraReferencia: z.string().max(200).nullish(),
   bloco: z.string().max(200).nullish(),
   setor: z.string().max(200).nullish(),
+  indireta: z.boolean().optional(),
   qtdeOperadores: z.number().nullish(),
   eficiencia: z.number().nullish(),
   eficienciaOrigem: z.enum(['safer', 'manual', 'padrao']).nullish(),
@@ -694,6 +695,9 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
           conversao: z.number().positive().nullish(),
           cargaAtualPecas: z.number().min(0).nullish(),
           eficiencia: z.number().positive().max(150).nullish(),
+          // Leitura do SAFER (não digitada): fora da faixa é descartada no caso de uso, sem recusar a aba.
+          oeeVigente: z.number().nullish(),
+          oeeVigenteReferencia: z.string().max(20).nullish(),
         }),
       ),
       custos: z.array(z.object({ descricao: z.string(), valor: z.number().nullish() })),
