@@ -11,6 +11,8 @@ export interface RegistroDaAba {
   sujo: boolean;
   /** Grava a aba; devolve `false` (e mostra o erro na própria aba) se não conseguiu. */
   salvar(): Promise<boolean>;
+  /** O que ainda impede liberar a próxima etapa (vazio = pode liberar). Mostrado como aviso. */
+  pendenciasParaLiberar?: () => string[];
 }
 
 type Registrar = (registro: RegistroDaAba | null) => void;

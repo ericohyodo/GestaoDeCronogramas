@@ -90,7 +90,8 @@ describe('Grupos de AVs', () => {
       expect(depois.prazoCliente).toBe('2026-12-18');
       // Campos do produto não são herdados: ficam vazios e em alerta para preenchimento manual.
       expect([depois.codigo, depois.programa, depois.volumeAnual, depois.linha]).toEqual([null, null, null, null]);
-      expect(depois.camposPendentes).toEqual(['descricao', 'codigo', 'volumeAnual', 'linha', 'programa']);
+      // Programa saiu da tela (0.18.0): continua sem ser herdado, mas não fica pendente.
+      expect(depois.camposPendentes).toEqual(['descricao', 'codigo', 'volumeAnual', 'linha']);
       expect(depois.complexidade).toBeNull(); // não faz mais parte do que se aplica ao grupo
       expect(depois.descricao).toContain('Chaplin'); // a descrição é própria de cada AV
     }
@@ -100,7 +101,7 @@ describe('Grupos de AVs', () => {
     expect((await repositorio.obterPorId(b.id))?.camposPendentes).toEqual([]);
     await aplicar.executar({ avId: a.id, secao: 'comercial' });
     expect((await repositorio.obterPorId(b.id))?.codigo).toBe('X9');
-    expect((await repositorio.obterPorId(c.id))?.camposPendentes).toHaveLength(5);
+    expect((await repositorio.obterPorId(c.id))?.camposPendentes).toHaveLength(4);
 
     await expect(criarGrupo.executar({ nome: 'projeto chaplin - whirlpool', quantidade: 2 })).rejects.toThrow(/Já existe/);
     await expect(criarGrupo.executar({ nome: 'Outro', quantidade: 1 })).rejects.toThrow(/entre 2 e 50/);

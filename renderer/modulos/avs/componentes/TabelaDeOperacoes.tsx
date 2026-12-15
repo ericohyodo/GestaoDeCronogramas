@@ -2,6 +2,7 @@
 
 import { Plus, Trash2 } from 'lucide-react';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
@@ -97,13 +98,12 @@ export function TabelaDeOperacoes({
                   />
                 </CelulaTabela>
                 <CelulaTabela>
-                  <input
-                    type="number"
-                    min={0}
+                  <EntradaNumero
                     aria-label={`Peças por hora da operação ${indice + 1}`}
+                    casas={2}
                     className={CLASSE_CELULA_EDITAVEL}
-                    value={linha.pecasHora}
-                    onChange={(e) => aoMudar(linha.chave, 'pecasHora', e.target.value)}
+                    valor={linha.pecasHora}
+                    aoMudar={(v) => aoMudar(linha.chave, 'pecasHora', v)}
                   />
                 </CelulaTabela>
                 <CelulaTabela className="pr-3">

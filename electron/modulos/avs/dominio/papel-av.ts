@@ -39,8 +39,11 @@ export function podeEditarArea(
   perfilGlobal: PerfilGlobalAv,
   perfilAv: PerfilAvUsuario,
   membroDaArea: string | undefined,
+  area?: Area,
 ): boolean {
   if (perfilGlobal === 'administrador') return true;
   if (perfilAv.papelAv === 'visualizador') return false;
+  // Aba Comercial: toda a equipe com competência Comercial edita, não só a pessoa designada.
+  if (area === 'comercial' && perfilAv.competencias.includes('comercial')) return true;
   return membroDaArea === perfilAv.usuarioId;
 }

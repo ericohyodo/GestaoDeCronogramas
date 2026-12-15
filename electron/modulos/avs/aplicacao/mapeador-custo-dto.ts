@@ -26,6 +26,7 @@ function paraItemProcessoDTO(item: ItemCustoProcesso): ItemCustoProcessoDTO {
     processo: item.processo,
     maquina: item.maquina,
     pecasHora: item.pecasHora,
+    eficiencia: item.eficiencia,
     qtdeColaboradores: item.qtdeColaboradores,
     taxaMod: item.taxaMod,
     taxaMoi: item.taxaMoi,

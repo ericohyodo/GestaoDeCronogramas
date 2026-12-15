@@ -46,6 +46,9 @@ export function resolverPastaDoBanco(): string {
 
 /** Pasta dos dados reais (ao lado do .exe), mesmo no modo apresentação: o aviso de atualização fica nela. */
 export function resolverPastaDosDadosReais(): string {
+  // Cópia local aberta pela rede (ver inicializacao/copia-local.ts): os dados continuam na pasta da rede.
+  const pastaInformada = process.env.GND_PASTA_DOS_DADOS;
+  if (pastaInformada) return pastaInformada;
   const pastaPortatil = process.env.PORTABLE_EXECUTABLE_DIR;
   if (pastaPortatil) return pastaPortatil;
   if (app.isPackaged) return path.dirname(process.execPath);

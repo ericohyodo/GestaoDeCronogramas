@@ -6,6 +6,30 @@ import type {
   SolicitarFechamentoEntrada,
 } from './atualizacao.contrato';
 import type { CaixaDeNotificacoesDTO } from './notificacoes.contrato';
+import type { ModelosDeEmailDTO,
+  ConteudoDoEmailDTO,
+  EmailDoLogDTO,
+  ListarLogDeEmailsEntrada,
+  ObterEmailDoLogEntrada,
+  EnviarEmailDeTesteEntrada,
+  EstadoEmailDTO,
+  SalvarConfiguracaoEmailEntrada,
+} from './email.contrato';
+import type {
+  ItemPortfolioDTO,
+  ItemPortfolioResumoDTO,
+  PortfolioDaAvDTO,
+  SalvarChecagemPortfolioEntrada,
+  SalvarItemPortfolioEntrada,
+} from './portfolio.contrato';
+import type {
+  AndamentoReporteEntrada,
+  ConteudoImagemReporteDTO,
+  CriarReporteEntrada,
+  ReporteDetalheDTO,
+  ReporteResumoDTO,
+  StatusReporteDTO,
+} from './reportes.contrato';
 import type {
   AceitarSdEntrada,
   AnexoSdDTO,
@@ -15,13 +39,26 @@ import type {
 } from './sds.contrato';
 import type {
   AnexoAvDTO,
+  AlertaJustificadoDTO,
+  ConfigVerificacaoDTO,
+  JustificarAlertasEntrada,
+  VerificacaoAvDTO,
+  VerificarAvEntrada,
   AplicarAoGrupoEntrada,
   AplicarAoGrupoSaida,
   AtualizarComercialEntrada,
   AtualizarEquipeEntrada,
   AtualizarSecaoCustoEntrada,
+  ExportacaoExcelDTO,
+  ExportarMapaCustoExcelEntrada,
   AtualizarSecaoPcpEntrada,
   AtualizarSecaoProcessoEntrada,
+  BuscaItemSimilarDTO,
+  BuscarItemSimilarEntrada,
+  EficienciaMaquinaDTO,
+  RoteiroSaferDTO,
+  SaferConfigDTO,
+  SugestoesItemSimilarDTO,
   AtualizarSecaoProdutoEntrada,
   AvDetalheDTO,
   AvResumoDTO,
@@ -33,13 +70,26 @@ import type {
   CriarGrupoAvEntrada,
   DashboardAvDTO,
   PrazosConfigDTO,
+  CapacidadeConfigDTO,
+  ConteudoDaPastaDTO,
+  PastaConfigDTO,
   EntregasPorAreaDTO,
   DeclinarAvEntrada,
   GerarAvsExemploSaida,
   GrupoAvDTO,
   HistoricoAvItemDTO,
   LinhaRelatorioAvDTO,
+  AnexarDocumentosEntrada,
+  CandidatoDaEquipeDTO,
+  DecidirPropostaDesignEntrada,
+  PropostaDesignDTO,
+  SalvarPropostaDesignEntrada,
+  AnexosSalvosNaPastaDTO,
+  DocumentoDoClienteDTO,
+  NoEstruturaDTO,
+  SalvarEmbalagensEntrada,
   MembroAreaDTO,
+  PadraoDaEquipeDTO,
   MeuPerfilAvDTO,
   PerfilAvDTO,
   SalvarContatosAvEntrada,
@@ -49,6 +99,7 @@ import type {
   SecaoProcessoDTO,
   SecaoProdutoDTO,
   SelecionarEAnexarEntrada,
+  CopiarAnexosDeOutraAvEntrada,
   TemplateAvDTO,
   TemplateAvEntrada,
   TipoTemplateAvDTO,
@@ -75,6 +126,9 @@ import type {
   ResumoDeConversaDTO,
   SalvarInstrucoesIaEntrada,
   UltimaAnaliseEntrada,
+  SugerirSecaoAvEntrada,
+  SugestoesSecaoAvDTO,
+  GastoIaDoMesDTO,
 } from './ia.contrato';
 import type { ExportacaoPdfDTO } from './impressao.contrato';
 import type { PreferenciasDTO, TemaDTO } from './preferencias.contrato';
@@ -88,7 +142,10 @@ import type {
   ConcluirPrimeiroAcessoEntrada,
   EntrarEntrada,
   PrimeiroAcessoEntrada,
+  RedefinirPorCodigoEntrada,
   SessaoDTO,
+  SolicitarCodigoEntrada,
+  SolicitarCodigoSaida,
   UsuarioDTO,
   UsuarioOnlineDTO,
 } from './sessao.contrato';
@@ -110,6 +167,8 @@ import type {
   AlterarSenhaEntrada,
   AtualizarUsuarioEntrada,
   CriarUsuarioEntrada,
+  MeuPerfilDTO,
+  SalvarMeuPerfilEntrada,
 } from './usuarios.contrato';
 
 /** Formato de `window.api`, exposto pelo preload via contextBridge. */
@@ -128,6 +187,17 @@ export interface ApiDesktop {
     cancelar(): Promise<Resultado<EstadoDaAtualizacaoDTO>>;
     listarAppsAbertos(): Promise<Resultado<AppAbertoDTO[]>>;
   };
+  /** Notificações por e-mail: servidor SMTP e teste (só administrador). */
+  email: {
+    estado(): Promise<Resultado<EstadoEmailDTO>>;
+    salvar(entrada: SalvarConfiguracaoEmailEntrada): Promise<Resultado<EstadoEmailDTO>>;
+    enviarTeste(entrada: EnviarEmailDeTesteEntrada): Promise<Resultado<null>>;
+    obterModelos(): Promise<Resultado<ModelosDeEmailDTO>>;
+    salvarModelos(modelos: ModelosDeEmailDTO): Promise<Resultado<ModelosDeEmailDTO>>;
+    /** Log de enviados do segmento (admin: todos; demais: só os próprios). */
+    listarLog(entrada: ListarLogDeEmailsEntrada): Promise<Resultado<EmailDoLogDTO[]>>;
+    obterDoLog(entrada: ObterEmailDoLogEntrada): Promise<Resultado<ConteudoDoEmailDTO>>;
+  };
   /** Sino da barra superior: só as notificações do usuário logado. */
   notificacoes: {
     obterCaixa(): Promise<Resultado<CaixaDeNotificacoesDTO>>;
@@ -143,6 +213,8 @@ export interface ApiDesktop {
     primeiroAcesso(entrada: PrimeiroAcessoEntrada): Promise<Resultado<SessaoDTO>>;
     /** Usuário criado sem senha: cadastra e-mail, cria a senha e entra. */
     concluirPrimeiroAcesso(entrada: ConcluirPrimeiroAcessoEntrada): Promise<Resultado<SessaoDTO>>;
+    solicitarCodigo(entrada: SolicitarCodigoEntrada): Promise<Resultado<SolicitarCodigoSaida>>;
+    redefinirPorCodigo(entrada: RedefinirPorCodigoEntrada): Promise<Resultado<SessaoDTO>>;
   };
   usuarios: {
     listar(): Promise<Resultado<UsuarioDTO[]>>;
@@ -151,12 +223,43 @@ export interface ApiDesktop {
     atualizar(entrada: AtualizarUsuarioEntrada): Promise<Resultado<UsuarioDTO>>;
     alterarSenha(entrada: AlterarSenhaEntrada): Promise<Resultado<null>>;
     excluir(id: string): Promise<Resultado<null>>;
+    /** Quem está logado: dados de contato e foto (página "Meu perfil"). */
+    obterMeuPerfil(): Promise<Resultado<MeuPerfilDTO>>;
+    salvarMeuPerfil(entrada: SalvarMeuPerfilEntrada): Promise<Resultado<MeuPerfilDTO>>;
   };
   responsaveis: {
     listar(): Promise<Resultado<ResponsavelDTO[]>>;
     criar(entrada: CriarResponsavelEntrada): Promise<Resultado<ResponsavelDTO>>;
     atualizar(entrada: AtualizarResponsavelEntrada): Promise<Resultado<ResponsavelDTO>>;
     excluir(id: string): Promise<Resultado<null>>;
+  };
+  portfolio: {
+    /** Itens de portfólio (templates); `apenasAtivos` para a escolha na abertura da AV. */
+    listarItens(filtro?: { apenasAtivos?: boolean }): Promise<Resultado<ItemPortfolioResumoDTO[]>>;
+    obterItem(id: string): Promise<Resultado<ItemPortfolioDTO>>;
+    /** Gestor ou administrador: cria (sem id) ou altera um item. */
+    salvarItem(entrada: SalvarItemPortfolioEntrada): Promise<Resultado<ItemPortfolioDTO>>;
+    definirAtivo(entrada: { id: string; ativo: boolean }): Promise<Resultado<ItemPortfolioDTO>>;
+    /** Abre o seletor de arquivos; `null` quando cancela. */
+    anexarDesenho(itemId: string): Promise<Resultado<AnexoAvDTO[] | null>>;
+    excluirDesenho(anexoId: string): Promise<Resultado<null>>;
+    obterConteudoDesenho(anexoId: string): Promise<Resultado<ConteudoAnexoDTO>>;
+    abrirDesenho(anexoId: string): Promise<Resultado<null>>;
+    /** Item (template) da AV de portfólio e as conclusões das áreas. */
+    obterDaAv(avId: string): Promise<Resultado<PortfolioDaAvDTO>>;
+    salvarChecagem(entrada: SalvarChecagemPortfolioEntrada): Promise<Resultado<PortfolioDaAvDTO>>;
+    /** Comercial: encerra a AV de portfólio na Proposta Enviada (sem SD). */
+    concluirAv(entrada: { avId: string; comentario?: string | null }): Promise<Resultado<AvDetalheDTO>>;
+  };
+  reportes: {
+    /** Qualquer pessoa logada: envia um erro ou sugestão (até 3 prints). */
+    criar(entrada: CriarReporteEntrada): Promise<Resultado<{ id: string; numero: number }>>;
+    /** Administrador: lista, mais recentes primeiro. */
+    listar(filtro?: { status?: StatusReporteDTO }): Promise<Resultado<ReporteResumoDTO[]>>;
+    obter(id: string): Promise<Resultado<ReporteDetalheDTO>>;
+    /** Administrador: muda o status (dar baixa) ou comenta; tudo vai para o log. */
+    registrarAndamento(entrada: AndamentoReporteEntrada): Promise<Resultado<ReporteDetalheDTO>>;
+    obterImagem(imagemId: string): Promise<Resultado<ConteudoImagemReporteDTO>>;
   };
   sds: {
     listar(): Promise<Resultado<SdDTO[]>>;
@@ -185,6 +288,9 @@ export interface ApiDesktop {
     atualizarEquipe(entrada: AtualizarEquipeEntrada): Promise<Resultado<AvDetalheDTO>>;
     /** Lista simples (id + nome) para preencher os seletores de responsável por área. */
     listarMembros(): Promise<Resultado<MembroAreaDTO[]>>;
+    listarCandidatosDaEquipe(): Promise<Resultado<CandidatoDaEquipeDTO[]>>;
+    obterEquipePadrao(): Promise<Resultado<PadraoDaEquipeDTO[]>>;
+    salvarEquipePadrao(padroes: PadraoDaEquipeDTO[]): Promise<Resultado<PadraoDaEquipeDTO[]>>;
     obterDashboard(): Promise<Resultado<DashboardAvDTO>>;
     /** Dias úteis de cada área da AV. */
     obterPrazosConfig(): Promise<Resultado<PrazosConfigDTO>>;
@@ -192,16 +298,64 @@ export interface ApiDesktop {
     entregasNoPrazo(): Promise<Resultado<EntregasPorAreaDTO[]>>;
     /** Altera os dias úteis de cada área (administrador). */
     salvarPrazosConfig(entrada: PrazosConfigDTO): Promise<Resultado<PrazosConfigDTO>>;
+    /** Horas por turno e dias produtivos por mês do cálculo de turnos do PCP. */
+    obterCapacidadeConfig(): Promise<Resultado<CapacidadeConfigDTO>>;
+    /** Só administrador. */
+    salvarCapacidadeConfig(entrada: CapacidadeConfigDTO): Promise<Resultado<CapacidadeConfigDTO>>;
+    /** Pasta raiz onde o app cria a pasta de cada AV nova. */
+    obterPastaConfig(): Promise<Resultado<PastaConfigDTO>>;
+    /** Só administrador; a pasta precisa existir. */
+    salvarPastaConfig(entrada: PastaConfigDTO): Promise<Resultado<PastaConfigDTO>>;
+    /** Seletor nativo de pasta; `null` quando cancela. */
+    selecionarPastaRaiz(): Promise<Resultado<string | null>>;
+    /** Cria a pasta de uma AV que ficou sem ela (Comercial ou administrador). */
+    criarPasta(avId: string): Promise<Resultado<AvDetalheDTO>>;
+    /** Copia todos os anexos do app (e do Portfólio) para `Anexos\<área>` na pasta da AV; nunca sobrescreve. */
+    salvarAnexosNaPasta(avId: string): Promise<Resultado<AnexosSalvosNaPastaDTO>>;
+    listarArquivosDaPasta(avId: string): Promise<Resultado<ConteudoDaPastaDTO>>;
+    /** Abre a pasta no Explorer (sem caminho) ou um arquivo dela no programa padrão. */
+    abrirDaPasta(entrada: { avId: string; caminhoRelativo?: string | null }): Promise<Resultado<null>>;
+    listarDocumentosDoCliente(avId: string): Promise<Resultado<DocumentoDoClienteDTO[]>>;
+    obterPropostaDesign(avId: string): Promise<Resultado<PropostaDesignDTO>>;
+    salvarPropostaDesign(entrada: SalvarPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
+    enviarPropostaDesign(avId: string): Promise<Resultado<PropostaDesignDTO>>;
+    decidirPropostaDesign(entrada: DecidirPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
+    anexarDocumentosDoCliente(entrada: AnexarDocumentosEntrada): Promise<Resultado<DocumentoDoClienteDTO[]>>;
     avancarEtapa(entrada: AvancarEtapaEntrada): Promise<Resultado<AvDetalheDTO>>;
     declinar(entrada: DeclinarAvEntrada): Promise<Resultado<AvDetalheDTO>>;
     listarHistorico(avId: string): Promise<Resultado<HistoricoAvItemDTO[]>>;
     obterCatalogoCusto(): Promise<Resultado<CatalogoCustoDTO>>;
     obterSecaoCusto(avId: string): Promise<Resultado<SecaoCustoDTO>>;
     salvarSecaoCusto(entrada: AtualizarSecaoCustoEntrada): Promise<Resultado<SecaoCustoDTO>>;
+    /** Exporta o Mapa de Custo em Excel; `null` quando a pessoa cancela o "Salvar como". */
+    exportarMapaCustoExcel(entrada: ExportarMapaCustoExcelEntrada): Promise<Resultado<ExportacaoExcelDTO | null>>;
     obterSecaoProduto(avId: string): Promise<Resultado<SecaoProdutoDTO>>;
     salvarSecaoProduto(entrada: AtualizarSecaoProdutoEntrada): Promise<Resultado<SecaoProdutoDTO>>;
+    salvarEmbalagens(entrada: SalvarEmbalagensEntrada): Promise<Resultado<NoEstruturaDTO[]>>;
     obterSecaoProcesso(avId: string): Promise<Resultado<SecaoProcessoDTO>>;
     salvarSecaoProcesso(entrada: AtualizarSecaoProcessoEntrada): Promise<Resultado<SecaoProcessoDTO>>;
+    /** Onde ficam os bancos do SAFER (Access, só leitura). */
+    obterSaferConfig(): Promise<Resultado<SaferConfigDTO>>;
+    /** Só administrador; os arquivos precisam existir. */
+    salvarSaferConfig(entrada: SaferConfigDTO): Promise<Resultado<SaferConfigDTO>>;
+    /** Itens com sequência de operações pelo código (SAFER e AVs anteriores). */
+    buscarItemSimilar(entrada: BuscarItemSimilarEntrada): Promise<Resultado<BuscaItemSimilarDTO>>;
+    /** Itens para a auto-sugestão do campo do item similar (SAFER em cache por 10 min + AVs anteriores). */
+    listarSugestoesItemSimilar(entrada: { avId?: string | null }): Promise<Resultado<SugestoesItemSimilarDTO>>;
+    /** Sequência de operações de um item do SAFER, com eficiência de custo das máquinas. */
+    carregarRoteiroSafer(entrada: { cliente: string; codigo: string }): Promise<Resultado<RoteiroSaferDTO>>;
+    /** Eficiência de custo vigente das máquinas no SAFER. */
+    obterEficienciasSafer(maquinas: string[]): Promise<Resultado<EficienciaMaquinaDTO[]>>;
+    /** Verificação por regra da AV: alertas comparando com AVs similares e com o SAFER. */
+    verificar(entrada: VerificarAvEntrada): Promise<Resultado<VerificacaoAvDTO>>;
+    /** Registra o motivo para seguir com alertas de atenção (exige editar a área); devolve a verificação nova. */
+    justificarAlertas(entrada: JustificarAlertasEntrada): Promise<Resultado<VerificacaoAvDTO>>;
+    /** Registro das justificativas gravadas (Resumo e Histórico); não roda as regras. */
+    listarAlertasJustificados(avId: string): Promise<Resultado<AlertaJustificadoDTO[]>>;
+    /** Tolerâncias das verificações por regra. */
+    obterConfigVerificacao(): Promise<Resultado<ConfigVerificacaoDTO>>;
+    /** Só administrador. */
+    salvarConfigVerificacao(entrada: ConfigVerificacaoDTO): Promise<Resultado<ConfigVerificacaoDTO>>;
     /** Abre uma pasta (rede/local) no explorador de arquivos, ou uma URL no navegador padrão. */
     abrirCaminho(caminho: string): Promise<Resultado<null>>;
     /** Abre o seletor de arquivos do SO e devolve o caminho escolhido; `null` se o usuário cancelar. */
@@ -209,8 +363,11 @@ export interface ApiDesktop {
     listarAnexos(avId: string): Promise<Resultado<AnexoAvDTO[]>>;
     /** Abre o seletor de arquivos do SO; devolve null se o usuário cancelar. */
     selecionarEAnexar(entrada: SelecionarEAnexarEntrada): Promise<Resultado<AnexoAvDTO[] | null>>;
+    copiarAnexosDeOutraAv(entrada: CopiarAnexosDeOutraAvEntrada): Promise<Resultado<AnexoAvDTO[]>>;
     /** Lê o arquivo do disco e devolve o conteúdo em base64, para pré-visualização. */
     obterConteudoAnexo(anexoId: string): Promise<Resultado<ConteudoAnexoDTO>>;
+    /** Abre o anexo no programa padrão do Windows (formatos sem pré-visualização, como TIFF). */
+    abrirAnexo(anexoId: string): Promise<Resultado<null>>;
     excluirAnexo(anexoId: string): Promise<Resultado<null>>;
     /** Cria 25 AVs de exemplo em estágios variados (só administrador; não duplica). */
     gerarExemplos(): Promise<Resultado<GerarAvsExemploSaida>>;
@@ -297,6 +454,13 @@ export interface ApiDesktop {
     /** A análise de AVs mais recente; `null` se ainda não houver. */
     ultimaAnaliseAvs(): Promise<Resultado<AnaliseAvsDTO | null>>;
     conversarAvs(entrada: ConversarComIaEntrada): Promise<Resultado<RespostaDoChatDTO>>;
+    /**
+     * "Sugerir com IA" numa aba da AV (Produto, Processo ou Custo): só quem edita a área. Não grava nada;
+     * a tela aplica o que a pessoa aceitar, só nos campos vazios, e grava no "Salvar".
+     */
+    sugerirSecaoAv(entrada: SugerirSecaoAvEntrada): Promise<Resultado<SugestoesSecaoAvDTO>>;
+    /** Administrador: gasto estimado da IA no mês corrente, por função (sem conteúdo das chamadas). */
+    gastoDoMes(): Promise<Resultado<GastoIaDoMesDTO>>;
     /** Histórico do chat do usuário logado, por escopo (mais recentes primeiro). */
     listarConversas(escopo: EscopoIaDTO): Promise<Resultado<ResumoDeConversaDTO[]>>;
     obterConversa(id: string): Promise<Resultado<ConversaDTO>>;

@@ -1,10 +1,16 @@
-import type { AtualizarSecaoProdutoEntrada, SecaoProdutoDTO } from '@contratos/avs.contrato';
+import {
+  type AtualizarSecaoProdutoEntrada,
+  MATERIAIS_PRINCIPAIS,
+  PROCESSOS_PRINCIPAIS,
+  type SecaoProdutoDTO,
+} from '@contratos/avs.contrato';
 import type { CasoDeUso } from '../../../../nucleo/aplicacao/caso-de-uso';
 import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
+import { ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
 import { normalizarTextoOpcional } from '../../../../nucleo/dominio/texto';
-import { montarEstrutura } from '../estrutura-produto';
+import { juntarMateriaisEEmbalagens, montarEstrutura, paraEntradas } from '../estrutura-produto';
 import { validarDescricaoDoInvestimento, type Investimento } from '../../dominio/investimento';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type {
@@ -15,6 +21,34 @@ import type { AutorizacaoAv } from '../autorizacao';
 import { paraSecaoProdutoDTO } from '../mapeador-produto-processo-dto';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
 import { chaveDaSecao } from '../versoes';
+
+const MAX_ITENS_SIMILARES = 50;
+const MAX_TAMANHO_ITEM_SIMILAR = 200;
+
+/** Limpa a lista vinda da tela: tira linhas vazias e repetidas, corta textos e quantidade excessivos. */
+function normalizarItensSimilares(itens: unknown): string[] {
+  if (!Array.isArray(itens)) return [];
+  const limpos = itens
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim().slice(0, MAX_TAMANHO_ITEM_SIMILAR))
+    .filter((item) => item.length > 0);
+  return [...new Set(limpos)].slice(0, MAX_ITENS_SIMILARES);
+}
+
+/**
+ * Valor de uma lista fixa (material ou processo principal).
+ * @param valor texto vindo da tela (vazio = não informado)
+ * @param opcoes valores aceitos
+ * @param rotulo nome do campo para a mensagem de erro
+ * @returns o valor da lista, ou `null` quando vazio
+ * @throws ErroDeValidacao quando o valor não está na lista
+ */
+function opcaoDaLista(valor: string | null | undefined, opcoes: readonly string[], rotulo: string): string | null {
+  const texto = normalizarTextoOpcional(valor);
+  if (texto === null) return null;
+  if (!opcoes.includes(texto)) throw new ErroDeValidacao(`${rotulo} "${texto}" não está na lista.`);
+  return texto;
+}
 
 export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrada, SecaoProdutoDTO> {
   constructor(
@@ -32,6 +66,8 @@ export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrad
 
     const usuario = await this.autorizacao.exigirEdicaoDaArea(av, 'produto');
     const agora = this.relogio.agora();
+    // As embalagens são do bloco Embalagem (outro responsável): ficam como estão no banco.
+    const embalagensGravadas = paraEntradas((await this.repositorio.obter(av.id))?.estrutura ?? []);
 
     const investimentos: Investimento[] = entrada.investimentos.map((item, indice) => ({
       id: this.geradorDeId.gerar(),
@@ -81,11 +117,20 @@ export class SalvarSecaoProduto implements CasoDeUso<AtualizarSecaoProdutoEntrad
         restricoesProjeto: entrada.restricoesProjeto ?? null,
         infoComplementar: entrada.infoComplementar ?? null,
         prazoPrototipoDias: entrada.prazoPrototipoDias ?? null,
+        itemSimilar: entrada.itemSimilar ?? null,
+        itensSimilares: entrada.itemSimilar ? normalizarItensSimilares(entrada.itensSimilares) : [],
         complexidade: normalizarTextoOpcional(entrada.complexidade),
+        materialPrincipal: opcaoDaLista(entrada.materialPrincipal, MATERIAIS_PRINCIPAIS, 'O material principal'),
+        processoPrincipal: opcaoDaLista(entrada.processoPrincipal, PROCESSOS_PRINCIPAIS, 'O processo principal'),
         atualizadoEm: agora,
         atualizadoPor: usuario.id,
       },
-      estrutura: montarEstrutura(entrada.estrutura, av.id, () => this.geradorDeId.gerar()),
+      estrutura: montarEstrutura(
+        juntarMateriaisEEmbalagens(entrada.estrutura, embalagensGravadas),
+        av.id,
+        () => this.geradorDeId.gerar(),
+        new Set(embalagensGravadas.map((item) => item.chave)),
+      ),
       investimentos,
     };
 

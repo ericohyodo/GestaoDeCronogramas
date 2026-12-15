@@ -12,7 +12,10 @@ import type {
   CriarAvEntrada,
   DashboardAvDTO,
   DeclinarAvEntrada,
-  MembroAreaDTO,
+  CandidatoDaEquipeDTO,
+  JustificarAlertasEntrada,
+  VerificacaoAvDTO,
+  VerificarAvEntrada,
 } from '@contratos/avs.contrato';
 import type { SdDTO } from '@contratos/sds.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
@@ -20,7 +23,8 @@ import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desk
 interface EstadoAvs {
   itens: AvResumoDTO[];
   detalhesPorId: Record<string, AvDetalheDTO>;
-  membros: MembroAreaDTO[];
+  /** Usuários ativos com as competências (filtra os seletores de equipe por área). */
+  membros: CandidatoDaEquipeDTO[];
   grupos: GrupoAvDTO[];
   dashboard: DashboardAvDTO | null;
   carregando: boolean;
@@ -33,6 +37,9 @@ interface EstadoAvs {
   atualizarComercial(entrada: AtualizarComercialEntrada): Promise<AvDetalheDTO>;
   atualizarEquipe(entrada: AtualizarEquipeEntrada): Promise<AvDetalheDTO>;
   avancarEtapa(entrada: AvancarEtapaEntrada): Promise<AvDetalheDTO>;
+  /** Verificação por regra (não muda a AV: nada vai para o cache). */
+  verificar(entrada: VerificarAvEntrada): Promise<VerificacaoAvDTO>;
+  justificarAlertas(entrada: JustificarAlertasEntrada): Promise<VerificacaoAvDTO>;
   declinar(entrada: DeclinarAvEntrada): Promise<AvDetalheDTO>;
   /** Cria as AVs de exemplo (administrador) e recarrega a lista; devolve quantas foram criadas. */
   gerarExemplos(): Promise<{ criadas: number; jaExistiam: boolean }>;
@@ -94,7 +101,7 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     },
 
     async carregarMembros() {
-      set({ membros: await clienteDesktop.avs.listarMembros() });
+      set({ membros: await clienteDesktop.avs.listarCandidatosDaEquipe() });
     },
 
     async carregarDashboard() {
@@ -119,6 +126,14 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
 
     async avancarEtapa(entrada) {
       return aplicar(await clienteDesktop.avs.avancarEtapa(entrada));
+    },
+
+    async verificar(entrada) {
+      return clienteDesktop.avs.verificar(entrada);
+    },
+
+    async justificarAlertas(entrada) {
+      return clienteDesktop.avs.justificarAlertas(entrada);
     },
 
     async declinar(entrada) {

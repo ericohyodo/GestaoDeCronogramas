@@ -34,10 +34,15 @@ export const useMeuPerfilAv = create<EstadoMeuPerfilAv>()((set, get) => ({
  * @param perfil perfil carregado (`null` enquanto carrega: trata como sem permissão)
  * @param responsavelId id do responsável designado para a área na AV
  */
-export function podeEditarAreaDaAv(perfil: MeuPerfilAvDTO | null, responsavelId: string | null | undefined): boolean {
+export function podeEditarAreaDaAv(
+  perfil: MeuPerfilAvDTO | null,
+  responsavelId: string | null | undefined,
+  area?: AreaAvDTO,
+): boolean {
   if (!perfil) return false;
   if (perfil.administrador) return true;
   if (perfil.papelAv === 'visualizador') return false;
+  if (area === 'comercial' && perfil.competencias.includes('comercial')) return true;
   return !!responsavelId && responsavelId === perfil.usuarioId;
 }
 

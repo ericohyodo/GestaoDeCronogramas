@@ -12,6 +12,7 @@ import {
 } from '@/compartilhado/formatacao';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { AreaTexto, CampoData, CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { Etiqueta } from '@/compartilhado/ui/Etiqueta';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
@@ -260,19 +261,15 @@ export function DetalheSd({
             placeholder="Ex.: 4500012345"
             onChange={(e) => setForm((atual) => ({ ...atual, numeroPo: e.target.value }))}
           />
-          <CampoTexto
+          <CampoNumero
             rotulo="Prazo acordado com o cliente (dias corridos) *"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={1825}
-            step={1}
-            value={form.leadTimeDias}
+            maximo={1825}
+            valor={form.leadTimeDias}
             disabled={!editavel}
             placeholder="Ex.: 180"
             dica="Lead time do pedido até a entrega/SOP; define o término do projeto no aceite."
             erro={leadTimeOk ? undefined : 'Informe um número inteiro de dias, de 1 a 1825.'}
-            onChange={(e) => setForm((atual) => ({ ...atual, leadTimeDias: e.target.value }))}
+            aoMudar={(v) => setForm((atual) => ({ ...atual, leadTimeDias: v }))}
           />
           <AreaTexto
             rotulo="Observação do prazo"

@@ -1,5 +1,6 @@
 'use client';
 
+import clsx from 'clsx';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { TituloSecao } from './SecaoAv';
@@ -8,9 +9,15 @@ import { useAvsStore } from '../store/use-avs-store';
 
 export function DashboardAvPanel({
   aoFiltrarEtapa,
+  etapaSelecionada = null,
+  compacto = false,
 }: {
+  /** Etapa filtrada na lista (fica destacada; clicar nela de novo limpa o filtro). */
+  etapaSelecionada?: string | null;
   /** Clique numa barra filtra a lista por aquela etapa; passe `undefined` pra desativar o clique. */
   aoFiltrarEtapa?: (chave: string) => void;
+  /** Versão estreita, para a coluna à direita da lista de AVs. */
+  compacto?: boolean;
 }) {
   const dashboard = useAvsStore((estado) => estado.dashboard);
   const carregarDashboard = useAvsStore((estado) => estado.carregarDashboard);
@@ -25,46 +32,72 @@ export function DashboardAvPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Indicador rotulo="Total" valor={dashboard.total} />
-        <Indicador rotulo="Em andamento" valor={dashboard.emAndamento} />
-        <Indicador rotulo="Concluídas" valor={dashboard.concluidas} />
-        <Indicador rotulo="Declinadas" valor={dashboard.declinadas} />
+      <div className={clsx('grid grid-cols-2 gap-3', !compacto && 'sm:grid-cols-4')}>
+        <Indicador rotulo="Total" valor={dashboard.total} compacto={compacto} />
+        <Indicador rotulo="Em andamento" valor={dashboard.emAndamento} compacto={compacto} />
+        <Indicador rotulo="Concluídas" valor={dashboard.concluidas} compacto={compacto} />
+        <Indicador rotulo="Declinadas" valor={dashboard.declinadas} compacto={compacto} />
       </div>
-      <PainelVidro className="flex flex-col gap-3 p-5">
+      <PainelVidro className={clsx('flex flex-col gap-3', compacto ? 'p-4' : 'p-5')}>
         <TituloSecao>Prazos das áreas</TituloSecao>
         <p className="-mt-1 text-xs text-texto-secundario">
           AVs em Eng. Produto, Eng. Processo, PCP ou Mapa de Custo, pelo prazo da área atual. Clique para ver no
           relatório.
         </p>
-        <div className="grid grid-cols-3 gap-3">
-          <IndicadorDePrazo rotulo="No prazo" valor={dashboard.prazosDasAreas.noPrazo.length} filtro="no_prazo" />
+        <div className={clsx('grid grid-cols-3', compacto ? 'gap-2' : 'gap-3')}>
+          <IndicadorDePrazo
+            rotulo="No prazo"
+            valor={dashboard.prazosDasAreas.noPrazo.length}
+            filtro="no_prazo"
+            compacto={compacto}
+          />
           <IndicadorDePrazo
             rotulo="Vencendo"
             valor={dashboard.prazosDasAreas.vencendo.length}
             filtro="vencendo"
             tom="alerta"
+            compacto={compacto}
           />
           <IndicadorDePrazo
             rotulo="Atrasadas"
             valor={dashboard.prazosDasAreas.atrasadas.length}
             filtro="atrasada"
             tom="perigo"
+            compacto={compacto}
           />
         </div>
       </PainelVidro>
-      <PainelVidro className="flex flex-col gap-2 p-5">
+      <PainelVidro className={clsx('flex flex-col gap-2', compacto ? 'p-4' : 'p-5')}>
         <TituloSecao>AVs por etapa</TituloSecao>
         <ul className="flex flex-col gap-2">
           {dashboard.porEtapa.map(({ etapa, quantidade }) => (
             <li key={etapa.numero}>
               <button
                 type="button"
-                disabled={quantidade === 0 || !aoFiltrarEtapa}
+                disabled={(quantidade === 0 && etapaSelecionada !== etapa.chave) || !aoFiltrarEtapa}
                 onClick={() => aoFiltrarEtapa?.(etapa.chave)}
-                className="flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left transition-colors enabled:hover:bg-texto/5 disabled:cursor-default"
+                aria-pressed={aoFiltrarEtapa ? etapaSelecionada === etapa.chave : undefined}
+                title={
+                  aoFiltrarEtapa && quantidade > 0
+                    ? etapaSelecionada === etapa.chave
+                      ? 'Clique para mostrar todas as AVs'
+                      : `Mostrar só as AVs em ${etapa.nome}`
+                    : etapa.nome
+                }
+                className={clsx(
+                  'flex w-full items-center gap-3 rounded-lg px-1 py-1 text-left transition-colors enabled:hover:bg-texto/5 disabled:cursor-default',
+                  etapaSelecionada === etapa.chave && 'bg-primaria/10 ring-1 ring-primaria/40',
+                )}
               >
-                <span className="w-36 shrink-0 truncate text-xs text-texto-secundario">{etapa.nome}</span>
+                <span
+                  className={clsx(
+                    'shrink-0 truncate text-xs',
+                    etapaSelecionada === etapa.chave ? 'font-medium text-primaria' : 'text-texto-secundario',
+                    compacto ? 'w-28' : 'w-36',
+                  )}
+                >
+                  {etapa.nome}
+                </span>
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-texto/8">
                   <span
                     className="block h-full rounded-full bg-linear-to-r from-primaria to-destaque"
@@ -81,11 +114,11 @@ export function DashboardAvPanel({
   );
 }
 
-function Indicador({ rotulo, valor }: { rotulo: string; valor: number }) {
+function Indicador({ rotulo, valor, compacto }: { rotulo: string; valor: number; compacto: boolean }) {
   return (
-    <PainelVidro className="px-5 py-4">
+    <PainelVidro className={compacto ? 'px-4 py-3' : 'px-5 py-4'}>
       <p className="text-xs font-medium text-texto-sutil">{rotulo}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{valor}</p>
+      <p className={clsx('mt-1 font-semibold tabular-nums', compacto ? 'text-xl' : 'text-2xl')}>{valor}</p>
     </PainelVidro>
   );
 }
@@ -99,20 +132,22 @@ function IndicadorDePrazo({
   valor,
   filtro,
   tom,
+  compacto,
 }: {
   rotulo: string;
   valor: number;
   filtro: 'no_prazo' | 'vencendo' | 'atrasada';
   tom?: 'alerta' | 'perigo';
+  compacto: boolean;
 }) {
   const cor = valor > 0 && tom ? (tom === 'perigo' ? 'text-perigo' : 'text-alerta') : '';
   return (
     <Link
       href={`/avs/relatorios/?prazo=${filtro}`}
-      className="rounded-xl border border-borda px-4 py-3 transition-colors hover:bg-texto/5"
+      className={clsx('rounded-xl border border-borda transition-colors hover:bg-texto/5', compacto ? 'px-3 py-2' : 'px-4 py-3')}
     >
-      <p className="text-xs font-medium text-texto-sutil">{rotulo}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${cor}`}>{valor}</p>
+      <p className="truncate text-xs font-medium text-texto-sutil">{rotulo}</p>
+      <p className={clsx('mt-1 font-semibold tabular-nums', compacto ? 'text-xl' : 'text-2xl', cor)}>{valor}</p>
     </Link>
   );
 }

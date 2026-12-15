@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { app, type BrowserWindow, dialog, Menu } from 'electron';
+import { reabrirPelaCopiaLocal } from './inicializacao/copia-local';
 import { criarJanelaPrincipal } from './janela/criar-janela-principal';
 import { ORIGEM_APP, registrarEsquemaApp, registrarProtocoloApp } from './protocolo-app';
 import { type Aplicacao, montarAplicacao } from './raiz-de-composicao';
@@ -25,10 +26,15 @@ app.userAgentFallback = app.userAgentFallback.normalize('NFD').replace(/[^\x20-\
 registrarEsquemaApp();
 
 // Uma instância por vez: duas escrevendo no mesmo arquivo .db causariam conflitos.
-// Identidade do app no Windows: os avisos de notificação aparecem com o nome e o ícone dele.
-app.setAppUserModelId('com.ferkoda.novosdesenvolvimentos');
+// Identidade do app no Windows: os avisos de notificação aparecem com o nome e o ícone dele. Em
+// desenvolvimento (`npm run dev`, electron.exe) a identidade é outra: senão o Windows guarda o ícone do
+// Electron para o grupo da barra de tarefas e passa a mostrá-lo também no executável de produção.
+app.setAppUserModelId(app.isPackaged ? 'com.ferkoda.novosdesenvolvimentos' : 'com.ferkoda.novosdesenvolvimentos.dev');
 
-if (!app.requestSingleInstanceLock()) {
+// Aberto pela pasta de rede: reabre pela cópia local e sai, para não prender o .exe da rede.
+if (reabrirPelaCopiaLocal()) {
+  app.exit(0);
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {

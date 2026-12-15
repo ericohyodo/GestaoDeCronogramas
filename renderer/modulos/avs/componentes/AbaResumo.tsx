@@ -23,6 +23,7 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAvsStore } from '../store/use-avs-store';
 import { ROTULO_AREA, ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
+import { AlertasJustificados } from './AlertasJustificados';
 import { SecaoAv, TituloSecao } from './SecaoAv';
 
 /** Etapa do fluxo que corresponde a cada aba: a aba está "liberada" quando a AV já saiu dessa etapa. */
@@ -77,8 +78,10 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
     dados.historico.find((item) => item.etapaDe?.chave === ETAPA_DA_AREA[area]) ?? null;
 
   const investimentoProduto = somarInvestimentos(dados.produto.investimentos);
-  const investimentoProcesso = somarInvestimentos(dados.processo.investimentos);
-  const investimentos = [...dados.produto.investimentos, ...dados.processo.investimentos];
+  // Eng. Processo: investimentos lançados nas operações + os do formato anterior ainda não descartados.
+  const investimentosDoProcesso = [...dados.processo.investimentosPorOperacao, ...dados.processo.investimentos];
+  const investimentoProcesso = somarInvestimentos(investimentosDoProcesso);
+  const investimentos = [...dados.produto.investimentos, ...investimentosDoProcesso];
 
   const custoPorSecao = (secao: 'materia_prima' | 'outros_insumos' | 'embalagem') =>
     somar(dados.custo.materiais.filter((item) => item.secao === secao).map((item) => item.custoTotal));
@@ -123,6 +126,8 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
           })}
         </ul>
       </SecaoAv>
+
+      <AlertasJustificados avId={av.id} etapaNumero={av.etapaAtual.numero} />
 
       <SecaoAv tom="verde" className="flex flex-col gap-4 p-5">
         <TituloSecao>Valores consolidados</TituloSecao>

@@ -10,7 +10,30 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { TituloSecao } from './SecaoAv';
 
-export function HistoricoPanel({ avId }: { avId: string }) {
+export function HistoricoPanel({
+  avId,
+  etapaNumero,
+  aoVerAlertas,
+}: {
+  avId: string;
+  /** Muda quando a AV avança: relê o contador de alertas justificados. */
+  etapaNumero?: number;
+  /** Leva ao Resumo, onde ficam o motivo, quem e quando. */
+  aoVerAlertas?: () => void;
+}) {
+  // Contador de alertas justificados: lê o registro gravado (sem rodar as regras nem consultar o SAFER).
+  const [alertasJustificados, setAlertasJustificados] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    clienteDesktop.avs
+      .listarAlertasJustificados(avId)
+      .then((lista) => vivo && setAlertasJustificados(lista.length))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [avId, etapaNumero]);
+
   const [itens, setItens] = useState<HistoricoAvItemDTO[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -25,6 +48,15 @@ export function HistoricoPanel({ avId }: { avId: string }) {
     <PainelVidro className="flex flex-col gap-3 p-5">
       <TituloSecao>Histórico de etapas</TituloSecao>
       {erro && <MensagemErro mensagem={erro} />}
+      {!!alertasJustificados && (
+        <button
+          type="button"
+          onClick={aoVerAlertas}
+          className="self-start text-xs font-medium text-primaria underline-offset-2 hover:underline"
+        >
+          {alertasJustificados} alerta(s) justificado(s): ver no Resumo
+        </button>
+      )}
       {itens && itens.length === 0 && (
         <EstadoVazio icone={History} titulo="Sem transições ainda" className="py-6" />
       )}

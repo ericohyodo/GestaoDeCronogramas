@@ -10,7 +10,7 @@ import type { CasoDeUso } from '../../../nucleo/aplicacao/caso-de-uso';
 import type { GeradorDeId } from '../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../nucleo/aplicacao/portas/relogio';
 import { ErroDeDominio } from '../../../nucleo/dominio/erro-de-dominio';
-import { type AvisoDeAtualizacao, type FaseDaAtualizacao, faseDaAtualizacao } from '../dominio/aviso-de-atualizacao';
+import { type AvisoDeAtualizacao, compararVersoes, type FaseDaAtualizacao, faseDaAtualizacao } from '../dominio/aviso-de-atualizacao';
 import type { EsteApp, QuadroDaAtualizacao, QuemEstaLogado } from './portas';
 
 // =====================================================================================================
@@ -23,6 +23,8 @@ export const INTERVALO_DO_SINAL_EM_MS = 30_000;
 export const VALIDADE_DO_SINAL_EM_MS = 90_000;
 /** Registros sem sinal há mais de um dia são apagados (app encerrado à força, queda de energia). */
 const LIMPEZA_DE_REGISTROS_EM_MS = 24 * 60 * 60_000;
+/** Versão nova publicada: prazo para os apps antigos fecharem sozinhos. */
+export const PRAZO_APOS_PUBLICACAO_EM_MS = 5 * 60_000;
 
 export interface DependenciasDaAtualizacao {
   quadro: QuadroDaAtualizacao;
@@ -30,6 +32,8 @@ export interface DependenciasDaAtualizacao {
   logado: QuemEstaLogado;
   relogio: Relogio;
   geradorDeId: GeradorDeId;
+  /** O banco já foi atualizado por uma versão mais nova que este app (deve parar de gravar já). */
+  bancoMaisNovo?: () => boolean;
 }
 
 /**
@@ -39,9 +43,13 @@ export interface DependenciasDaAtualizacao {
 async function avisoEFase(deps: DependenciasDaAtualizacao): Promise<{ aviso: AvisoDeAtualizacao | null; fase: FaseDaAtualizacao }> {
   let aviso: AvisoDeAtualizacao | null;
   try {
-    aviso = await deps.quadro.lerAviso();
+    aviso = (await deps.quadro.lerAviso()) ?? (await avisoDaVersaoPublicada(deps));
   } catch {
     return { aviso: null, fase: 'normal' };
+  }
+  // Banco já migrado por uma versão mais nova: bloqueia na hora, sem esperar o prazo.
+  if (deps.bancoMaisNovo?.()) {
+    return { aviso: aviso ?? avisoImediato(deps), fase: 'bloqueado' };
   }
   const { fase, encerrado } = faseDaAtualizacao(aviso, deps.relogio.agora(), deps.esteApp.versao, JANELA_DA_ATUALIZACAO_EM_MINUTOS * 60_000);
   if (encerrado && aviso) {
@@ -49,6 +57,36 @@ async function avisoEFase(deps: DependenciasDaAtualizacao): Promise<{ aviso: Avi
     return { aviso: null, fase };
   }
   return { aviso, fase };
+}
+
+/**
+ * Versão mais nova publicada e nenhum pedido manual: vale como pedido de fechamento automático, com prazo
+ * contado a partir da publicação. Não é gravado no quadro (cada app antigo calcula o mesmo prazo).
+ */
+async function avisoDaVersaoPublicada(deps: DependenciasDaAtualizacao): Promise<AvisoDeAtualizacao | null> {
+  const publicada = await deps.quadro.lerVersaoPublicada().catch(() => null);
+  if (!publicada || compararVersoes(publicada.versao, deps.esteApp.versao) <= 0) return null;
+  return {
+    id: `versao-${publicada.versao}`,
+    fecharEm: new Date(publicada.publicadaEm.getTime() + PRAZO_APOS_PUBLICACAO_EM_MS),
+    solicitadoEm: publicada.publicadaEm,
+    solicitadoPor: 'Publicação automática',
+    mensagem: `A versão ${publicada.versao} foi publicada. Salve o que estiver fazendo: o app vai fechar e, ao abrir de novo pelo atalho, já estará atualizado.`,
+    versaoNoPedido: deps.esteApp.versao,
+  };
+}
+
+/** Aviso para o bloqueio imediato (banco atualizado por outra versão). */
+function avisoImediato(deps: DependenciasDaAtualizacao): AvisoDeAtualizacao {
+  const agora = deps.relogio.agora();
+  return {
+    id: 'banco-mais-novo',
+    fecharEm: agora,
+    solicitadoEm: agora,
+    solicitadoPor: 'Atualização do sistema',
+    mensagem: 'O banco de dados já foi atualizado por uma versão mais nova. Abra o app de novo pelo atalho.',
+    versaoNoPedido: deps.esteApp.versao,
+  };
 }
 
 /** Estado para a tela: modal de contagem regressiva ou aviso de bloqueio. */
@@ -64,6 +102,7 @@ export class ObterEstadoDaAtualizacao implements CasoDeUso<void, EstadoDaAtualiz
       solicitadoPor: ativo ? aviso.solicitadoPor : null,
       mensagem: ativo ? aviso.mensagem : null,
       emApresentacao: this.deps.esteApp.modo === 'apresentacao',
+      podeCancelar: this.deps.esteApp.modo !== 'apresentacao' && this.deps.logado.ehAdministrador(),
     };
   }
 }
@@ -100,7 +139,7 @@ export class SolicitarFechamento implements CasoDeUso<SolicitarFechamentoEntrada
   }
 }
 
-/** Administrador: desiste do pedido durante a contagem regressiva. */
+/** Administrador: desiste do pedido, na contagem regressiva ou já no bloqueio (os apps voltam a abrir). */
 export class CancelarFechamento implements CasoDeUso<void, EstadoDaAtualizacaoDTO> {
   constructor(private readonly deps: DependenciasDaAtualizacao) {}
 

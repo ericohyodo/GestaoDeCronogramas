@@ -11,8 +11,12 @@ import { montarModuloAvs } from './modulos/avs';
 import { montarModuloCronogramas } from './modulos/cronogramas';
 import { montarModuloIa } from './modulos/ia';
 import { montarModuloImpressao } from './modulos/impressao';
+import type { FonteDePendencias, PendenciasDoUsuario } from './modulos/email';
+import type { Notificador } from './nucleo/aplicacao/portas/notificador';
+import { montarModuloEmail } from './modulos/email';
 import { montarModuloNotificacoes } from './modulos/notificacoes';
 import { montarModuloPreferencias } from './modulos/preferencias';
+import { montarModuloReportes } from './modulos/reportes';
 import { montarModuloResponsaveis } from './modulos/responsaveis';
 import { montarModuloSds } from './modulos/sds';
 import { montarModuloTarefas } from './modulos/tarefas';
@@ -26,7 +30,8 @@ import {
 } from './nucleo/infraestrutura/banco/caminho-do-banco';
 import { abrirConexao } from './nucleo/infraestrutura/banco/conexao-sqlite';
 import { fazerBackup } from './nucleo/infraestrutura/banco/backup';
-import { executarMigracoes, haMigracoesPendentes } from './nucleo/infraestrutura/banco/migrador';
+import { compactarSeNecessario, limparDadosOperacionais, verificarIntegridade } from './nucleo/infraestrutura/banco/manutencao';
+import { bancoMaisNovoQueOApp, executarMigracoes, haMigracoesPendentes } from './nucleo/infraestrutura/banco/migrador';
 import { MIGRACOES } from './nucleo/infraestrutura/banco/migracoes';
 import { GeradorUuid } from './nucleo/infraestrutura/gerador-uuid';
 import { criarRegistradorIpc } from './nucleo/infraestrutura/ipc/registrador-ipc';
@@ -56,10 +61,25 @@ export async function montarAplicacao(opcoes: {
   const db = abrirConexao(caminhoDoBanco);
   // Backup antes de mexer no esquema (sempre) ou, fora isso, um por dia. Uma falha no backup não
   // impede o uso do app, mas impede aplicar migrações sem cópia de segurança.
+  // Versão antiga aberta depois que uma mais nova atualizou o banco: não abre (gravaria num esquema que
+  // não conhece). Só o modo apresentação, com banco próprio, nunca cai aqui.
+  if (bancoMaisNovoQueOApp(db, MIGRACOES)) {
+    db.close();
+    throw new Error(
+      `Esta versão do aplicativo (${app.getVersion()}) é mais antiga que o banco de dados, que já foi ` +
+        'atualizado por uma versão mais nova.\n\nAbra o aplicativo pelo atalho "Gestão de Novos Desenvolvimentos" ' +
+        'para usar a versão atual.',
+    );
+  }
   const pendentes = haMigracoesPendentes(db, MIGRACOES);
   let falhaNoBackup: string | null = null;
+  let backupDiarioFeito = false;
   try {
+    // Banco corrompido não vira backup: a rotação apagaria as cópias boas mais antigas.
+    const problema = verificarIntegridade(db);
+    if (problema) throw new Error(`o banco não passou na verificação de integridade (${problema}).`);
     const backup = await fazerBackup(db, pasta, new Date(), pendentes ? 'pre-migracao' : 'diario');
+    backupDiarioFeito = backup !== null && !pendentes;
     if (backup) console.info(`[banco] backup: ${backup}`);
   } catch (erro) {
     console.error('[banco] falha ao fazer backup:', erro);
@@ -75,6 +95,17 @@ ${pasta}`,
   }
   const aplicadas = executarMigracoes(db, MIGRACOES);
   if (aplicadas.length > 0) console.info(`[banco] migrações aplicadas: ${aplicadas.join(', ')}`);
+  // Manutenção diária, logo depois do backup do dia (há cópia antes de apagar qualquer coisa).
+  if (backupDiarioFeito) {
+    try {
+      const limpeza = limparDadosOperacionais(db, new Date());
+      const compactou = compactarSeNecessario(db);
+      console.info(`[banco] manutenção: ${limpeza.emailsApagados} e-mails e ${limpeza.eventosApagados} avisos antigos apagados${compactou ? '; banco compactado' : ''}`);
+    } catch (erro) {
+      // Banco ocupado por outro PC, por exemplo: tenta de novo amanhã, sem impedir o uso.
+      console.warn('[banco] manutenção adiada:', erro);
+    }
+  }
   console.info(`[banco] ${caminhoDoBanco}`);
 
   // O controle de acesso vem do módulo de usuários, que por sua vez precisa do registrador de
@@ -104,7 +135,55 @@ ${pasta}`,
     geradorDeId,
     logado: { usuarioAtualId: () => usuarios.consultas.usuarioAtual()?.id ?? null },
   });
-  const { notificador } = notificacoes;
+  // Pendências do resumo diário: AVs e tarefas são montadas depois do e-mail (ligadas mais abaixo).
+  let fonteDePendencias: FonteDePendencias | null = null;
+  const email = montarModuloEmail({
+    db,
+    ipc,
+    relogio,
+    geradorDeId,
+    contatos: { contato: (id) => usuarios.consultas.contato(id) },
+    fonteDePendencias: () => fonteDePendencias,
+    usuarios: {
+      usuarioAtual: () => {
+        const usuario = usuarios.consultas.usuarioAtual();
+        return usuario ? { id: usuario.id, administrador: usuario.perfil === 'administrador' } : null;
+      },
+    },
+  });
+  // Toda notificação vai para o sino; as de atribuição, prazo e aprovação também viram e-mail (agrupado em
+  // 30 min por pessoa). Uma falha no e-mail nunca impede a notificação nem a ação de quem a causou.
+  const notificador: Notificador = {
+    async notificar(nova) {
+      await notificacoes.notificador.notificar(nova);
+      const destinatarios = [...new Set(nova.usuarioIds.filter((id): id is string => !!id))].filter(
+        (id) => id !== nova.excetoUsuarioId,
+      );
+      await email.comandos.registrarEvento(nova, destinatarios).catch((erro: unknown) => {
+        console.error('[email] falha ao registrar aviso por e-mail:', erro);
+      });
+    },
+  };
+  // "Esqueci minha senha": o código sai na hora pelo SMTP configurado (sem passar pela fila).
+  usuarios.conectarEnvioDeCodigo({
+    enviar: (para, nome, codigo) =>
+      email.comandos.enviarAgora({
+        para: [para],
+        copia: [],
+        assunto: `Código para redefinir o seu PIN: ${codigo}`,
+        texto:
+          `Olá, ${nome}.
+
+O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é: ${codigo}
+
+` +
+          'Ele vale por 15 minutos. Se não foi você quem pediu, ignore este e-mail.',
+        html:
+          `<p>Olá, ${escaparHtml(nome)}.</p><p>O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é:</p>` +
+          `<p style="font:700 26px Segoe UI,Arial,sans-serif;letter-spacing:6px;color:#1f4e8c;">${codigo}</p>` +
+          '<p>Ele vale por 15 minutos. Se não foi você quem pediu, ignore este e-mail.</p>',
+      }),
+  });
   if (falhaNoBackup) {
     // Administradores ficam sabendo pelo sino: o app abriu, mas sem a cópia de segurança do dia.
     const ativos = await usuarios.consultas.listarAtivos();
@@ -113,10 +192,32 @@ ${pasta}`,
       usuarioIds: ativos.filter((_, i) => perfis[i] === 'administrador').map((u) => u.id),
       tipo: 'sistema.backup_falhou',
       titulo: 'Falha no backup automático do banco',
-      mensagem: `Verifique espaço e permissão na pasta do aplicativo. Detalhe: ${falhaNoBackup}`,
+      mensagem: `Verifique espaço e permissão na pasta do aplicativo (ou restaure um backup, se for integridade). Detalhe: ${falhaNoBackup}`,
       link: null,
     });
   }
+
+  // Reportar erro / sugestão: qualquer usuário envia; os administradores acompanham e dão baixa.
+  montarModuloReportes({
+    db,
+    ipc,
+    relogio,
+    geradorDeId,
+    notificador,
+    versaoDoApp: app.getVersion(),
+    acesso: {
+      usuarioAtual: () => {
+        const usuario = usuarios.consultas.usuarioAtual();
+        return usuario ? { id: usuario.id, nome: usuario.nome, administrador: usuario.perfil === 'administrador' } : null;
+      },
+      listarNomes: () => usuarios.consultas.listarAtivos(),
+      listarAdministradores: async () => {
+        const ativos = await usuarios.consultas.listarAtivos();
+        const perfis = await Promise.all(ativos.map((u) => usuarios.consultas.obterPerfilGlobal(u.id)));
+        return ativos.filter((_, i) => perfis[i] === 'administrador').map((u) => u.id);
+      },
+    },
+  });
 
   const responsaveis = montarModuloResponsaveis({ db, ipc, relogio, geradorDeId });
   const cronogramas = montarModuloCronogramas({ db, ipc, relogio, geradorDeId });
@@ -190,6 +291,7 @@ ${pasta}`,
     consultaDeRecursos: { listar: () => responsaveis.consultas.listar() },
     permissoes: { podeEditarTarefas: () => controleDeAcesso.possuiPermissao('tarefas') },
     consultaDeAvs: { relatorio: () => avs.consultas.relatorio() },
+    consultaParaSugestoesAv: { contexto: (avId, secao) => avs.consultas.contextoDeSugestao(avId, secao) },
     quemEstaUsando: {
       nomeDoUsuarioAtual: () => usuarios.consultas.nomeDoUsuarioAtual(),
       // Quem conversa com a IA: nome, departamento, papéis e o recurso vinculado (como aparece nas tarefas).
@@ -246,7 +348,17 @@ ${pasta}`,
       modo: ehModoApresentacao() ? 'apresentacao' : 'normal',
       desde: relogio.agora(),
     },
-    logado: { nomeDoUsuarioAtual: () => usuarios.consultas.nomeDoUsuarioAtual() },
+    logado: {
+      nomeDoUsuarioAtual: () => usuarios.consultas.nomeDoUsuarioAtual(),
+      ehAdministrador: () => usuarios.consultas.usuarioAtual()?.perfil === 'administrador',
+    },
+    bancoMaisNovo: () => {
+      try {
+        return bancoMaisNovoQueOApp(db, MIGRACOES);
+      } catch {
+        return false;
+      }
+    },
     fecharApp: () => {
       app.quit();
       // Se algo segurar o fechamento normal, encerra mesmo assim: o .exe precisa ficar livre.
@@ -270,8 +382,41 @@ ${pasta}`,
       console.error('[prazos] falha na verificação de prazos:', erro);
     }
   };
+  // Resumo diário: pendências de AV e de tarefas de cada pessoa, juntas.
+  fonteDePendencias = {
+    async doDia(dia) {
+      const [deAvs, deTarefas] = await Promise.all([avs.consultas.pendenciasDoDia(dia), tarefas.consultas.pendenciasDoDia(dia)]);
+      const resultado = new Map<string, PendenciasDoUsuario>();
+      for (const id of new Set([...deAvs.keys(), ...deTarefas.keys()])) {
+        resultado.set(id, { avs: deAvs.get(id)?.avs ?? [], aprovacoes: deAvs.get(id)?.aprovacoes ?? [], tarefas: deTarefas.get(id) ?? [] });
+      }
+      return resultado;
+    },
+  };
+
   const primeiraVerificacao = setTimeout(() => void verificarPrazos(), 15_000);
   const rotinaDePrazos = setInterval(() => void verificarPrazos(), 60 * 60 * 1000);
+
+  // Despachante da fila de e-mails: a cada minuto, em todos os PCs. A reserva atômica no banco garante
+  // que cada e-mail sai uma vez só. `despachando` evita rodadas sobrepostas quando o SMTP demora.
+  let despachando = false;
+  const despacharEmails = async () => {
+    if (despachando) return;
+    despachando = true;
+    try {
+      // Monta os e-mails (avisos de 30 min e resumo das 7h00) e depois despacha a fila.
+      const avisos = await email.rotinas.processarAvisos();
+      const resumos = await email.rotinas.resumoDiario();
+      if (avisos + resumos > 0) console.info(`[email] na fila: ${avisos} aviso(s), ${resumos} resumo(s) diário(s)`);
+      const enviados = await email.rotinas.despachar();
+      if (enviados > 0) console.info(`[email] e-mails enviados: ${enviados}`);
+    } catch (erro) {
+      console.error('[email] falha no despachante:', erro);
+    } finally {
+      despachando = false;
+    }
+  };
+  const rotinaDeEmails = setInterval(() => void despacharEmails(), 60 * 1000);
 
   return {
     caminhoDoBanco,
@@ -279,6 +424,7 @@ ${pasta}`,
     encerrar: () => {
       clearTimeout(primeiraVerificacao);
       clearInterval(rotinaDePrazos);
+      clearInterval(rotinaDeEmails);
       atualizacao.encerrar();
       // Sai da lista de usuários online antes de fechar o banco (falha aqui não deve impedir o fechamento).
       void usuarios.encerrar().catch(() => undefined);
@@ -294,4 +440,9 @@ function usuarioDoWindows(): string {
   } catch {
     return '?';
   }
+}
+
+/** Escapa texto para entrar em HTML de e-mail. */
+function escaparHtml(texto: string): string {
+  return texto.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }

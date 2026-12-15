@@ -10,6 +10,7 @@ import {
   dependenciasDasConversas,
   modeloEChave,
   quemPergunta,
+  registrarUso,
   validarHistorico,
 } from './casos-de-uso';
 import {
@@ -56,6 +57,7 @@ export class AnalisarAvs implements CasoDeUso<void, AnaliseAvsDTO> {
       rotuloDosDados: ROTULO_DOS_DADOS,
       mensagens: [{ papel: 'usuario', texto: PEDIDO_DA_ANALISE }],
     });
+    await registrarUso(this.deps, 'analisar_avs', resposta.modelo, resposta.uso);
 
     const analise: AnaliseAvsDTO = {
       id: this.deps.geradorDeId.gerar(),
@@ -112,6 +114,7 @@ export class ConversarSobreAvs implements CasoDeUso<ConversarComIaEntrada, Respo
       rotuloDosDados: ROTULO_DOS_DADOS,
       mensagens,
     });
+    await registrarUso(this.deps, 'chat_avs', resultado.modelo, resultado.uso);
     const pergunta = mensagens.at(-1)!.texto;
     const guardadaEm = await guardarNaConversa(historico, usuarioId, 'avs', conversaId, pergunta, resultado);
     return { texto: resultado.texto, modelo: resultado.modelo, conversaId: guardadaEm, proposta: null };

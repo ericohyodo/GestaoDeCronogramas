@@ -40,6 +40,42 @@ export function BotaoLimparCampos({ aoLimpar, disabled }: { aoLimpar: () => void
   );
 }
 
+/**
+ * Caixa "Sem alterações significativas": o responsável declara que o bloco não tem nada a acrescentar, o que
+ * libera o bloco sem conteúdo. Só pode ser marcada com o bloco vazio (a declaração substitui o conteúdo).
+ * @param marcada estado atual da declaração
+ * @param bloqueada `true` enquanto o bloco tiver conteúdo (a caixa fica desabilitada, com a explicação)
+ * @param aoMudar recebe o novo estado
+ */
+export function CaixaSemAlteracoes({
+  marcada,
+  bloqueada,
+  aoMudar,
+}: {
+  marcada: boolean;
+  bloqueada: boolean;
+  aoMudar: (marcada: boolean) => void;
+}) {
+  return (
+    <label
+      className={clsx(
+        'flex w-fit items-center gap-2 rounded-lg border border-borda/60 bg-superficie-solida/60 px-3 py-1.5 text-xs font-medium',
+        bloqueada ? 'cursor-not-allowed text-texto-sutil' : 'cursor-pointer text-texto-secundario hover:text-texto',
+      )}
+      title={bloqueada ? 'Disponível só com o bloco vazio: a declaração substitui o conteúdo.' : undefined}
+    >
+      <input
+        type="checkbox"
+        className="size-4 accent-primaria"
+        checked={marcada}
+        disabled={bloqueada}
+        onChange={(e) => aoMudar(e.target.checked)}
+      />
+      Sem alterações significativas
+    </label>
+  );
+}
+
 /** Título da seção com o botão "Limpar Campos" no canto superior direito. */
 export function CabecalhoDaSecao({
   titulo,
@@ -107,6 +143,7 @@ export function SecaoAv({
   return (
     <PainelVidro
       data-tour={estado === 'atual' ? 'bloco-atual' : undefined}
+      data-bloco-da-aba={estado ? '' : undefined}
       className={clsx(
         className,
         'transition-[opacity,box-shadow] duration-200',
@@ -126,10 +163,12 @@ export function SecaoAv({
 }
 
 /** Indicador "N de M blocos" no topo da aba. */
-export function ProgressoDaAba({ estados }: { estados: readonly EstadoBloco[] }) {
+export function ProgressoDaAba({ estados, rotulos }: { estados: readonly EstadoBloco[]; rotulos?: readonly string[] }) {
   const feitos = estados.filter((estado) => estado === 'completo').length;
   const total = estados.length;
   return (
+    <>
+    {rotulos && <FarolDaAba estados={estados} rotulos={rotulos} />}
     <div data-tour="progresso-aba" className="flex items-center gap-3 text-xs text-texto-secundario" aria-live="polite">
       <div className="h-1.5 w-40 overflow-hidden rounded-full bg-borda" aria-hidden>
         <div
@@ -141,5 +180,47 @@ export function ProgressoDaAba({ estados }: { estados: readonly EstadoBloco[] })
         {feitos} de {total} blocos preenchidos
       </span>
     </div>
+    </>
+  );
+}
+
+/**
+ * Farol lateral da aba: uma luz por bloco, fixa na lateral direita da janela. Cinza enquanto o bloco não está
+ * preenchido, verde quando está. Clicar numa luz rola até o bloco (as seções são marcadas na ordem da aba).
+ * @param rotulos nome de cada bloco, na mesma ordem de `estados`
+ */
+export function FarolDaAba({ estados, rotulos }: { estados: readonly EstadoBloco[]; rotulos: readonly string[] }) {
+  const irPara = (indice: number) =>
+    document.querySelectorAll<HTMLElement>('[data-bloco-da-aba]')[indice]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return (
+    <nav
+      aria-label="Preenchimento dos blocos da aba"
+      className="fixed right-6 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-1 rounded-2xl border border-borda bg-superficie-solida/95 p-1.5 shadow-lg print:hidden"
+    >
+      {estados.map((estado, indice) => {
+        const completo = estado === 'completo';
+        const rotulo = rotulos[indice] ?? `Bloco ${indice + 1}`;
+        return (
+          <button
+            key={rotulo}
+            type="button"
+            onClick={() => irPara(indice)}
+            title={`${rotulo}: ${completo ? 'preenchido' : 'falta preencher'}`}
+            aria-label={`${rotulo}: ${completo ? 'preenchido' : 'falta preencher'}`}
+            className="group flex items-center justify-end gap-2 rounded-lg px-1.5 py-1 hover:bg-borda/40"
+          >
+            <span className="hidden max-w-36 truncate text-xs text-texto-secundario group-hover:inline">{rotulo}</span>
+            <span
+              aria-hidden
+              className={clsx(
+                'size-3 shrink-0 rounded-full transition-colors duration-300',
+                completo ? 'bg-sucesso shadow-[0_0_6px_var(--sucesso)]' : 'bg-borda',
+                estado === 'atual' && !completo && 'ring-2 ring-texto-sutil/40',
+              )}
+            />
+          </button>
+        );
+      })}
+    </nav>
   );
 }

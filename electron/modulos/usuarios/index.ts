@@ -11,13 +11,22 @@ import { ConcluirPrimeiroAcesso } from './aplicacao/casos-de-uso/concluir-primei
 import { CriarPrimeiroUsuario } from './aplicacao/casos-de-uso/criar-primeiro-usuario';
 import { Entrar } from './aplicacao/casos-de-uso/entrar';
 import {
+  type EnviadorDeCodigo,
+  RedefinirPorCodigo,
+  SolicitarCodigoDeRedefinicao,
+} from './aplicacao/casos-de-uso/redefinir-por-codigo';
+import { gerarCodigoDeSeisDigitos } from './infraestrutura/gerador-de-codigo';
+import { RepositorioCodigosSqlite } from './infraestrutura/repositorio-codigos-sqlite';
+import {
   AlterarSenha,
   AtualizarUsuario,
   CriarUsuario,
   ExcluirUsuario,
   ListarUsuarios,
 } from './aplicacao/casos-de-uso/gerenciar-usuarios';
+import { ObterMeuPerfil, SalvarMeuPerfil } from './aplicacao/casos-de-uso/meu-perfil';
 import { ObterSessao, Sair } from './aplicacao/casos-de-uso/obter-sessao';
+import { RepositorioPerfilPessoalSqlite } from './infraestrutura/repositorio-perfil-pessoal-sqlite';
 import { BaterPresenca, ListarUsuariosOnline } from './aplicacao/casos-de-uso/presenca';
 import { Sessao } from './aplicacao/sessao';
 import { registrarIpcUsuarios } from './apresentacao/controlador-ipc-usuarios';
@@ -40,6 +49,8 @@ export interface ModuloUsuarios {
   /** Consultas que o módulo oferece aos demais módulos. */
   /** Avisa que este aplicativo está fechando: some da lista de usuários online. */
   encerrar(): Promise<void>;
+  /** Liga o envio do código de "esqueci minha senha" (o módulo de e-mail é montado depois). */
+  conectarEnvioDeCodigo(enviador: EnviadorDeCodigo): void;
   comandos: {
     /**
      * Modo apresentação: cria (se preciso) o usuário "Apresentação" (administrador) e abre a sessão com ele,
@@ -54,6 +65,8 @@ export interface ModuloUsuarios {
     usuarioAtual(): { id: string; nome: string; perfil: Perfil; departamento: string | null } | null;
     listarAtivos(): Promise<{ id: string; nome: string }[]>;
     obterPerfilGlobal(id: string): Promise<Perfil | null>;
+    /** Nome, e-mail e situação de um usuário (destinatário dos e-mails). */
+    contato(id: string): Promise<{ nome: string; email: string | null; ativo: boolean } | null>;
   };
 }
 
@@ -66,6 +79,9 @@ export function montarModuloUsuarios(deps: DependenciasModuloUsuarios): ModuloUs
   const idDestaInstancia = deps.geradorDeId.gerar();
 
   const sair = new Sair(repositorio, sessao);
+  const perfisPessoais = new RepositorioPerfilPessoalSqlite(deps.db);
+  const codigos = new RepositorioCodigosSqlite(deps.db);
+  let enviadorDeCodigo: EnviadorDeCodigo | null = null;
 
   registrarIpcUsuarios(deps.ipc, {
     obterSessao: new ObterSessao(repositorio, sessao),
@@ -79,17 +95,24 @@ export function montarModuloUsuarios(deps: DependenciasModuloUsuarios): ModuloUs
       deps.geradorDeId,
     ),
     concluirPrimeiroAcesso: new ConcluirPrimeiroAcesso(repositorio, hashDeSenha, sessao, deps.relogio),
+    solicitarCodigo: new SolicitarCodigoDeRedefinicao(repositorio, codigos, hashDeSenha, deps.relogio, () => enviadorDeCodigo, gerarCodigoDeSeisDigitos),
+    redefinirPorCodigo: new RedefinirPorCodigo(repositorio, codigos, hashDeSenha, sessao, deps.relogio),
     listar: new ListarUsuarios(repositorio),
     criar: new CriarUsuario(repositorio, hashDeSenha, deps.relogio, deps.geradorDeId),
-    atualizar: new AtualizarUsuario(repositorio, deps.relogio),
+    atualizar: new AtualizarUsuario(repositorio, deps.relogio, sessao),
     alterarSenha: new AlterarSenha(repositorio, hashDeSenha, sessao, deps.relogio),
     excluir: new ExcluirUsuario(repositorio, sessao),
     baterPresenca: new BaterPresenca(presenca, sessao, deps.relogio, idDestaInstancia),
     listarOnline: new ListarUsuariosOnline(presenca, deps.relogio),
+    obterMeuPerfil: new ObterMeuPerfil(sessao, perfisPessoais),
+    salvarMeuPerfil: new SalvarMeuPerfil(sessao, repositorio, perfisPessoais, deps.relogio),
   });
 
   return {
     encerrar: () => presenca.remover(idDestaInstancia),
+    conectarEnvioDeCodigo(enviador) {
+      enviadorDeCodigo = enviador;
+    },
     comandos: {
       async entrarComoApresentador() {
         let usuario = await repositorio.obterPorLogin('apresentacao');
@@ -126,6 +149,10 @@ export function montarModuloUsuarios(deps: DependenciasModuloUsuarios): ModuloUs
           .filter((usuario) => usuario.ativo)
           .map((usuario) => ({ id: usuario.id, nome: usuario.nome })),
       obterPerfilGlobal: async (id) => (await repositorio.obterPorId(id))?.perfil ?? null,
+      contato: async (id) => {
+        const usuario = await repositorio.obterPorId(id);
+        return usuario ? { nome: usuario.nome, email: usuario.email, ativo: usuario.ativo } : null;
+      },
     },
   };
 }

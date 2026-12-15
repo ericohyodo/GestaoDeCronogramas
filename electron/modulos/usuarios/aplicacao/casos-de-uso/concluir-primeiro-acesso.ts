@@ -2,7 +2,7 @@ import type { ConcluirPrimeiroAcessoEntrada, SessaoDTO } from '@contratos/sessao
 import type { CasoDeUso } from '../../../../nucleo/aplicacao/caso-de-uso';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
 import { ErroDeDominio } from '../../../../nucleo/dominio/erro-de-dominio';
-import { ErroUsuarioInativo, normalizarLogin, validarSenha } from '../../dominio/credenciais';
+import { ErroUsuarioInativo, normalizarLogin, validarPin } from '../../dominio/credenciais';
 import type { RepositorioUsuarios } from '../../dominio/repositorio-usuarios';
 import { paraSessaoDTO } from '../mapeador-dto';
 import type { HashDeSenha } from '../portas/hash-de-senha';
@@ -28,7 +28,7 @@ export class ConcluirPrimeiroAcesso implements CasoDeUso<ConcluirPrimeiroAcessoE
     if (!usuario.ativo) throw new ErroUsuarioInativo();
 
     const agora = this.relogio.agora();
-    usuario.concluirPrimeiroAcesso(entrada.email, await this.hashDeSenha.gerar(validarSenha(entrada.senha)), agora);
+    usuario.concluirPrimeiroAcesso(entrada.email, await this.hashDeSenha.gerar(validarPin(entrada.senha)), agora);
     usuario.registrarAcesso(agora);
     await this.repositorio.salvar(usuario);
     this.sessao.abrir(usuario);

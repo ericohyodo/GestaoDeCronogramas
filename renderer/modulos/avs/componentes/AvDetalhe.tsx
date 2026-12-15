@@ -3,8 +3,14 @@
 import { Ban, Save, SkipForward } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AvDetalheDTO } from '@contratos/avs.contrato';
-import { mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
+import {
+  type AlertaDTO,
+  type AvDetalheDTO,
+  type ItemJustificativaEntrada,
+  SECOES_VERIFICADAS,
+  type SecaoVerificadaDTO,
+} from '@contratos/avs.contrato';
+import { ErroDaApi, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
@@ -21,7 +27,18 @@ import { DeclinarModal } from './DeclinarModal';
 import { EquipePanel } from './EquipePanel';
 import { EtapaBadge } from './EtapaBadge';
 import { HistoricoPanel } from './HistoricoPanel';
+import { ModalAlertasAbertos } from './ModalAlertasAbertos';
+import { agruparAlertas } from '../verificacao/agrupar';
+import { PastaDaAv } from './PastaDaAv';
 import { useAvsStore } from '../store/use-avs-store';
+import { AbaPcpPortfolio } from './portfolio/AbaPcpPortfolio';
+import { AbaResumoPortfolio } from './portfolio/AbaResumoPortfolio';
+import {
+  AbaComercialPortfolio,
+  AbaCustoPortfolio,
+  AbaProcessoPortfolio,
+  AbaProdutoPortfolio,
+} from './portfolio/AbasPortfolio';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 
 /** Da Proposta Enviada em diante (e nas AVs encerradas) não há mais o que preencher: abre no Resumo. */
@@ -29,12 +46,18 @@ function abreNoResumo(av: AvDetalheDTO): boolean {
   return av.etapaAtual.terminal || av.etapaAtual.chave === 'proposta_enviada' || av.etapaAtual.chave === 'sd_aberta';
 }
 
+/** Abas que passam pela verificação (Produto, Processo, PCP, Custo). */
+const ehSecaoVerificada = (aba: AbaAv): aba is SecaoVerificadaDTO =>
+  (SECOES_VERIFICADAS as readonly string[]).includes(aba);
+
 /** Quem chama isto precisa montar com `key={av.id}`, pra reiniciar a aba selecionada e os
  * formulários ao trocar de AV (ver `pagina-detalhe-av.tsx`). */
 export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const avancarEtapa = useAvsStore((estado) => estado.avancarEtapa);
   const carregarGrupos = useAvsStore((estado) => estado.carregarGrupos);
   const aplicarAoGrupo = useAvsStore((estado) => estado.aplicarAoGrupo);
+  const verificar = useAvsStore((estado) => estado.verificar);
+  const justificarAlertas = useAvsStore((estado) => estado.justificarAlertas);
   const grupos = useAvsStore((estado) => estado.grupos);
   const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
   const carregarMeuPerfil = useMeuPerfilAv((estado) => estado.carregar);
@@ -51,6 +74,9 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const recarregarAba = useCallback(() => setRecarga((n) => n + 1), []);
   // Quantas outras AVs abertas do grupo receberiam os dados; `null` = sem pergunta em andamento.
   const [perguntaGrupo, setPerguntaGrupo] = useState<number | null>(null);
+  // Alertas de atenção sem justificativa da aba ativa; `null` = modal fechado.
+  const [alertasAbertos, setAlertasAbertos] = useState<AlertaDTO[] | null>(null);
+  const [erroAlertas, setErroAlertas] = useState<string | null>(null);
 
   // A aba aberta se registra aqui: é ela quem sabe se há edição pendente e como gravá-la.
   const abaRegistrada = useRef<RegistroDaAba | null>(null);
@@ -71,10 +97,11 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   }, [carregarMeuPerfil]);
 
   const etapa = av.etapaAtual;
+  const portfolio = av.tipo === 'portfolio';
   const ehAbaDeArea = abaAtiva !== 'resumo';
   // Mesma regra do servidor: só o responsável pela área (ou o administrador) grava a aba.
   const responsavelDaAba = ehAbaDeArea ? av.membros[abaAtiva] : undefined;
-  const somenteLeitura = ehAbaDeArea && meuPerfil !== null && !podeEditarAreaDaAv(meuPerfil, responsavelDaAba?.id);
+  const somenteLeitura = ehAbaDeArea && meuPerfil !== null && !podeEditarAreaDaAv(meuPerfil, responsavelDaAba?.id, ehAbaDeArea ? abaAtiva : undefined);
   const podeLiberar =
     !etapa.terminal &&
     etapa.area === abaAtiva &&
@@ -99,12 +126,62 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
     setAbaAtiva(abreNoResumo(atualizada) ? 'resumo' : (atualizada.etapaAtual.area ?? 'resumo'));
   };
 
+  /**
+   * Verifica a seção da aba ativa (com SAFER) e abre o modal se houver atenção sem justificativa.
+   * @returns true quando há alerta aberto (o avanço deve esperar o modal)
+   */
+  const abrirAlertasSeHouver = async (): Promise<boolean> => {
+    if (!ehSecaoVerificada(abaAtiva)) return false;
+    const { abertos } = agruparAlertas((await verificar({ avId: av.id, secao: abaAtiva })).alertas);
+    setAlertasAbertos(abertos.length > 0 ? abertos : null);
+    return abertos.length > 0;
+  };
+
+  /** Avança; se o servidor ainda vê alerta aberto (verificação velha), verifica de novo e reabre o modal. */
+  const avancarConferindoAlertas = async () => {
+    try {
+      await avancar();
+    } catch (falha) {
+      if (falha instanceof ErroDaApi && falha.codigo === 'ALERTAS_SEM_JUSTIFICATIVA' && (await abrirAlertasSeHouver())) {
+        setErroAlertas('Os valores mudaram desde a última verificação. Confira os alertas de novo.');
+        return;
+      }
+      throw falha;
+    }
+  };
+
+  const justificarELiberar = async (itens: ItemJustificativaEntrada[]) => {
+    setOperando('liberar');
+    setErroAlertas(null);
+    try {
+      await justificarAlertas({ avId: av.id, itens });
+      setAlertasAbertos(null);
+      await avancarConferindoAlertas();
+    } catch (falha) {
+      // "O alerta mudou": mostra no modal com a lista atualizada. Outro erro (proposta sem aprovação, conflito,
+      // rede) com tudo justificado: o modal fecha, então a mensagem vai para a área de erro da AV.
+      const mensagem = mensagemDeErro(falha);
+      const reaberto = await abrirAlertasSeHouver().catch(() => false);
+      if (reaberto) setErroAlertas(mensagem);
+      else setErroAvanco(mensagem);
+    } finally {
+      setOperando(null);
+    }
+  };
+
   const salvarELiberar = async () => {
     setOperando('liberar');
     setAviso(null);
     setErroAvanco(null);
     try {
       if (!(await salvar())) return;
+      const pendencias = abaRegistrada.current?.pendenciasParaLiberar?.() ?? [];
+      if (pendencias.length > 0) {
+        setErroAvanco(`Antes de liberar, falta: ${pendencias.join('; ')}.`);
+        return;
+      }
+      setErroAlertas(null);
+      if (await abrirAlertasSeHouver()) return;
       // Comercial de uma AV em grupo: oferece levar os dados para as demais antes de liberar.
       if (abaAtiva === 'comercial' && av.grupo) {
         const grupoId = av.grupo.id;
@@ -115,7 +192,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
           return;
         }
       }
-      await avancar();
+      await avancarConferindoAlertas();
     } catch (falha) {
       setErroAvanco(mensagemDeErro(falha));
     } finally {
@@ -135,7 +212,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
             (ignoradas.length ? `; ignoradas: ${ignoradas.map((i) => `${i.numero} (${i.motivo})`).join(', ')}.` : '.'),
         );
       }
-      await avancar();
+      await avancarConferindoAlertas();
     } catch (falha) {
       setErroAvanco(mensagemDeErro(falha));
     } finally {
@@ -165,7 +242,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
       <PainelVidro className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-texto-sutil">AV</p>
+            <p className="text-xs font-medium text-texto-sutil">{portfolio ? 'AV de Item de Portfólio' : 'AV'}</p>
             <h1 className="text-xl font-semibold tabular-nums">{av.numero}</h1>
             {av.grupo && (
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-titulo-secao">
@@ -205,6 +282,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                 {new Date(av.criadoEm).toLocaleDateString('pt-BR')}
               </span>
             </p>
+            {/* Pasta no Windows com as entradas do Comercial (e-mails, desenhos, orçamentos). */}
+            <PastaDaAv av={av} />
           </div>
         </div>
 
@@ -219,6 +298,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                   </Link>
                 )}
               </>
+            ) : etapa.chave === 'portfolio_concluida' ? (
+              'AV de portfólio concluída: a checagem foi encerrada na proposta.'
             ) : (
               'Esta AV foi declinada e não pode mais avançar.'
             )}
@@ -250,7 +331,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
         <div data-tour="abas-av">
           <AbasDaAv abaAtiva={abaAtiva} aoSelecionar={selecionarAba} etapaAtual={etapa} />
         </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[2fr_1fr]">
+        {/* minmax(0, …): um texto longo sem espaços (códigos do cliente) não alarga a coluna além da tela. */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <RegistroDaAbaContexto.Provider value={registrar}>
             <RecarregarAbaContexto.Provider value={recarregarAba}>
             <div key={`${abaAtiva}-${recarga}`} className="flex flex-col gap-5">
@@ -261,12 +343,26 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                   administrador).
                 </p>
               )}
-              {abaAtiva === 'comercial' && <AbaComercial av={av} />}
-              {abaAtiva === 'produto' && <AbaEngProduto av={av} />}
-              {abaAtiva === 'processo' && <AbaEngProcesso av={av} />}
-              {abaAtiva === 'pcp' && <AbaPcp av={av} />}
-              {abaAtiva === 'custo' && <AbaMapaCusto av={av} />}
-              {abaAtiva === 'resumo' && <AbaResumo av={av} />}
+              {portfolio ? (
+                // AV de Item de Portfólio: as mesmas áreas, mas cada uma confere o item-modelo.
+                <>
+                  {abaAtiva === 'comercial' && <AbaComercialPortfolio av={av} />}
+                  {abaAtiva === 'produto' && <AbaProdutoPortfolio av={av} />}
+                  {abaAtiva === 'processo' && <AbaProcessoPortfolio av={av} />}
+                  {abaAtiva === 'pcp' && <AbaPcpPortfolio av={av} />}
+                  {abaAtiva === 'custo' && <AbaCustoPortfolio av={av} />}
+                  {abaAtiva === 'resumo' && <AbaResumoPortfolio av={av} />}
+                </>
+              ) : (
+                <>
+                  {abaAtiva === 'comercial' && <AbaComercial av={av} />}
+                  {abaAtiva === 'produto' && <AbaEngProduto av={av} />}
+                  {abaAtiva === 'processo' && <AbaEngProcesso av={av} />}
+                  {abaAtiva === 'pcp' && <AbaPcp av={av} />}
+                  {abaAtiva === 'custo' && <AbaMapaCusto av={av} />}
+                  {abaAtiva === 'resumo' && <AbaResumo av={av} />}
+                </>
+              )}
 
               {ehAbaDeArea && (
                 <div data-tour="botoes-aba" className="flex flex-wrap items-center justify-end gap-3">
@@ -297,10 +393,26 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
             <div data-tour="equipe-av">
               <EquipePanel av={av} />
             </div>
-            <HistoricoPanel avId={av.id} />
+            <HistoricoPanel
+              avId={av.id}
+              etapaNumero={etapa.numero}
+              aoVerAlertas={() => selecionarAba('resumo')}
+            />
           </div>
         </div>
       </div>
+
+      <ModalAlertasAbertos
+        key={(alertasAbertos ?? []).map((alerta) => `${alerta.chave}=${alerta.assinatura}`).join('&')}
+        alertas={alertasAbertos}
+        enviando={operando === 'liberar'}
+        erro={erroAlertas}
+        aoFechar={() => {
+          setAlertasAbertos(null);
+          setErroAlertas(null);
+        }}
+        aoConfirmar={(itens) => void justificarELiberar(itens)}
+      />
 
       <Modal
         aberto={perguntaGrupo !== null}

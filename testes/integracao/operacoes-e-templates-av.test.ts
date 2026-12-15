@@ -1,5 +1,6 @@
 /** Sequência de operações, sugestões já usadas e templates da AV, sobre SQLite em memória. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { investimentosVazios } from '../../electron/modulos/avs/dominio/operacao';
 import { RepositorioCatalogoCustoSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-catalogo-custo-sqlite';
 import { RepositorioSecaoProcessoSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-secao-processo-sqlite';
 import { RepositorioTemplatesAvSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-templates-av-sqlite';
@@ -8,6 +9,22 @@ import { executarMigracoes } from '../../electron/nucleo/infraestrutura/banco/mi
 import { MIGRACOES } from '../dubles/migracoes-de-teste';
 
 const agora = new Date('2026-09-22T12:00:00.000Z');
+
+/** Campos da operação que este teste não exercita (blocos e investimentos têm teste próprio). */
+const operacaoBase = {
+  avId: 'av1',
+  bloco: 'raiz',
+  setor: null,
+  indireta: false,
+  qtdeOperadores: null,
+  pecasHoraOrigem: null,
+  pecasHoraReferencia: null,
+  eficiencia: null,
+  eficienciaOrigem: null,
+  eficienciaLidaEm: null,
+  investimentos: investimentosVazios(),
+  croqui: null,
+};
 
 describe('Operações da Eng. Processo', () => {
   let db: BancoDeDados;
@@ -26,10 +43,11 @@ describe('Operações da Eng. Processo', () => {
   it('persiste a sequência na ordem e passa a sugerir os nomes usados', async () => {
     const repositorio = new RepositorioSecaoProcessoSqlite(db);
     await repositorio.salvar({
-      secao: { avId: 'av1', prazoProducaoDias: null, atualizadoEm: agora, atualizadoPor: null },
+      secao: { avId: 'av1', prazoProducaoDias: null, layoutSemAlteracoes: false, atualizadoEm: agora, atualizadoPor: null },
+      blocos: [],
       operacoes: [
-        { id: 'o1', avId: 'av1', ordem: 0, descricao: 'Corte a laser', maquina: 'LASER-9', pecasHora: 300 },
-        { id: 'o2', avId: 'av1', ordem: 1, descricao: 'Dobra', maquina: null, pecasHora: null },
+        { ...operacaoBase, id: 'o1', ordem: 0, descricao: 'Corte a laser', maquina: 'LASER-9', pecasHora: 300 },
+        { ...operacaoBase, id: 'o2', ordem: 1, descricao: 'Dobra', maquina: null, pecasHora: null },
       ],
       investimentos: [],
     });
@@ -69,13 +87,15 @@ describe('Templates de AV', () => {
     });
     await repositorio.salvar({ ...base, id: 't3', tipo: 'custo_processo', nome: 'Suporte', itens: [] });
 
-    const operacoes = await repositorio.listar('operacoes');
+    // Os templates de referência (migração 0051) ficam de fora: o teste olha só os criados aqui.
+    const proprios = async () => (await repositorio.listar('operacoes')).filter((t) => !t.nome.endsWith('(referência)'));
+    const operacoes = await proprios();
     expect(operacoes).toHaveLength(1);
     expect(operacoes[0]).toMatchObject({ id: 't1', nome: 'SUPORTE' });
     expect(operacoes[0]!.itens).toHaveLength(2);
     expect(await repositorio.listar('custo_processo')).toHaveLength(1);
 
     await repositorio.excluir('t1');
-    expect(await repositorio.listar('operacoes')).toHaveLength(0);
+    expect(await proprios()).toHaveLength(0);
   });
 });

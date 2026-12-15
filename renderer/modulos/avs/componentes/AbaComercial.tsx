@@ -4,9 +4,13 @@ import { useEffect, useState } from 'react';
 import type { AtualizarComercialEntrada, AvDetalheDTO, ContatoAvEntrada } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { AreaTexto, CampoData, CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { useAvsStore } from '../store/use-avs-store';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
+import { AnexosGaleria } from './AnexosGaleria';
+import { DocumentosDoCliente } from './DocumentosDoCliente';
+import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta, todosPreenchidos } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, TituloSecao, ProgressoDaAba } from './SecaoAv';
 import { novaLinhaContato, TabelaDeContatos, type LinhaContatoEditavel } from './TabelaDeContatos';
@@ -18,16 +22,7 @@ type CamposTexto = Omit<
 >;
 
 const LINHAS_DE_PRODUTO = ['Fogões', 'Automotivo', 'Armamento', 'Não Letais', 'Eletrônico', 'Outros'];
-const ORIGENS_DO_PROJETO = [
-  'Cliente',
-  'Ferkoda',
-  'Redução de Custo',
-  'Melhoria Qualidade',
-  'Resourcing',
-  'Oportunidade de Negócio',
-  'Outros',
-];
-const FAMILIAS = ['Venturi', 'Base', 'Capa', 'Mufla', 'Cartucho', 'Porta Sinal', 'Outros'];
+const FAMILIAS = ['Venturi', 'Base de Queimador', 'Capa', 'Mufla', 'Cartucho', 'Espalhador', 'Tubo Sede', 'Porta Sinal', 'Outros'];
 const RESPONSAVEIS_PELA_EMBALAGEM = ['Ferkoda', 'Cliente'];
 
 /** Opções fixas do dropdown; um valor antigo (digitado livremente antes) continua selecionável. */
@@ -65,11 +60,12 @@ function contatosParaEnvio(linhas: LinhaContatoEditavel[]): ContatoAvEntrada[] {
     .map((linha) => ({ nome: linha.nome, area: linha.area, telefone: linha.telefone, email: linha.email }));
 }
 
-type CampoDoProduto = 'descricao' | 'codigo' | 'volumeAnual' | 'linha' | 'programa';
+type CampoDoProduto = 'descricao' | 'codigo' | 'volumeAnual' | 'linha';
 
 /** O estado inicial só é recalculado ao montar: depende de `AvDetalhe` estar montado com
  * `key={av.id}` lá em cima (ver `pagina-detalhe-av.tsx`) pra reiniciar o formulário ao trocar de AV. */
 export function AbaComercial({ av }: { av: AvDetalheDTO }) {
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
   const atualizarComercial = useAvsStore((estado) => estado.atualizarComercial);
   const [campos, setCampos] = useState(() => paraFormulario(av));
   // `null` enquanto carrega; os contatos vêm de uma chamada própria.
@@ -78,6 +74,8 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState(av.versaoComercial);
+  // Desenhos já gravados na seção (o bloco conta como completo com ao menos um; gravados na hora).
+  const [qtdDesenhos, setQtdDesenhos] = useState(0);
 
   useEffect(() => {
     let cancelado = false;
@@ -106,7 +104,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setCampos((atual) => ({ ...atual, [campo]: e.target.value })),
   });
-  const defSelecao = (campo: 'linha' | 'familia' | 'origemProjeto' | 'respEmbalagem') => ({
+  const defSelecao = (campo: 'linha' | 'familia' | 'respEmbalagem') => ({
     value: campos[campo] ?? '',
     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setCampos((atual) => ({ ...atual, [campo]: e.target.value })),
   });
@@ -153,7 +151,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
 
   useRegistrarAba({ sujo, salvar });
 
-  // Liberação fracionada: Identificação → Contato → Logística → Observações (opcional).
+  // Liberação fracionada: Identificação → Desenho do item → Contato → Logística → Observações (opcional).
   const estadosBlocos = estadosDosBlocos([
     todosPreenchidos(
       campos.descricao,
@@ -163,11 +161,9 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
       campos.volumeAnual,
       campos.linha,
       campos.familia,
-      campos.origemProjeto,
-      campos.programa,
-      campos.anoSopEop,
       campos.prazoCliente,
     ),
+    qtdDesenhos > 0,
     tabelaObrigatoriaCompleta(
       contatos ?? [],
       (contato) => [contato.nome, contato.area, contato.telefone, contato.email].some(preenchido),
@@ -185,7 +181,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5"
     >
-      <ProgressoDaAba estados={estadosBlocos} />
+      <ProgressoDaAba estados={estadosBlocos} rotulos={['Identificação', 'Desenho do item', 'Contatos', 'Logística', 'Observações']} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao
           titulo="Identificação"
@@ -199,9 +195,6 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
               'volumeAnual',
               'linha',
               'familia',
-              'origemProjeto',
-              'programa',
-              'anoSopEop',
               'prazoCliente',
             ])
           }
@@ -231,13 +224,11 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
             ajuda="Pessoa do cliente que fez a solicitação da cotação."
             {...def('solicitante')}
           />
-          <CampoTexto
+          <CampoNumero
             rotulo="Volume anual"
             ajuda="Quantidade de peças por ano prevista pelo cliente. Base para dimensionar capacidade, ferramental e custo por peça."
-            type="number"
-            min={0}
-            value={campos.volumeAnual}
-            onChange={(e) => setCampos((atual) => ({ ...atual, volumeAnual: e.target.value }))}
+            valor={campos.volumeAnual}
+            aoMudar={(v) => setCampos((atual) => ({ ...atual, volumeAnual: v }))}
             {...alerta('volumeAnual')}
           />
           <Selecao
@@ -249,27 +240,11 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
           />
           <Selecao
             rotulo="Família"
-            ajuda="Família do produto na fábrica (Venturi, Base, Capa, Mufla, Cartucho, Porta Sinal…). Agrupa itens parecidos para comparar custos e processos."
+            ajuda="Família do produto na fábrica (Venturi, Base de Queimador, Capa, Mufla, Cartucho, Espalhador, Tubo Sede, Porta Sinal…). Agrupa itens parecidos para comparar custos e processos."
             opcoes={opcoesDe(FAMILIAS, campos.familia)}
             {...defSelecao('familia')}
           />
-          <Selecao
-            rotulo="Origem"
-            ajuda="De onde veio a demanda: pedido do Cliente, iniciativa da Ferkoda, Redução de Custo, Melhoria de Qualidade, Resourcing (troca de fornecedor), Oportunidade de Negócio ou Outros."
-            opcoes={opcoesDe(ORIGENS_DO_PROJETO, campos.origemProjeto)}
-            {...defSelecao('origemProjeto')}
-          />
-          <CampoTexto
-            rotulo="Programa"
-            ajuda="Programa, plataforma ou projeto do cliente ao qual o item pertence (ex.: o modelo de veículo ou eletrodoméstico em que será usado)."
-            {...def('programa')}
-            {...alerta('programa')}
-          />
-          <CampoTexto
-            rotulo="Ano SOP/EOP"
-            ajuda="Início (SOP, Start of Production) e fim (EOP, End of Production) previstos da produção pelo cliente, por exemplo 2027/2034."
-            {...def('anoSopEop')}
-          />
+          {/* Origem, Programa e Ano SOP/EOP saíram da tela na 0.18.0; os valores antigos continuam guardados. */}
           <CampoData
             rotulo="Prazo para AV"
             ajuda="Data limite para a Ferkoda entregar a análise de viabilidade (a proposta) ao cliente."
@@ -278,7 +253,20 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
         </div>
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-4 p-5">
+      <SecaoAv estado={estadosBlocos[1]} tom="ambar" className="p-5">
+        <AnexosGaleria
+          aoMudarQuantidade={setQtdDesenhos}
+          avId={av.id}
+          secao="comercial"
+          titulo="Desenho do item"
+          ajuda="Anexe o desenho do item recebido do cliente na cotação (PDF ou imagem). Obrigatório para liberar a aba Comercial. Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
+        />
+        <div className="mt-5">
+          <DocumentosDoCliente avId={av.id} podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.comercial?.id, 'comercial')} />
+        </div>
+      </SecaoAv>
+
+      <SecaoAv estado={estadosBlocos[2]} tom="verde" className="flex flex-col gap-4 p-5">
         {contatos === null ? (
           <>
             <TituloSecao>Contato</TituloSecao>
@@ -299,7 +287,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
         )}
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[2]} tom="ciano" className="flex flex-col gap-4 p-5">
+      <SecaoAv estado={estadosBlocos[3]} tom="ciano" className="flex flex-col gap-4 p-5">
         <CabecalhoDaSecao
           titulo="Logística"
           ajuda="Como o produto chega ao cliente: para onde vai, de que forma é entregue e quem cuida da embalagem."
@@ -325,7 +313,7 @@ export function AbaComercial({ av }: { av: AvDetalheDTO }) {
         </div>
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[3]} tom="lilas" className="flex flex-col gap-3 p-5">
+      <SecaoAv estado={estadosBlocos[4]} tom="lilas" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao titulo="Observações" aoLimpar={() => limpar(['infoComplementarComercial'])} />
         <AreaTexto
           rotulo="Informações complementares"

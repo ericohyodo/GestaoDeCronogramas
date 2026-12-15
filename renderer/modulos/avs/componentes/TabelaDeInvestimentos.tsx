@@ -1,9 +1,10 @@
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
+import { Eraser, Plus, Trash2 } from 'lucide-react';
 import { CLASSIFICACOES_INVESTIMENTO, type ClassificacaoInvestimentoDTO } from '@contratos/avs.contrato';
 import { formatarMoeda } from '@/compartilhado/formatacao';
-import { BotaoIcone } from '@/compartilhado/ui/Botao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
+import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { ROTULO_CLASSIFICACAO_INVESTIMENTO } from '../rotulos';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
@@ -21,14 +22,23 @@ export function novaLinhaInvestimento(chave: string, descricao = '', classificac
   return { chave, descricao, classificacao, valor: '' };
 }
 
+/** Linha sem valor informado (vazio ou zero): é a que "Remover não utilizados" tira. */
+export function semValor(linha: LinhaInvestimentoEditavel): boolean {
+  const valor = Number(linha.valor);
+  return linha.valor.trim() === '' || !Number.isFinite(valor) || valor === 0;
+}
+
 export function TabelaDeInvestimentos({
   linhas,
   aoMudar,
   aoAdicionar,
   aoRemover,
   aoLimpar,
+  aoRemoverNaoUtilizados,
 }: {
   aoLimpar: () => void;
+  /** Opcional: mostra "Remover não utilizados" (tira as linhas sem valor). */
+  aoRemoverNaoUtilizados?: () => void;
   linhas: LinhaInvestimentoEditavel[];
   aoMudar: (chave: string, campo: keyof LinhaInvestimentoEditavel, valor: string) => void;
   aoAdicionar: () => void;
@@ -51,6 +61,18 @@ export function TabelaDeInvestimentos({
           <Ajuda texto="Tudo o que precisa ser comprado ou desenvolvido para produzir o item: ferramentas, dispositivos, meios de controle, embalagens, adequações. Informe a descrição, quem paga e o valor." />
         </div>
         <div className="flex items-center gap-2">
+          {aoRemoverNaoUtilizados && (
+            <Botao
+              tamanho="sm"
+              variante="fantasma"
+              icone={Eraser}
+              title="Tira da lista os itens que ficaram sem valor"
+              onClick={aoRemoverNaoUtilizados}
+              disabled={!linhas.some(semValor)}
+            >
+              Remover não utilizados
+            </Botao>
+          )}
           <BotaoLimparCampos aoLimpar={aoLimpar} disabled={linhas.length === 0} />
           <BotaoIcone icone={Plus} rotulo="Adicionar item de investimento" onClick={aoAdicionar} />
         </div>
@@ -100,12 +122,12 @@ export function TabelaDeInvestimentos({
                     </select>
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.valor}
-                      onChange={(e) => aoMudar(linha.chave, 'valor', e.target.value)}
+                      moeda
+                      valor={linha.valor}
+                      aoMudar={(v) => aoMudar(linha.chave, 'valor', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="pr-3">

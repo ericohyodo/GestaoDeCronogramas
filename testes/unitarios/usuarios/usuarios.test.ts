@@ -45,7 +45,7 @@ describe('Login e gestão de usuários', () => {
       sessao,
       relogio,
       new GeradorDeIdSequencial('u'),
-    ).executar({ nome: 'Erico', login: 'erico', senha: 'senha-forte-1' });
+    ).executar({ nome: 'Erico', login: 'erico', senha: '1234' });
 
   beforeEach(() => {
     repositorio = new RepositorioUsuariosEmMemoria();
@@ -81,7 +81,7 @@ describe('Login e gestão de usuários', () => {
     await expect(primeiroAcesso()).rejects.toThrow(/já existe usuário/i);
   });
 
-  it('exige senha de pelo menos 8 caracteres e login em formato válido', async () => {
+  it('exige PIN de exatamente 4 dígitos e login em formato válido', async () => {
     const criar = new CriarPrimeiroUsuario(
       repositorio,
       hash,
@@ -90,10 +90,16 @@ describe('Login e gestão de usuários', () => {
       new GeradorDeIdSequencial('u'),
     );
     await expect(
-      criar.executar({ nome: 'Curta', login: 'ana', senha: '1234' }),
+      criar.executar({ nome: 'Curta', login: 'ana', senha: '123' }),
     ).rejects.toThrow(ErroDeValidacao);
     await expect(
-      criar.executar({ nome: 'Login ruim', login: 'a b', senha: 'senha-forte-1' }),
+      criar.executar({ nome: 'Letras', login: 'ana', senha: 'abcd' }),
+    ).rejects.toThrow(ErroDeValidacao);
+    await expect(
+      criar.executar({ nome: 'Longa', login: 'ana', senha: '12345' }),
+    ).rejects.toThrow(ErroDeValidacao);
+    await expect(
+      criar.executar({ nome: 'Login ruim', login: 'a b', senha: '1234' }),
     ).rejects.toThrow(ErroDeValidacao);
   });
 
@@ -102,14 +108,14 @@ describe('Login e gestão de usuários', () => {
     sessao.encerrar();
 
     await expect(entrar.executar({ login: 'erico', senha: 'errada' })).rejects.toThrow(
-      'Usuário ou senha incorretos.',
+      'Usuário ou PIN incorretos.',
     );
     await expect(entrar.executar({ login: 'ninguem', senha: 'qualquer' })).rejects.toThrow(
-      'Usuário ou senha incorretos.',
+      'Usuário ou PIN incorretos.',
     );
 
     // O login não diferencia maiúsculas de minúsculas.
-    const dto = await entrar.executar({ login: 'ERICO', senha: 'senha-forte-1' });
+    const dto = await entrar.executar({ login: 'ERICO', senha: '1234' });
     expect(dto.usuario?.login).toBe('erico');
     expect(dto.usuario?.ultimoAcessoEm).toBe(relogio.instante.toISOString());
   });
@@ -120,12 +126,12 @@ describe('Login e gestão de usuários', () => {
     for (let tentativa = 0; tentativa < 5; tentativa += 1) {
       await expect(entrar.executar({ login: 'erico', senha: 'errada' })).rejects.toThrow();
     }
-    await expect(entrar.executar({ login: 'erico', senha: 'senha-forte-1' })).rejects.toThrow(
+    await expect(entrar.executar({ login: 'erico', senha: '1234' })).rejects.toThrow(
       /muitas tentativas/i,
     );
 
     relogio.instante = new Date(relogio.instante.getTime() + 31_000);
-    await expect(entrar.executar({ login: 'erico', senha: 'senha-forte-1' })).resolves.toMatchObject(
+    await expect(entrar.executar({ login: 'erico', senha: '1234' })).resolves.toMatchObject(
       { usuario: { login: 'erico' } },
     );
   });
@@ -136,7 +142,7 @@ describe('Login e gestão de usuários', () => {
     await new CriarUsuario(repositorio, hash, relogio, new GeradorDeIdSequencial('v')).executar({
       nome: 'Visitante',
       login: 'visitante',
-      senha: 'senha-forte-2',
+      senha: '5678',
       perfil: 'visualizador',
     });
     const visitante = await repositorio.obterPorLogin('visitante');
@@ -145,7 +151,7 @@ describe('Login e gestão de usuários', () => {
       ativo: false,
     });
 
-    await expect(entrar.executar({ login: 'visitante', senha: 'senha-forte-2' })).rejects.toThrow(
+    await expect(entrar.executar({ login: 'visitante', senha: '5678' })).rejects.toThrow(
       /desativado/i,
     );
     expect(admin.ativo).toBe(true);
@@ -169,15 +175,15 @@ describe('Login e gestão de usuários', () => {
     const alterar = new AlterarSenha(repositorio, hash, sessao, relogio);
 
     await expect(
-      alterar.executar({ id: admin.id, senhaAtual: 'errada', novaSenha: 'outra-senha-9' }),
-    ).rejects.toThrow('Usuário ou senha incorretos.');
+      alterar.executar({ id: admin.id, senhaAtual: 'errada', novaSenha: '9012' }),
+    ).rejects.toThrow('Usuário ou PIN incorretos.');
 
     await alterar.executar({
       id: admin.id,
-      senhaAtual: 'senha-forte-1',
-      novaSenha: 'outra-senha-9',
+      senhaAtual: '1234',
+      novaSenha: '9012',
     });
     sessao.encerrar();
-    await expect(entrar.executar({ login: 'erico', senha: 'outra-senha-9' })).resolves.toBeTruthy();
+    await expect(entrar.executar({ login: 'erico', senha: '9012' })).resolves.toBeTruthy();
   });
 });

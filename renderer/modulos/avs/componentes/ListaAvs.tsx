@@ -1,7 +1,7 @@
 'use client';
 
 import clsx from 'clsx';
-import { ClipboardList } from 'lucide-react';
+import { ClipboardList, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import type { AvResumoDTO } from '@contratos/avs.contrato';
@@ -23,32 +23,66 @@ const ABAS: { chave: Aba; rotulo: string }[] = [
 
 function situacaoDaAv(av: AvResumoDTO): Aba {
   if (av.historico) return 'historico';
-  if (av.etapaAtual.chave === 'projeto_criado') return 'concluidas';
+  if (av.etapaAtual.chave === 'projeto_criado' || av.etapaAtual.chave === 'portfolio_concluida') return 'concluidas';
   if (av.etapaAtual.chave === 'declinada_cliente' || av.etapaAtual.chave === 'declinada_empresa') {
     return 'declinadas';
   }
   return 'andamento';
 }
 
-export function ListaAvs({ itens }: { itens: AvResumoDTO[] }) {
+/**
+ * Rota do detalhe: a AV de portfólio abre no módulo próprio (menu e faixa de portfólio).
+ * @param av AV da lista
+ */
+export function linkDoDetalhe(av: Pick<AvResumoDTO, 'id' | 'tipo'>): string {
+  return `${av.tipo === 'portfolio' ? '/portfolio' : '/avs'}/detalhe/?id=${av.id}`;
+}
+
+export function ListaAvs({
+  itens,
+  etapa = null,
+  aoLimparEtapa,
+}: {
+  itens: AvResumoDTO[];
+  /** Filtro do card "AVs por etapa": só as AVs paradas nesta etapa, em qualquer aba. */
+  etapa?: string | null;
+  aoLimparEtapa?: () => void;
+}) {
   const [aba, setAba] = useState<Aba>('andamento');
   const [busca, setBusca] = useState('');
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return itens
-      .filter((av) => situacaoDaAv(av) === aba)
+      .filter((av) => (etapa ? av.etapaAtual.chave === etapa : situacaoDaAv(av) === aba))
       .filter((av) => {
         if (!termo) return true;
         return [av.numero, av.cliente, av.descricao, av.grupo?.nome]
           .filter(Boolean)
           .some((campo) => campo!.toLowerCase().includes(termo));
       });
-  }, [itens, aba, busca]);
+  }, [itens, aba, busca, etapa]);
+  const nomeDaEtapa = etapa ? itens.find((av) => av.etapaAtual.chave === etapa)?.etapaAtual.nome ?? etapa : null;
 
   return (
     <div data-tour="lista-avs" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
+        {nomeDaEtapa ? (
+          <div className="flex items-center gap-2 rounded-lg bg-primaria/10 px-3 py-1.5 text-xs">
+            <span>
+              Etapa: <b className="text-primaria">{nomeDaEtapa}</b> ({filtrados.length})
+            </span>
+            <button
+              type="button"
+              onClick={aoLimparEtapa}
+              aria-label="Limpar filtro de etapa"
+              title="Mostrar todas as AVs"
+              className="rounded p-0.5 text-texto-secundario hover:bg-texto/10 hover:text-texto"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        ) : (
         <div className="flex gap-1 rounded-lg bg-texto/5 p-1">
           {ABAS.map(({ chave, rotulo }) => (
             <button
@@ -64,6 +98,7 @@ export function ListaAvs({ itens }: { itens: AvResumoDTO[] }) {
             </button>
           ))}
         </div>
+        )}
         <CampoTexto
           rotulo="Buscar"
           classeContainer="w-64"
@@ -94,7 +129,7 @@ export function ListaAvs({ itens }: { itens: AvResumoDTO[] }) {
             {filtrados.map((av) => (
               <LinhaTabela key={av.id}>
                 <CelulaTabela className="pl-5 font-medium tabular-nums">
-                  <Link href={`/avs/detalhe/?id=${av.id}`} className="text-primaria hover:text-primaria-hover">
+                  <Link href={linkDoDetalhe(av)} className="text-primaria hover:text-primaria-hover">
                     {av.numero}
                   </Link>
                 </CelulaTabela>

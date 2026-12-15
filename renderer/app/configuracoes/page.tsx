@@ -4,7 +4,10 @@ import { ShieldAlert } from 'lucide-react';
 import { CabecalhoPagina } from '@/compartilhado/ui/CabecalhoPagina';
 import { EstadoVazio } from '@/compartilhado/ui/EstadoVazio';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
+import { ConfiguracaoCapacidade } from '@/modulos/avs/componentes/ConfiguracaoCapacidade';
+import { ConfiguracaoVerificacao } from '@/modulos/avs/componentes/ConfiguracaoVerificacao';
 import { ConfiguracaoPrazosAreas } from '@/modulos/avs/componentes/ConfiguracaoPrazosAreas';
+import { ConfiguracaoEmail } from '@/modulos/email/componentes/ConfiguracaoEmail';
 import { ConfiguracaoIa } from '@/modulos/ia/componentes/ConfiguracaoIa';
 import { usePermissao } from '@/modulos/usuarios/store/use-sessao-store';
 
@@ -17,7 +20,10 @@ export default function Configuracoes() {
       {ehAdministrador ? (
         <>
           <ConfiguracaoIa />
+          <ConfiguracaoEmail />
           <ConfiguracaoPrazosAreas />
+          <ConfiguracaoCapacidade />
+          <ConfiguracaoVerificacao />
         </>
       ) : (
         <PainelVidro>

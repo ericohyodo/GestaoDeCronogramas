@@ -2,13 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
-import { AREAS_AV, type AreaAvDTO } from '@contratos/avs.contrato';
-import { mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
+import type { AreaEquipeAvDTO } from '@contratos/avs.contrato';
+import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
+import { AREAS_SELECIONAVEIS, opcoesDaArea, padroesGerais } from '../equipe';
 import { ROTULO_AREA } from '../rotulos';
+import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { useAvsStore } from '../store/use-avs-store';
 
 export function NovaAvModal({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
@@ -31,18 +33,21 @@ function Conteudo({ aoFechar }: { aoFechar: () => void }) {
   const [complexidade, setComplexidade] = useState('');
   const [solicitante, setSolicitante] = useState('');
   const [prazoCliente, setPrazoCliente] = useState('');
-  const [equipe, setEquipe] = useState<Partial<Record<AreaAvDTO, string>>>({});
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
+  const carregarMeuPerfil = useMeuPerfilAv((estado) => estado.carregar);
+  const [equipe, setEquipe] = useState<Partial<Record<AreaEquipeAvDTO, string>>>({});
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     void carregarMembros();
-  }, [carregarMembros]);
-
-  const opcoesMembros = [
-    { valor: '', rotulo: '— ninguém designado ainda —' },
-    ...membros.map((membro) => ({ valor: membro.id, rotulo: membro.nome })),
-  ];
+    void carregarMeuPerfil();
+    // Pré-preenche com os padrões gerais (Configurações das AVs); a pessoa pode trocar antes de criar.
+    clienteDesktop.avs
+      .obterEquipePadrao()
+      .then((padroes) => setEquipe((atual) => ({ ...padroesGerais(padroes), ...atual })))
+      .catch(() => undefined);
+  }, [carregarMembros, carregarMeuPerfil]);
 
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -56,7 +61,8 @@ function Conteudo({ aoFechar }: { aoFechar: () => void }) {
         complexidade: complexidade || null,
         solicitante: solicitante || null,
         prazoCliente: prazoCliente || null,
-        membros: equipe,
+        // O Comercial é quem abre a AV.
+        membros: { ...equipe, comercial: meuPerfil?.usuarioId ?? null },
       });
       aoFechar();
       router.push(`/avs/detalhe/?id=${nova.id}`);
@@ -102,12 +108,17 @@ function Conteudo({ aoFechar }: { aoFechar: () => void }) {
 
       <div>
         <p className="mb-2 text-xs font-medium text-texto-secundario">Equipe responsável por área</p>
+        <p className="mb-2 text-xs text-texto-sutil">
+          Cada área lista só quem tem a atribuição dela. Os nomes já vêm com o padrão configurado; Eng. Produto em
+          branco é definido pela linha, ao preenchê-la na aba Comercial.
+        </p>
         <div className="grid grid-cols-2 gap-3">
-          {AREAS_AV.map((area) => (
+          <CampoTexto rotulo={ROTULO_AREA.comercial} value={membros.find((membro) => membro.id === meuPerfil?.usuarioId)?.nome ?? ''} readOnly dica="Quem abre a AV." />
+          {AREAS_SELECIONAVEIS.map((area) => (
             <Selecao
               key={area}
               rotulo={ROTULO_AREA[area]}
-              opcoes={opcoesMembros}
+              opcoes={opcoesDaArea(area, membros, area === 'produto' ? '— pelo padrão da linha —' : '— ninguém designado ainda —', equipe[area])}
               value={equipe[area] ?? ''}
               onChange={(e) => setEquipe((atual) => ({ ...atual, [area]: e.target.value || undefined }))}
             />

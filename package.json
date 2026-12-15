@@ -1,7 +1,7 @@
 {
   "name": "gestao-cronogramas",
   "productName": "Gestão de Novos Desenvolvimentos",
-  "version": "0.4.0",
+  "version": "0.20.0",
   "description": "Gestão de novos desenvolvimentos: AV → SD → Projeto (PRO)",
   "private": true,
   "main": "dist-electron/main.js",
@@ -39,8 +39,10 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.5",
     "eslint-plugin-boundaries": "^7.2.0",
+    "fflate": "0.8.4",
     "lucide-react": "^1.47.0",
     "next": "^16.3.5",
+    "nodemailer": "10.6.0",
     "postcss": "^8.5.28",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
@@ -50,6 +52,7 @@
     "typescript-eslint": "^8.70.1",
     "vitest": "^5.0.1",
     "wait-on": "^9.1.0",
+    "write-excel-file": "4.1.17",
     "zod": "^4.6.5",
     "zustand": "^5.0.15"
   }

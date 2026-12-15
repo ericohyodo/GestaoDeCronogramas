@@ -1,6 +1,6 @@
 import { ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
 import { exigirTexto, normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
-import { AREAS_AV, type Area } from './area';
+import { AREAS_EQUIPE, type AreaEquipe } from './area';
 import { ETAPA_INICIAL } from './etapa-av';
 
 const TAMANHO_MAXIMO_DESCRICAO = 200;
@@ -31,13 +31,21 @@ export interface CamposComerciaisAv {
   infoComplementarComercial: string | null;
 }
 
+/** AV completa (desenvolvimento novo) ou de Item de Portfólio (versão light para itens já desenvolvidos). */
+export type TipoAv = 'completa' | 'portfolio';
+
 export interface PropsAv extends CamposComerciaisAv {
   id: string;
+  tipo: TipoAv;
+  /** Item de portfólio escolhido na abertura (só na AV de portfólio). */
+  itemPortfolioId: string | null;
+  /** Pasta da AV no Windows (entradas do Comercial); `null` enquanto não foi criada. */
+  pasta: string | null;
   numero: string;
   sequencial: number;
   ano: number;
   etapaAtual: number;
-  membros: Partial<Record<Area, string>>;
+  membros: Partial<Record<AreaEquipe, string>>;
   propostaEnviada: boolean;
   dataProposta: Date | null;
   cronogramaId: string | null;
@@ -53,7 +61,9 @@ export interface PropsAv extends CamposComerciaisAv {
 }
 
 /** Campos que mudam de produto para produto: não são herdados do grupo e ficam em alerta até serem preenchidos. */
-export const CAMPOS_DO_PRODUTO = ['descricao', 'codigo', 'volumeAnual', 'linha', 'programa'] as const;
+/** Campos próprios de cada produto (não herdados do grupo). O Programa saiu da tela na 0.18.0: não é herdado
+ * (`marcarHerdadoDoGrupo` o esvazia), mas também não fica pendente. */
+export const CAMPOS_DO_PRODUTO = ['descricao', 'codigo', 'volumeAnual', 'linha'] as const;
 
 export interface DadosNovaAv {
   id: string;
@@ -66,17 +76,31 @@ export interface DadosNovaAv {
   complexidade?: string | null;
   solicitante?: string | null;
   prazoCliente?: string | null;
-  membros?: Partial<Record<Area, string | null>>;
+  membros?: Partial<Record<AreaEquipe, string | null>>;
   criadoPor: string | null;
   agora: Date;
+  /** Padrão: completa. */
+  tipo?: TipoAv;
+  itemPortfolioId?: string | null;
+  /** Dados herdados do item de portfólio. */
+  programa?: string | null;
+  linha?: string | null;
+  familia?: string | null;
 }
 
 export class Av {
   private constructor(private props: PropsAv) {}
 
   static criar(dados: DadosNovaAv): Av {
+    const tipo = dados.tipo ?? 'completa';
+    if (tipo === 'portfolio' && !dados.itemPortfolioId) {
+      throw new ErroDeValidacao('Escolha o item de portfólio da AV.');
+    }
     return new Av({
       id: dados.id,
+      tipo,
+      itemPortfolioId: tipo === 'portfolio' ? (dados.itemPortfolioId ?? null) : null,
+      pasta: null,
       numero: dados.numero,
       sequencial: dados.sequencial,
       ano: dados.ano,
@@ -92,13 +116,13 @@ export class Av {
       foneComercial: null,
       contatoTecnico: null,
       dataFechamento: null,
-      programa: null,
+      programa: normalizarTextoOpcional(dados.programa),
       volumeAnual: null,
       anoSopEop: null,
       respAbertura: null,
-      linha: null,
+      linha: normalizarTextoOpcional(dados.linha),
       origemProjeto: null,
-      familia: null,
+      familia: normalizarTextoOpcional(dados.familia),
       localEntrega: null,
       conceitoLogistico: null,
       respEmbalagem: null,
@@ -126,6 +150,23 @@ export class Av {
   }
   get numero(): string {
     return this.props.numero;
+  }
+  get tipo(): TipoAv {
+    return this.props.tipo;
+  }
+  get itemPortfolioId(): string | null {
+    return this.props.itemPortfolioId;
+  }
+  get ehPortfolio(): boolean {
+    return this.props.tipo === 'portfolio';
+  }
+  get pasta(): string | null {
+    return this.props.pasta;
+  }
+
+  /** Grava o caminho da pasta criada no Windows para esta AV. */
+  definirPasta(caminho: string): void {
+    this.props.pasta = caminho;
   }
   get sequencial(): number {
     return this.props.sequencial;
@@ -205,7 +246,7 @@ export class Av {
   get etapaAtual(): number {
     return this.props.etapaAtual;
   }
-  get membros(): Partial<Record<Area, string>> {
+  get membros(): Partial<Record<AreaEquipe, string>> {
     return { ...this.props.membros };
   }
   get propostaEnviada(): boolean {
@@ -326,8 +367,8 @@ export class Av {
     }
   }
 
-  atualizarEquipe(membros: Partial<Record<Area, string | null>>): void {
-    for (const area of AREAS_AV) {
+  atualizarEquipe(membros: Partial<Record<AreaEquipe, string | null>>): void {
+    for (const area of AREAS_EQUIPE) {
       if (membros[area] === undefined) continue;
       const valor = membros[area];
       if (valor) this.props.membros[area] = valor;
@@ -352,11 +393,11 @@ export class Av {
 }
 
 function normalizarMembros(
-  membros?: Partial<Record<Area, string | null>>,
-): Partial<Record<Area, string>> {
-  const resultado: Partial<Record<Area, string>> = {};
+  membros?: Partial<Record<AreaEquipe, string | null>>,
+): Partial<Record<AreaEquipe, string>> {
+  const resultado: Partial<Record<AreaEquipe, string>> = {};
   if (!membros) return resultado;
-  for (const area of AREAS_AV) {
+  for (const area of AREAS_EQUIPE) {
     const valor = membros[area];
     if (valor) resultado[area] = valor;
   }

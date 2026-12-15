@@ -3,7 +3,7 @@ import type { CasoDeUso } from '../../../../nucleo/aplicacao/caso-de-uso';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../../nucleo/aplicacao/portas/relogio';
 import { ErroDeDominio } from '../../../../nucleo/dominio/erro-de-dominio';
-import { validarSenha } from '../../dominio/credenciais';
+import { validarPin } from '../../dominio/credenciais';
 import type { RepositorioUsuarios } from '../../dominio/repositorio-usuarios';
 import { Usuario } from '../../dominio/usuario';
 import { paraSessaoDTO } from '../mapeador-dto';
@@ -33,7 +33,7 @@ export class CriarPrimeiroUsuario implements CasoDeUso<PrimeiroAcessoEntrada, Se
       id: this.geradorDeId.gerar(),
       nome: entrada.nome,
       login: entrada.login,
-      senhaHash: await this.hashDeSenha.gerar(validarSenha(entrada.senha)),
+      senhaHash: await this.hashDeSenha.gerar(validarPin(entrada.senha)),
       perfil: 'administrador',
       agora,
     });

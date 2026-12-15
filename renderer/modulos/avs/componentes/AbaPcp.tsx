@@ -1,23 +1,38 @@
 'use client';
 
-import { ListOrdered } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import type { AvDetalheDTO, CargaMaquinaEntrada, CustoLogisticoEntrada, OperacaoDTO } from '@contratos/avs.contrato';
+import { AlertTriangle, ListOrdered } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { classificarLinha, normalizarNome, referenciaDoProcesso } from '@contratos/capacidade-pcp';
+import type {
+  AvDetalheDTO,
+  CapacidadeConfigDTO,
+  CargaMaquinaEntrada,
+  CustoLogisticoEntrada,
+  OperacaoDTO,
+} from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { AreaTexto } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
-import { AnexosGaleria } from './AnexosGaleria';
-import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta, tabelaOpcionalCompleta, todosPreenchidos } from '../blocos';
-import { CabecalhoDaSecao, SecaoAv, ProgressoDaAba } from './SecaoAv';
-import { novaLinhaCarga, TabelaDeCargas, type LinhaCargaEditavel } from './TabelaDeCargas';
+import { blocoOuDeclarado, estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta } from '../blocos';
+import { CabecalhoDaSecao, CaixaSemAlteracoes, SecaoAv, ProgressoDaAba } from './SecaoAv';
+import {
+  linhaCompletaOuMaquinaNova,
+  novaLinhaCarga,
+  TabelaDeCargas,
+  type LinhaCargaEditavel,
+} from './TabelaDeCargas';
 import {
   novaLinhaCustoLogistico,
   TabelaDeCustosLogisticos,
   type LinhaCustoLogisticoEditavel,
 } from './TabelaDeCustosLogisticos';
+import { PainelDeVerificacao } from './PainelDeVerificacao';
+import { casarComOperacoes } from '../casar-operacoes';
+import { comOeeVigente, useOeeVigente } from '../oee-vigente';
+import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 
 let contador = 0;
 const chaveLocal = () => `local-${Date.now()}-${contador++}`;
@@ -25,16 +40,26 @@ const chaveLocal = () => `local-${Date.now()}-${contador++}`;
 const numeroOuNull = (texto: string): number | null => (texto.trim() === '' ? null : Number(texto));
 const textoDe = (valor: number | null | undefined) => (valor != null ? String(valor) : '');
 
-/** Traz a sequência da Eng. Processo: a n-ésima operação atualiza a n-ésima linha (mantendo as cargas já
- * digitadas) e as operações sem linha são acrescentadas ao final; linhas a mais continuam onde estão. */
-function aplicarOperacoes(linhas: LinhaCargaEditavel[], operacoes: OperacaoDTO[]): LinhaCargaEditavel[] {
-  const atualizadas = operacoes.map((operacao, indice) => ({
-    ...(linhas[indice] ?? novaLinhaCarga(chaveLocal())),
-    operacao: operacao.descricao,
-    maquina: operacao.maquina ?? '',
-    pecasHora: textoDe(operacao.pecasHora),
-  }));
-  return [...atualizadas, ...linhas.slice(operacoes.length)];
+/** Traz a sequência da Eng. Processo: cada operação atualiza a linha de mesma operação + máquina (senão a
+ * próxima livre), mantendo as cargas já digitadas; as sem linha entram ao final e as linhas a mais continuam.
+ * Mão de obra indireta (rateio) não entra na Carga Máquina: a linha dela sai (ver casarComOperacoes). */
+function aplicarOperacoes(linhas: LinhaCargaEditavel[], todas: OperacaoDTO[]): LinhaCargaEditavel[] {
+  const { pares, sobras } = casarComOperacoes(linhas, todas, (linha) => ({ operacao: linha.operacao, maquina: linha.maquina }));
+  const atualizadas = pares.map(({ operacao, base: existente }) => {
+    const base = existente ?? novaLinhaCarga(chaveLocal());
+    const maquina = operacao.maquina ?? '';
+    // Máquina diferente: o OEE gravado na linha era o da outra máquina.
+    const mesmaMaquina = normalizarNome(base.maquina) === normalizarNome(maquina);
+    return {
+      ...base,
+      operacao: operacao.descricao,
+      maquina,
+      pecasHora: textoDe(operacao.pecasHora),
+      daEngenharia: true,
+      ...(mesmaMaquina ? {} : { oeeVigente: null, oeeVigenteReferencia: null }),
+    };
+  });
+  return [...atualizadas, ...sobras];
 }
 
 function cargasParaEnvio(linhas: LinhaCargaEditavel[]): CargaMaquinaEntrada[] {
@@ -44,9 +69,45 @@ function cargasParaEnvio(linhas: LinhaCargaEditavel[]): CargaMaquinaEntrada[] {
       operacao: linha.operacao,
       maquina: linha.maquina.trim() || null,
       pecasHora: numeroOuNull(linha.pecasHora),
-      cargaAtual: numeroOuNull(linha.cargaAtual),
-      cargaFutura: numeroOuNull(linha.cargaFutura),
+      conversao: numeroOuNull(linha.conversao),
+      cargaAtualPecas: numeroOuNull(linha.cargaAtual),
+      eficiencia: numeroOuNull(linha.eficiencia),
+      oeeVigente: linha.oeeVigente ?? null,
+      oeeVigenteReferencia: linha.oeeVigente != null ? (linha.oeeVigenteReferencia ?? null) : null,
     }));
+}
+
+/**
+ * Operações da Eng. Processo preparadas para o PCP (máquinas em aquisição e eficiências).
+ * @param operacoes operações da seção de processo
+ */
+function referenciaDaEngenharia(operacoes: OperacaoDTO[]) {
+  return referenciaDoProcesso(
+    operacoes.map((operacao) => ({
+      descricao: operacao.descricao,
+      maquina: operacao.maquina,
+      eficiencia: operacao.eficiencia,
+      investimentoMaquina: operacao.investimentos.maquina.valor,
+      indireta: operacao.indireta,
+    })),
+  );
+}
+
+/**
+ * Faixa mostrada depois do salvamento que avisou a equipe de um estouro novo.
+ * @param maquinas máquinas acima de 3 turnos avisadas agora
+ */
+export function AvisoDeEstouro({ maquinas }: { maquinas: string[] }) {
+  if (maquinas.length === 0) return null;
+  return (
+    <div role="status" className="flex gap-2 rounded-lg border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm">
+      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-alerta" />
+      <p>
+        Capacidade acima de 3 turnos em: <strong>{maquinas.join(', ')}</strong>. A equipe da AV foi avisada para avaliar
+        em conjunto como proceder.
+      </p>
+    </div>
+  );
 }
 
 function custosParaEnvio(linhas: LinhaCustoLogisticoEditavel[]): CustoLogisticoEntrada[] {
@@ -64,13 +125,20 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
   const [cargas, setCargas] = useState<LinhaCargaEditavel[]>([]);
   const [custos, setCustos] = useState<LinhaCustoLogisticoEditavel[]>([]);
   const [observacoes, setObservacoes] = useState('');
+  // Declarações "Sem alterações significativas" de cada bloco opcional.
+  const [custosSemAlteracoes, setCustosSemAlteracoes] = useState(false);
+  const [observacoesSemAlteracoes, setObservacoesSemAlteracoes] = useState(false);
   const [operacoesDaEngenharia, setOperacoesDaEngenharia] = useState<OperacaoDTO[]>([]);
   const [sugestoesOperacao, setSugestoesOperacao] = useState<string[]>([]);
   const [sugestoesMaquina, setSugestoesMaquina] = useState<string[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
+  // Máquinas da Eng. Processo e das cargas gravadas: as primeiras a ler no SAFER.
+  const [maquinasIniciais, setMaquinasIniciais] = useState<string[]>([]);
+  // Horas por turno e dias produtivos por mês (Configurações); padrão até a leitura chegar.
+  const [capacidade, setCapacidade] = useState<CapacidadeConfigDTO>({ horasPorTurno: 8, diasProdutivosMes: 22 });
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
-  // Anexos já gravados na seção (o bloco de anexos conta como completo com ao menos um).
-  const [qtdAnexos, setQtdAnexos] = useState(0);
+  // Máquinas acima de 3 turnos avisadas à equipe no último salvamento.
+  const [estourosAvisados, setEstourosAvisados] = useState<string[]>([]);
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
 
@@ -79,10 +147,14 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       clienteDesktop.avs.obterSecaoPcp(av.id),
       clienteDesktop.avs.obterSecaoProcesso(av.id),
       clienteDesktop.avs.obterCatalogoCusto(),
+      clienteDesktop.avs.obterCapacidadeConfig(),
     ])
-      .then(([secao, processo, catalogo]) => {
+      .then(([secao, processo, catalogo, parametros]) => {
+        setCapacidade(parametros);
         setVersao(secao.versao);
         setObservacoes(secao.observacoes ?? '');
+        setCustosSemAlteracoes(secao.custosSemAlteracoes);
+        setObservacoesSemAlteracoes(secao.observacoesSemAlteracoes);
         setCustos(
           secao.custos.map((custo) => ({ chave: custo.id, descricao: custo.descricao, valor: textoDe(custo.valor) })),
         );
@@ -92,11 +164,22 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
           operacao: carga.operacao,
           maquina: carga.maquina ?? '',
           pecasHora: textoDe(carga.pecasHora),
-          cargaAtual: textoDe(carga.cargaAtual),
-          cargaFutura: textoDe(carga.cargaFutura),
+          conversao: textoDe(carga.conversao),
+          cargaAtual: textoDe(carga.cargaAtualPecas),
+          eficiencia: textoDe(carga.eficiencia),
+          oeeVigente: carga.oeeVigente,
+          oeeVigenteReferencia: carga.oeeVigenteReferencia,
         }));
+        // Linhas gravadas que já casam com a Eng. Processo abrem com operação e máquina travadas.
+        const referenciaInicial = referenciaDaEngenharia(processo.operacoes);
+        for (const linha of salvas) {
+          const situacao = classificarLinha({ operacao: linha.operacao, maquina: linha.maquina || null }, referenciaInicial);
+          linha.daEngenharia = situacao.ligadaAoProcesso || situacao.maquinaNova;
+        }
         // Sem carga salva, já nasce com as operações definidas pela Eng. Processo.
-        setCargas(salvas.length === 0 && processo.operacoes.length > 0 ? aplicarOperacoes([], processo.operacoes) : salvas);
+        const diretas = processo.operacoes.filter((op) => !op.indireta);
+        setCargas(salvas.length === 0 && diretas.length > 0 ? aplicarOperacoes([], diretas) : salvas);
+        setMaquinasIniciais([...processo.operacoes.map((op) => op.maquina ?? ''), ...secao.cargas.map((c) => c.maquina ?? '')]);
         setSugestoesOperacao(catalogo.operacoes);
         setSugestoesMaquina(catalogo.maquinas);
       })
@@ -104,7 +187,23 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       .finally(() => setCarregando(false));
   }, [av.id]);
 
-  const { sujo, marcarLimpo } = useAlteracoes({ cargas, custos, observacoes }, !carregando);
+  // Máquinas em aquisição e eficiências da Eng. Processo (o servidor usa a mesma regra ao salvar).
+  const referencia = useMemo(() => referenciaDaEngenharia(operacoesDaEngenharia), [operacoesDaEngenharia]);
+  // As indiretas (rateio) não vão para a Carga Máquina.
+  const operacoesDiretas = useMemo(() => operacoesDaEngenharia.filter((op) => !op.indireta), [operacoesDaEngenharia]);
+
+  // OEE vigente do SAFER nas linhas (só para quem edita o PCP; a aba fica alterada se ele mudou).
+  const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
+  const { oeeLido, aoTrocarMaquina } = useOeeVigente(cargas, setCargas, {
+    pronto: !carregando && !erroCarregamento,
+    podeEditar: podeEditarAreaDaAv(meuPerfil, av.membros.pcp?.id, 'pcp'),
+    maquinasIniciais,
+  });
+
+  const { sujo, marcarLimpo } = useAlteracoes(
+    { cargas, custos, observacoes, custosSemAlteracoes, observacoesSemAlteracoes },
+    !carregando,
+  );
 
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
@@ -115,8 +214,11 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         observacoes: observacoes || null,
         cargas: cargasParaEnvio(cargas),
         custos: custosParaEnvio(custos),
+        custosSemAlteracoes,
+        observacoesSemAlteracoes,
       });
       setVersao(salva.versao);
+      setEstourosAvisados(salva.estourosAvisadosAgora);
       marcarLimpo();
       return true;
     } catch (falha) {
@@ -130,16 +232,22 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
-  // Liberação fracionada: Cargas → Layout da fábrica → Custos logísticos (opcional) → Observações (opcional).
+  // Liberação fracionada: Cargas → Custos logísticos → Observações (o layout da fábrica é da Eng. Processo).
+  // As cargas pedem o volume anual (aba Comercial) para calcular a futura; linha de máquina em aquisição conta
+  // como completa. Os dois últimos ficam completos com conteúdo OU com "Sem alterações significativas".
+  const temVolumeAnual = av.volumeAnual != null && av.volumeAnual > 0;
   const estadosBlocos = estadosDosBlocos([
-    tabelaObrigatoriaCompleta(
-      cargas,
-      (carga) => preenchido(carga.operacao),
-      (carga) => todosPreenchidos(carga.cargaAtual, carga.cargaFutura),
+    temVolumeAnual &&
+      tabelaObrigatoriaCompleta(
+        cargas,
+        (carga) => preenchido(carga.operacao),
+        (carga) => linhaCompletaOuMaquinaNova(carga, referencia),
+      ),
+    blocoOuDeclarado(
+      tabelaObrigatoriaCompleta(custos, (custo) => preenchido(custo.descricao), (custo) => preenchido(custo.valor)),
+      custosSemAlteracoes,
     ),
-    qtdAnexos > 0,
-    tabelaOpcionalCompleta(custos, (custo) => preenchido(custo.descricao), (custo) => preenchido(custo.valor)),
-    true,
+    blocoOuDeclarado(preenchido(observacoes), observacoesSemAlteracoes),
   ]);
 
   return (
@@ -150,17 +258,28 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       }}
       className="flex flex-col gap-5"
     >
-      <ProgressoDaAba estados={estadosBlocos} />
+      <PainelDeVerificacao avId={av.id} secao="pcp" versaoSalva={versao} />
+      <ProgressoDaAba estados={estadosBlocos} rotulos={['Carga de máquina', 'Custos', 'Observações']} />
+      <AvisoDeEstouro maquinas={estourosAvisados} />
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="p-5">
         <TabelaDeCargas
           linhas={cargas}
+          referencia={referencia}
           operacoes={sugestoesOperacao}
           maquinas={sugestoesMaquina}
+          volumeAnual={av.volumeAnual}
+          parametros={capacidade}
           aoLimpar={() => setCargas([])}
           aoAdicionar={() => setCargas((atual) => [...atual, novaLinhaCarga(chaveLocal())])}
           aoRemover={(chave) => setCargas((atual) => atual.filter((linha) => linha.chave !== chave))}
           aoMudar={(chave, campo, valor) =>
-            setCargas((atual) => atual.map((linha) => (linha.chave === chave ? { ...linha, [campo]: valor } : linha)))
+            setCargas((atual) =>
+              atual.map((linha) => {
+                if (linha.chave !== chave) return linha;
+                const nova = { ...linha, [campo]: valor };
+                return campo === 'maquina' ? aoTrocarMaquina(nova) : nova;
+              }),
+            )
           }
           acoes={
             <div className="flex flex-col gap-2">
@@ -168,13 +287,20 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
                 <Botao
                   tamanho="sm"
                   icone={ListOrdered}
-                  disabled={operacoesDaEngenharia.length === 0}
+                  disabled={operacoesDiretas.length === 0}
                   title={
-                    operacoesDaEngenharia.length === 0 ? 'A Eng. Processo ainda não salvou operações' : undefined
+                    operacoesDiretas.length === 0
+                      ? operacoesDaEngenharia.length === 0
+                        ? 'A Eng. Processo ainda não salvou operações'
+                        : 'Todas as operações da Eng. Processo são indiretas (rateio)'
+                      : undefined
                   }
                   onClick={() => {
-                    setCargas((atual) => aplicarOperacoes(atual, operacoesDaEngenharia));
-                    setAviso(`${operacoesDaEngenharia.length} operações da Eng. Processo trazidas. Salve a aba para gravar.`);
+                    setCargas((atual) => {
+                      const novas = aplicarOperacoes(atual, operacoesDaEngenharia);
+                      return oeeLido ? novas.map((linha) => comOeeVigente(linha, oeeLido)) : novas;
+                    });
+                    setAviso(`${operacoesDiretas.length} operações da Eng. Processo trazidas. Salve a aba para gravar.`);
                   }}
                 >
                   Trazer operações da Eng. Processo
@@ -186,19 +312,10 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="p-5">
-        <AnexosGaleria
-          aoMudarQuantidade={setQtdAnexos}
-          avId={av.id}
-          secao="pcp"
-          titulo="Layout da fábrica"
-          ajuda="Anexe uma imagem ou PDF do layout da fábrica indicando o local onde o item será implantado (máquinas, áreas de armazenagem e fluxo). Aceita PDF, JPG, JPEG, PNG e BMP."
-        />
-      </SecaoAv>
-
-      <SecaoAv estado={estadosBlocos[2]} tom="ambar" className="p-5">
+      <SecaoAv estado={estadosBlocos[1]} tom="ambar" className="flex flex-col gap-3 p-5">
         <TabelaDeCustosLogisticos
           linhas={custos}
+          desabilitado={custosSemAlteracoes}
           aoLimpar={() => setCustos([])}
           aoAdicionar={() => setCustos((atual) => [...atual, novaLinhaCustoLogistico(chaveLocal())])}
           aoRemover={(chave) => setCustos((atual) => atual.filter((linha) => linha.chave !== chave))}
@@ -206,16 +323,23 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
             setCustos((atual) => atual.map((linha) => (linha.chave === chave ? { ...linha, [campo]: valor } : linha)))
           }
         />
+        <CaixaSemAlteracoes marcada={custosSemAlteracoes} bloqueada={custos.length > 0} aoMudar={setCustosSemAlteracoes} />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[3]} tom="lilas" className="flex flex-col gap-3 p-5">
+      <SecaoAv estado={estadosBlocos[2]} tom="lilas" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao titulo="Observações" aoLimpar={() => setObservacoes('')} />
         <AreaTexto
           rotulo="Observações do PCP"
           ajuda="Anotações do PCP sobre a análise de capacidade: gargalos, hipóteses assumidas, turnos considerados, restrições de abastecimento ou qualquer informação que ajude quem for decidir."
           rows={10}
+          disabled={observacoesSemAlteracoes}
           value={observacoes}
           onChange={(e) => setObservacoes(e.target.value)}
+        />
+        <CaixaSemAlteracoes
+          marcada={observacoesSemAlteracoes}
+          bloqueada={preenchido(observacoes)}
+          aoMudar={setObservacoesSemAlteracoes}
         />
       </SecaoAv>
 

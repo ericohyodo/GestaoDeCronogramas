@@ -1,6 +1,6 @@
 'use client';
 
-import { KeyRound, Pencil, Plus, Trash2, UserCog, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { KeyRound, Pencil, Plus, RotateCcw, Trash2, UserCog, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { UsuarioDTO } from '@contratos/sessao.contrato';
 import { formatarDataLocal } from '@/compartilhado/formatacao';
@@ -25,6 +25,7 @@ export function PaginaUsuarios() {
   );
   const [trocandoSenha, setTrocandoSenha] = useState<UsuarioDTO | null>(null);
   const [paraExcluir, setParaExcluir] = useState<UsuarioDTO | null>(null);
+  const [paraResetar, setParaResetar] = useState<UsuarioDTO | null>(null);
 
   useEffect(() => {
     void carregar();
@@ -57,7 +58,7 @@ export function PaginaUsuarios() {
                 <CelulaCabecalho>Perfil</CelulaCabecalho>
                 <CelulaCabecalho>Situação</CelulaCabecalho>
                 <CelulaCabecalho>Último acesso</CelulaCabecalho>
-                <CelulaCabecalho className="w-32 pr-5">
+                <CelulaCabecalho className="w-40 pr-5">
                   <span className="sr-only">Ações</span>
                 </CelulaCabecalho>
               </tr>
@@ -80,7 +81,9 @@ export function PaginaUsuarios() {
                     </CelulaTabela>
                     <CelulaTabela>
                       {usuario.ativo && usuario.precisaDefinirSenha ? (
-                        <Etiqueta tom="alerta">Aguardando 1º acesso</Etiqueta>
+                        <Etiqueta tom="alerta">
+                          {usuario.email ? 'Aguardando novo PIN' : 'Aguardando 1º acesso'}
+                        </Etiqueta>
                       ) : (
                         <Etiqueta tom={usuario.ativo ? 'sucesso' : 'neutro'}>
                           {usuario.ativo ? 'Ativo' : 'Desativado'}
@@ -101,8 +104,14 @@ export function PaginaUsuarios() {
                         />
                         <BotaoIcone
                           icone={KeyRound}
-                          rotulo={ehVoce ? 'Trocar minha senha' : `Redefinir a senha de ${usuario.nome}`}
+                          rotulo={ehVoce ? 'Trocar meu PIN' : `Definir novo PIN de ${usuario.nome}`}
                           onClick={() => setTrocandoSenha(usuario)}
+                        />
+                        <BotaoIcone
+                          icone={RotateCcw}
+                          rotulo={`Resetar o PIN de ${usuario.nome}`}
+                          disabled={ehVoce || usuario.precisaDefinirSenha}
+                          onClick={() => setParaResetar(usuario)}
                         />
                         <BotaoIcone
                           icone={usuario.ativo ? UserRoundX : UserRoundCheck}
@@ -144,6 +153,13 @@ export function PaginaUsuarios() {
           aoFechar={() => setTrocandoSenha(null)}
         />
       )}
+      <DialogoConfirmacao
+        aberto={paraResetar !== null}
+        titulo="Resetar PIN"
+        mensagem={`O PIN atual de "${paraResetar?.nome ?? ''}" deixa de valer. No próximo login, a pessoa cria um PIN novo.`}
+        aoConfirmar={() => atualizar({ id: paraResetar!.id, exigirNovaSenha: true })}
+        aoFechar={() => setParaResetar(null)}
+      />
       <DialogoConfirmacao
         aberto={paraExcluir !== null}
         titulo="Excluir usuário"

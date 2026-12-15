@@ -1,9 +1,10 @@
 'use client';
 
 import { Calculator, Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { ItemCatalogoMaterialDTO } from '@contratos/avs.contrato';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
@@ -27,7 +28,10 @@ export function TabelaDeMateriais({
   aoLimpar,
   aoCalcular,
   acoes,
+  aoSairDoCustoUnitario,
 }: {
+  /** Chamado ao sair do campo "Custo unit." quando o valor mudou (ex.: oferecer o custo às linhas iguais). */
+  aoSairDoCustoUnitario?: (chave: string) => void;
   aoLimpar: () => void;
   /** Recalcula o custo total de todos os itens (quantidade bruta × custo unitário). */
   aoCalcular: () => void;
@@ -44,6 +48,8 @@ export function TabelaDeMateriais({
   aoRemover: (chave: string) => void;
 }) {
   const total = linhas.reduce((soma, linha) => soma + (Number(linha.custoTotal) || 0), 0);
+  // Custo unitário ao entrar no campo: ao sair, só avisa se mudou.
+  const custoAoEntrar = useRef<string | null>(null);
 
   return (
     <div className="flex flex-col gap-2">
@@ -118,19 +124,19 @@ export function TabelaDeMateriais({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.qtdeBruta}
-                      onChange={(e) => aoMudar(linha.chave, 'qtdeBruta', e.target.value)}
+                      valor={linha.qtdeBruta}
+                      aoMudar={(v) => aoMudar(linha.chave, 'qtdeBruta', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.qtdeNet}
-                      onChange={(e) => aoMudar(linha.chave, 'qtdeNet', e.target.value)}
+                      valor={linha.qtdeNet}
+                      aoMudar={(v) => aoMudar(linha.chave, 'qtdeNet', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
@@ -142,21 +148,29 @@ export function TabelaDeMateriais({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.custoUnitario}
-                      onChange={(e) => aoMudar(linha.chave, 'custoUnitario', e.target.value)}
+                      moeda
+                      valor={linha.custoUnitario}
+                      aoMudar={(v) => aoMudar(linha.chave, 'custoUnitario', v)}
+                      onFocus={() => {
+                        custoAoEntrar.current = linha.custoUnitario;
+                      }}
+                      onBlur={() => {
+                        const mudou = custoAoEntrar.current !== linha.custoUnitario;
+                        custoAoEntrar.current = null;
+                        if (mudou && linha.custoUnitario.trim()) aoSairDoCustoUnitario?.(linha.chave);
+                      }}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.custoTotal}
-                      onChange={(e) => aoMudar(linha.chave, 'custoTotal', e.target.value)}
+                      moeda
+                      valor={linha.custoTotal}
+                      aoMudar={(v) => aoMudar(linha.chave, 'custoTotal', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="pr-3">

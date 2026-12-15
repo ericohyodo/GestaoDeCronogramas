@@ -27,6 +27,8 @@ export interface EstadoDaAtualizacaoDTO {
   mensagem: string | null;
   /** Este app está no modo apresentação (o administrador não dispara atualização daqui). */
   emApresentacao: boolean;
+  /** Administrador logado (fora da apresentação): pode cancelar, inclusive na fase bloqueada. */
+  podeCancelar: boolean;
 }
 
 export interface SolicitarFechamentoEntrada {

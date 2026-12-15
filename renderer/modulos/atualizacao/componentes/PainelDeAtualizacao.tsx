@@ -78,11 +78,11 @@ export function PainelDeAtualizacao() {
           <Botao variante="primario" icone={RefreshCw} onClick={() => setPedindo(true)}>
             Pedir fechamento para atualizar
           </Botao>
-        ) : estado.fase === 'aviso' ? (
+        ) : (
           <Botao icone={X} onClick={() => void cancelar()}>
-            Cancelar pedido
+            {estado.fase === 'aviso' ? 'Cancelar pedido' : 'Cancelar atualização'}
           </Botao>
-        ) : null}
+        )}
       </div>
 
       {erro && <MensagemErro mensagem={erro} aoFechar={() => setErro(null)} />}
