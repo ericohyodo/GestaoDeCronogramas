@@ -60,12 +60,12 @@ export class AvancarEtapa implements CasoDeUso<AvancarEtapaEntrada, AvDetalheDTO
       );
     }
     if (av.ehPortfolio && etapaAtual.chave === 'proposta_enviada') {
-      throw new ErroDeDominio('USE_CONCLUIR_PORTFOLIO', 'Para encerrar a AV de portfólio, use "Concluir AV de portfólio" no Resumo.');
+      throw new ErroDeDominio('USE_CONCLUIR_PORTFOLIO', 'Para encerrar a AV de portfólio, use "Concluir AV de portfólio" na aba Finalização Comercial.');
     }
     if (obterEtapaAv(etapaAtual.numero + 1).chave === 'sd_aberta') {
       throw new ErroDeDominio(
         'USE_FINALIZAR_AV',
-        'Para abrir a SD, use "Finalizar AV e criar Pré-SD" no Resumo da AV.',
+        'Para abrir a SD, use "Finalizar AV e criar Pré-SD" na aba Finalização Comercial.',
       );
     }
     if (!etapaAtual.area) {
@@ -92,8 +92,9 @@ export class AvancarEtapa implements CasoDeUso<AvancarEtapaEntrada, AvDetalheDTO
     const proxima = obterEtapaAv(etapaAtual.numero + 1);
     const agora = this.relogio.agora();
 
+    // Desde a 0.21.0 a proposta não é mais marcada como enviada aqui: o Comercial informa a data na
+    // Finalização Comercial.
     av.moverParaEtapa(proxima.numero);
-    if (proxima.chave === 'proposta_enviada') av.marcarPropostaEnviada(agora);
     await this.repositorio.salvar(av);
 
     await this.historico.registrar({

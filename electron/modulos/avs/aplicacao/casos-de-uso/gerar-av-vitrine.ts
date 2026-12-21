@@ -16,6 +16,8 @@ import type { AvancarEtapa } from './avancar-etapa';
 import type { SalvarContatosAv } from './contatos-av';
 import type { CriarAv } from './criar-av';
 import type { FinalizarECriarPreSd } from './finalizar-e-criar-pre-sd';
+import type { InformarEnvioDaProposta } from './informar-envio-da-proposta';
+import { diaLocal } from '../../../../nucleo/dominio/calendario';
 import type { SalvarSecaoCusto } from './salvar-secao-custo';
 import type { SalvarSecaoPcp } from './secao-pcp';
 import type { SalvarSecaoProcesso } from './salvar-secao-processo';
@@ -104,6 +106,8 @@ export class GerarAvVitrine {
     private readonly salvarPcp: SalvarSecaoPcp,
     private readonly salvarCusto: SalvarSecaoCusto,
     private readonly avancarEtapa: AvancarEtapa,
+    /** Finalização Comercial: a data de envio da proposta, exigida para finalizar. */
+    private readonly informarEnvio: Pick<InformarEnvioDaProposta, 'executar'>,
     private readonly finalizar: Pick<FinalizarECriarPreSd, 'executar'>,
     private readonly avancarSd?: AvancarSdDeVitrine,
   ) {}
@@ -153,6 +157,7 @@ export class GerarAvVitrine {
       await this.avancarEtapa.executar({ avId, comentario });
     }
 
+    await this.informarEnvio.executar({ avId, data: diaLocal(agora) });
     await this.finalizar.executar(avId);
     await this.avancarSd?.(avId, 'fechada', usuario.id, {
       numeroPo: '4500127731',

@@ -33,7 +33,7 @@ export function AbasDaAv({
               : 'text-texto-secundario hover:text-texto',
           )}
         >
-          {area === 'resumo' ? 'Resumo' : ROTULO_AREA[area]}
+          {area === 'resumo' ? 'Finalização Comercial' : ROTULO_AREA[area]}
           {etapaAtual.area === area && (
             <span
               aria-label="Etapa atual"

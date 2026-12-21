@@ -61,6 +61,7 @@ import type {
   SugestoesItemSimilarDTO,
   AtualizarSecaoProdutoEntrada,
   AvDetalheDTO,
+  InformarEnvioDaPropostaEntrada,
   AvResumoDTO,
   AvancarEtapaEntrada,
   CatalogoCustoDTO,
@@ -377,6 +378,8 @@ export interface ApiDesktop {
     excluirTemplate(id: string): Promise<Resultado<null>>;
     /** Encerra a análise e cria a Pré-SD (mesmo número da AV); a AV passa para "SD Aberta". */
     finalizarECriarPreSd(avId: string): Promise<Resultado<SdDTO>>;
+    /** Finalização Comercial: grava (ou limpa) a data de envio da proposta. Só o Comercial, na etapa 6. */
+    informarEnvioDaProposta(entrada: InformarEnvioDaPropostaEntrada): Promise<Resultado<AvDetalheDTO>>;
     listarGrupos(): Promise<Resultado<GrupoAvDTO[]>>;
     /** Cria o grupo com N AVs novas; devolve o grupo com as AVs em ordem de número. */
     criarGrupo(entrada: CriarGrupoAvEntrada): Promise<Resultado<GrupoAvDTO>>;

@@ -179,6 +179,12 @@ export interface AtualizarEquipeEntrada {
   membros: Partial<Record<AreaEquipeAvDTO, string | null>>;
 }
 
+/** Finalização Comercial: dia (AAAA-MM-DD) em que a proposta foi enviada ao cliente; `null` desfaz. */
+export interface InformarEnvioDaPropostaEntrada {
+  avId: string;
+  data: string | null;
+}
+
 export interface AvancarEtapaEntrada {
   avId: string;
   comentario?: string | null;

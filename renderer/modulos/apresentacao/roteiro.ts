@@ -88,9 +88,9 @@ export function montarRoteiro(r: RoteiroDaApresentacaoDTO): PassoDoRoteiro[] {
     !!r.avNaProposta && {
       rota: av(r.avNaProposta),
       alvo: 'finalizar-av',
-      titulo: 'Finalizar a AV',
+      titulo: 'Finalização Comercial',
       texto:
-        'Com a proposta enviada, o Comercial finaliza a AV: nasce a Pré-SD com o mesmo número e a AV vai para "SD Aberta".',
+        'Liberado o Mapa de Custo, a AV chega à Finalização Comercial. O Comercial envia a proposta, informa a data do envio e finaliza a AV: nasce a Pré-SD com o mesmo número e a AV vai para "SD Aberta".',
     },
     !!r.sdComComercial && {
       rota: sd(r.sdComComercial),

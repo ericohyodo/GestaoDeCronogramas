@@ -375,7 +375,8 @@ export class SalvarChecagemPortfolio {
 }
 
 /**
- * Conclui a AV de portfólio na Proposta Enviada (não há SD: o item já existe). Decisão do Comercial.
+ * Conclui a AV de portfólio na Finalização Comercial (não há SD: o item já existe). Decisão do Comercial,
+ * com a data de envio da proposta já informada.
  */
 export class ConcluirAvPortfolio {
   constructor(
@@ -393,7 +394,10 @@ export class ConcluirAvPortfolio {
     const av = await obterAvPortfolio(this.avs, entrada.avId);
     const etapaAtual = obterEtapaAv(av.etapaAtual);
     if (etapaAtual.chave !== 'proposta_enviada') {
-      throw new ErroDeDominio('PORTFOLIO_FORA_DA_PROPOSTA', 'A AV de portfólio é concluída depois do Mapa de Custo (Proposta Enviada).');
+      throw new ErroDeDominio('PORTFOLIO_FORA_DA_PROPOSTA', 'A AV de portfólio é concluída na Finalização Comercial, depois do Mapa de Custo.');
+    }
+    if (!av.propostaEnviada) {
+      throw new ErroDeDominio('PROPOSTA_SEM_DATA', 'Informe a data de envio da proposta antes de concluir a AV de portfólio.');
     }
     const usuario = await this.autorizacao.exigirEdicaoDaArea(av, 'comercial');
     const destino = obterEtapaPorChave('portfolio_concluida');

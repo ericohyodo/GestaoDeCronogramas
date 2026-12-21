@@ -386,9 +386,13 @@ export class Av {
     this.props.cronogramaId = cronogramaId;
   }
 
-  marcarPropostaEnviada(agora: Date): void {
-    this.props.propostaEnviada = true;
-    this.props.dataProposta = agora;
+  /**
+   * Registra (ou desfaz) o envio da proposta ao cliente, informado pelo Comercial na Finalização Comercial.
+   * @param data dia do envio (instante ao meio-dia local) ou `null` para desfazer
+   */
+  informarEnvioDaProposta(data: Date | null): void {
+    this.props.propostaEnviada = data !== null;
+    this.props.dataProposta = data;
   }
 }
 

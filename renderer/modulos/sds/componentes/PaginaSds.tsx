@@ -37,7 +37,7 @@ export function PaginaSds() {
         <EstadoVazio
           icone={FileText}
           titulo="Nenhuma SD ainda"
-          descricao="Finalize uma AV na aba Resumo (Finalizar AV e Criar Pré SD) para gerar a primeira."
+          descricao="Finalize uma AV na aba Finalização Comercial (Finalizar AV e Criar Pré SD) para gerar a primeira."
         />
       ) : (
         <Tabela>

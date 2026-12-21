@@ -44,6 +44,7 @@ import {
   ListarGruposAv,
 } from './aplicacao/casos-de-uso/grupos-av';
 import { FinalizarECriarPreSd } from './aplicacao/casos-de-uso/finalizar-e-criar-pre-sd';
+import { InformarEnvioDaProposta } from './aplicacao/casos-de-uso/informar-envio-da-proposta';
 import { GerarAvsExemplo } from './aplicacao/casos-de-uso/gerar-avs-exemplo';
 import { type AvancarSdDeVitrine, GerarAvVitrine } from './aplicacao/casos-de-uso/gerar-av-vitrine';
 import { ListarAnexos } from './aplicacao/casos-de-uso/listar-anexos';
@@ -461,6 +462,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
   // AV vitrine (demonstração): mesma gravação, sem aviso de estouro.
   const salvarSecaoPcpSemAviso = new SalvarSecaoPcp(repositorio, repositorioSecaoPcp, autorizacao, deps.relogio, deps.geradorDeId, versoes, extrasDoPcp);
   const salvarContatos = new SalvarContatosAv(repositorio, repositorioContatos, autorizacao, deps.geradorDeId);
+  const informarEnvioDaProposta = new InformarEnvioDaProposta(repositorio, autorizacao, deps.relogio, deps.consultaDeUsuarios, versoes);
   const gerarVitrine = new GerarAvVitrine(
     autorizacao,
     deps.consultaDeUsuarios,
@@ -473,6 +475,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     salvarSecaoPcpSemAviso,
     salvarSecaoCusto,
     avancarEtapa,
+    informarEnvioDaProposta,
     finalizar,
     deps.avancarSdDeExemplo,
   );
@@ -585,6 +588,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     obterContatos: new ObterContatosAv(repositorioContatos, autorizacao),
     salvarContatos,
     finalizarECriarPreSd: transacional(finalizar, transacao),
+    informarEnvioDaProposta,
     listarTemplates: new ListarTemplatesAv(repositorioTemplates, autorizacao),
     salvarTemplate: new SalvarTemplateAv(repositorioTemplates, autorizacao, deps.relogio, deps.geradorDeId),
     excluirTemplate: new ExcluirTemplateAv(repositorioTemplates, autorizacao),

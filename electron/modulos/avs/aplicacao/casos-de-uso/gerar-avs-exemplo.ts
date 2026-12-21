@@ -192,6 +192,14 @@ export class GerarAvsExemplo implements CasoDeUso<void, GerarAvsExemploSaida> {
     for (let passo = 0; passo < avancos; passo += 1) {
       await this.avancarEtapa.executar({ avId, comentario: 'Etapa concluída (exemplo).' });
     }
+    // Na Finalização Comercial, as de índice par (e todas que seguem para a SD) já têm a proposta enviada.
+    if (avancos >= nivel('proposta') && (chegaNaSd || indice % 2 === 0)) {
+      const av = await this.repositorio.obterPorId(avId);
+      if (av) {
+        av.informarEnvioDaProposta(this.relogio.agora());
+        await this.repositorio.salvar(av);
+      }
+    }
 
     if (declinada) {
       await this.declinar.executar({

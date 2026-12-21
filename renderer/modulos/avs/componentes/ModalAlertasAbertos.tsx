@@ -41,7 +41,7 @@ export function ModalAlertasAbertos({ alertas, enviando, erro, aoFechar, aoConfi
       aberto={alertas !== null}
       aoFechar={aoFechar}
       titulo="Alertas abertos"
-      descricao="Esta seção tem alertas de atenção. Revise os valores ou explique por que seguem assim: o motivo fica registrado na AV e aparece no Resumo."
+      descricao="Esta seção tem alertas de atenção. Revise os valores ou explique por que seguem assim: o motivo fica registrado na AV e aparece na aba Finalização Comercial."
       largura="lg"
     >
       {erro && <MensagemErro className="mb-3" mensagem={erro} />}

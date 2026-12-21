@@ -120,11 +120,17 @@ describe('prazos das áreas da AV', () => {
     expect(linhas()[1]).toMatchObject({ area: 'processo', dias_uteis: 1, data_limite: '2026-09-28' });
   });
 
-  it('finalizar a AV na etapa de Custo encerra o prazo de Custo', async () => {
+  it('liberar o Custo encerra o prazo de Custo; a Finalização Comercial não abre prazo', async () => {
     for (let i = 0; i < 4; i += 1) await avancar.executar({ avId }); // 1 → 5
     expect(linhas().at(-1)).toMatchObject({ etapa: 5, entregue_em: null });
+    await avancar.executar({ avId }); // 5 → 6 (Finalização Comercial)
+    expect(linhas().every((linha) => linha.entregue_em !== null)).toBe(true);
+    const av = (await avs.obterPorId(avId))!;
+    av.informarEnvioDaProposta(relogio.agora());
+    await avs.salvar(av);
     const preSd = new CriarPreSd(new RepositorioSdsSqlite(db), relogio, ids);
     await new FinalizarECriarPreSd(avs, historico, autorizacao, { criar: (e) => preSd.executar(e) }, relogio, ids).executar(avId);
+    expect(linhas()).toHaveLength(4);
     expect(linhas().every((linha) => linha.entregue_em !== null)).toBe(true);
   });
 

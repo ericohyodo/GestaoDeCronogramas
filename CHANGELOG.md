@@ -1,5 +1,34 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.21.0 — 21/12/2026
+
+### Mudanças no fluxo da AV
+- **A aba Resumo virou "Finalização Comercial".** Ela continua com a liberação das abas, os alertas
+  justificados e os valores consolidados (investimento e custo por peça), que o Comercial usa na proposta.
+  Ganhou o bloco **Envio da proposta**, e é nela que fica o botão **Finalizar AV e Criar Pré SD**. Vale também
+  na AV de portfólio, onde o botão é **Concluir AV de portfólio**.
+- **A etapa 6 deixou de se chamar "Proposta Enviada"** e passou a ser **"Finalização Comercial"**, na lista de
+  AVs, nos filtros e nos relatórios. Antes, ao liberar o Mapa de Custo, a AV aparecia como "Proposta Enviada"
+  e o app gravava a proposta como enviada naquele dia, mesmo sem ela ter sido enviada.
+- **Data de envio da proposta:** o Comercial da AV (ou o administrador) informa na Finalização Comercial o dia
+  em que enviou a proposta ao cliente. Não aceita data futura. Pode ser corrigida ou apagada enquanto a AV
+  estiver nessa etapa.
+- **Finalizar AV e Criar Pré SD só na Finalização Comercial e com a data informada.** Antes, o botão já
+  funcionava com a AV no Mapa de Custo, sem liberar o Custo e sem justificar os alertas dele. Concluir a AV de
+  portfólio também passa a exigir a data.
+- **A Pré-SD nasce com a data de envio da cotação preenchida**, usando a data de envio da proposta. O
+  Comercial ainda pode corrigi-la na SD. O resto da SD não muda: o Comercial informa a PO, o prazo acordado e a
+  evidência do cliente, e depois abre a SD para a Engenharia.
+
+### Observações
+- As AVs que já estão na etapa 6 só mudam de nome. Elas mantêm a data que o app gravou ao liberar o Mapa de
+  Custo. Confira essa data na Finalização Comercial antes de finalizar.
+- O modo Apresentação (AVs de exemplo e AV vitrine) segue o fluxo novo e informa a data antes de finalizar.
+
+### Técnico
+- Migração 0075: nome da etapa 6 em `etapas_av` (a chave `proposta_enviada` continua a mesma).
+- Canal novo `avs:informar-envio-da-proposta` (caso de uso `InformarEnvioDaProposta`).
+
 ## 0.20.0 — 15/12/2026
 
 ### Correções

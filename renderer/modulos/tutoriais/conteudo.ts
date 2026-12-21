@@ -135,7 +135,7 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Finalizar a AV',
         texto:
-          'Depois do Mapa de Custo, o Comercial usa "Finalizar AV e criar Pré-SD" na aba Resumo. A AV vai para "SD Aberta" e a SD aparece em Gestão SDs.',
+          'Liberado o Mapa de Custo, a AV vai para a Finalização Comercial. O Comercial envia a proposta, informa a data do envio e usa "Finalizar AV e criar Pré-SD" na aba Finalização Comercial. A AV vai para "SD Aberta" e a SD aparece em Gestão SDs.',
       },
     ],
   },
@@ -161,9 +161,9 @@ export const TOPICOS: TopicoDoTutorial[] = [
           'A sequência é a da AV: Comercial (cliente, volume, prazo e desenho da cotação) → Eng. Produto (o desenho confere com o item?) → Eng. Processo (o processo atende?) → PCP (carga em peças e turnos: temos capacidade?) → Custo (os custos de referência valem ou precisam de atualização?). Cada área responde Confere, Com ressalvas ou Não confere; nos dois últimos, a observação é obrigatória.',
       },
       {
-        titulo: 'Resumo e conclusão',
+        titulo: 'Finalização Comercial e conclusão',
         texto:
-          'O Resumo junta as conclusões, os turnos por operação e o custo por peça vigente para a cotação. Depois do Custo, o Comercial usa "Concluir AV de portfólio": não há SD, porque o item já existe.',
+          'A aba Finalização Comercial junta as conclusões, os turnos por operação e o custo por peça vigente para a cotação. Depois do Custo, o Comercial informa a data de envio da proposta e usa "Concluir AV de portfólio": não há SD, porque o item já existe.',
       },
     ],
   },

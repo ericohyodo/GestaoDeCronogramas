@@ -4,6 +4,7 @@ import { AtualizarComercial } from '../../electron/modulos/avs/aplicacao/casos-d
 import { AvancarEtapa } from '../../electron/modulos/avs/aplicacao/casos-de-uso/avancar-etapa';
 import { SalvarContatosAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/contatos-av';
 import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
+import { InformarEnvioDaProposta } from '../../electron/modulos/avs/aplicacao/casos-de-uso/informar-envio-da-proposta';
 import { FinalizarECriarPreSd } from '../../electron/modulos/avs/aplicacao/casos-de-uso/finalizar-e-criar-pre-sd';
 import { GerarAvVitrine } from '../../electron/modulos/avs/aplicacao/casos-de-uso/gerar-av-vitrine';
 import { SalvarSecaoCusto } from '../../electron/modulos/avs/aplicacao/casos-de-uso/salvar-secao-custo';
@@ -72,6 +73,7 @@ describe('GerarAvVitrine', () => {
       new SalvarSecaoPcp(repositorio, new RepositorioSecaoPcpSqlite(db), autorizacao, relogio, ids),
       new SalvarSecaoCusto(repositorio, new RepositorioSecaoCustoSqlite(db), autorizacao, relogio, ids),
       new AvancarEtapa(repositorio, historico, autorizacao, relogio, ids, consulta),
+      new InformarEnvioDaProposta(repositorio, autorizacao, relogio, consulta),
       new FinalizarECriarPreSd(repositorio, historico, autorizacao, { criar: (e) => preSd.executar(e) }, relogio, ids),
       avancarSd,
     );

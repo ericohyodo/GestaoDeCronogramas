@@ -18,7 +18,7 @@ export function HistoricoPanel({
   avId: string;
   /** Muda quando a AV avança: relê o contador de alertas justificados. */
   etapaNumero?: number;
-  /** Leva ao Resumo, onde ficam o motivo, quem e quando. */
+  /** Leva à aba Finalização Comercial, onde ficam o motivo, quem e quando. */
   aoVerAlertas?: () => void;
 }) {
   // Contador de alertas justificados: lê o registro gravado (sem rodar as regras nem consultar o SAFER).
@@ -54,7 +54,7 @@ export function HistoricoPanel({
           onClick={aoVerAlertas}
           className="self-start text-xs font-medium text-primaria underline-offset-2 hover:underline"
         >
-          {alertasJustificados} alerta(s) justificado(s): ver no Resumo
+          {alertasJustificados} alerta(s) justificado(s): ver na Finalização Comercial
         </button>
       )}
       {itens && itens.length === 0 && (

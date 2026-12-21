@@ -43,6 +43,7 @@ import type {
   ListarGruposAv,
 } from '../aplicacao/casos-de-uso/grupos-av';
 import type { FinalizarECriarPreSd } from '../aplicacao/casos-de-uso/finalizar-e-criar-pre-sd';
+import type { InformarEnvioDaProposta } from '../aplicacao/casos-de-uso/informar-envio-da-proposta';
 import type { GerarAvsExemplo } from '../aplicacao/casos-de-uso/gerar-avs-exemplo';
 import type {
   ExcluirTemplateAv,
@@ -162,6 +163,7 @@ export interface CasosDeUsoAvs {
   abrirAnexo: AbrirAnexo;
   gerarExemplos: GerarAvsExemplo;
   finalizarECriarPreSd: Pick<FinalizarECriarPreSd, 'executar'>;
+  informarEnvioDaProposta: Pick<InformarEnvioDaProposta, 'executar'>;
   listarGrupos: ListarGruposAv;
   criarGrupo: Pick<CriarGrupoDeAvs, 'executar'>;
   aplicarAoGrupo: AplicarAoGrupo;
@@ -230,6 +232,11 @@ const esquemaAtualizarEquipe = z.object({
 const esquemaAvancarEtapa = z.object({
   avId: esquemaId,
   comentario: z.string().nullish(),
+});
+
+const esquemaInformarEnvioDaProposta = z.object({
+  avId: esquemaId,
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
 });
 
 const esquemaDeclinar = z.object({
@@ -657,6 +664,9 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.finalizarECriarPreSd, 'tarefas', esquemaId, (avId) =>
     casos.finalizarECriarPreSd.executar(avId),
+  );
+  ipc.registrar(CANAIS.avs.informarEnvioDaProposta, 'tarefas', esquemaInformarEnvioDaProposta, (entrada) =>
+    casos.informarEnvioDaProposta.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.listarTemplates, 'leitura', z.enum(TIPOS_TEMPLATE_AV), (tipo) =>
     casos.listarTemplates.executar(tipo),

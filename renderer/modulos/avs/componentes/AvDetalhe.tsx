@@ -41,7 +41,7 @@ import {
 } from './portfolio/AbasPortfolio';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 
-/** Da Proposta Enviada em diante (e nas AVs encerradas) não há mais o que preencher: abre no Resumo. */
+/** Da Finalização Comercial em diante (e nas AVs encerradas) a AV abre na aba Finalização Comercial. */
 function abreNoResumo(av: AvDetalheDTO): boolean {
   return av.etapaAtual.terminal || av.etapaAtual.chave === 'proposta_enviada' || av.etapaAtual.chave === 'sd_aberta';
 }
@@ -379,7 +379,7 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
                     title={
                       podeLiberar
                         ? undefined
-                        : 'Só a aba da etapa atual pode liberar a próxima etapa (a partir da Proposta Enviada, use o Resumo).'
+                        : 'Só a aba da etapa atual pode liberar a próxima etapa (a partir da Finalização Comercial, use a aba Finalização Comercial).'
                     }
                   >
                     {operando === 'liberar' ? 'Liberando…' : 'Salvar e Liberar Próximo'}

@@ -18,6 +18,7 @@ import { useAvsStore } from '../../store/use-avs-store';
 import { TituloSecao } from '../SecaoAv';
 import { CartaoDoItem } from './comum';
 import { AlertasJustificados } from '../AlertasJustificados';
+import { EnvioDaProposta } from '../EnvioDaProposta';
 
 const PERGUNTA_DA_AREA: Record<AreaChecagemDTO, string> = {
   produto: 'Desenho confere com o item?',
@@ -33,8 +34,8 @@ interface Dados {
 }
 
 /**
- * Resumo da AV de portfólio para a cotação: item, conclusões das áreas, capacidade (turnos) e custo por
- * peça. Na Proposta Enviada, o Comercial conclui a AV (não há SD).
+ * Finalização Comercial da AV de portfólio: item, conclusões das áreas, capacidade (turnos) e custo por
+ * peça. Na etapa Finalização Comercial, o Comercial informa a data de envio e conclui a AV (não há SD).
  */
 export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
   const carregarUm = useAvsStore((estado) => estado.carregarUm);
@@ -63,7 +64,8 @@ export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
   const item = portfolio.item;
   const referencia = portfolio.custos?.referencia ?? item ?? CUSTOS_VAZIOS;
   const vigentes = custosVigentes(referencia, portfolio.custos?.novos ?? CUSTOS_VAZIOS);
-  const podeConcluir = av.etapaAtual.chave === 'proposta_enviada';
+  const naFinalizacao = av.etapaAtual.chave === 'proposta_enviada';
+  const podeConcluir = naFinalizacao && av.propostaEnviada;
 
   const concluir = async () => {
     await clienteDesktop.portfolio.concluirAv({ avId: av.id });
@@ -162,12 +164,16 @@ export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
         </PainelVidro>
       </div>
 
-      {podeConcluir && (
+      <EnvioDaProposta av={av} />
+
+      {naFinalizacao && (
         <PainelVidro className="flex flex-wrap items-center justify-between gap-3 p-5">
           <p className="text-sm text-texto-secundario">
-            As áreas concluíram a checagem. Envie a proposta e encerre a AV de portfólio (não gera SD: o item já existe).
+            {podeConcluir
+              ? 'As áreas concluíram a checagem e a proposta foi enviada. Encerre a AV de portfólio (não gera SD: o item já existe).'
+              : 'Informe a data de envio da proposta para poder concluir a AV de portfólio.'}
           </p>
-          <Botao variante="primario" icone={CheckCircle2} onClick={() => setConfirmando(true)}>
+          <Botao variante="primario" icone={CheckCircle2} disabled={!podeConcluir} onClick={() => setConfirmando(true)}>
             Concluir AV de portfólio
           </Botao>
         </PainelVidro>

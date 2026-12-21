@@ -4,6 +4,7 @@ import { AtualizarComercial } from '../../electron/modulos/avs/aplicacao/casos-d
 import { AvancarEtapa } from '../../electron/modulos/avs/aplicacao/casos-de-uso/avancar-etapa';
 import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
 import { DeclinarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/declinar-av';
+import { InformarEnvioDaProposta } from '../../electron/modulos/avs/aplicacao/casos-de-uso/informar-envio-da-proposta';
 import { FinalizarECriarPreSd } from '../../electron/modulos/avs/aplicacao/casos-de-uso/finalizar-e-criar-pre-sd';
 import { GerarAvsExemplo } from '../../electron/modulos/avs/aplicacao/casos-de-uso/gerar-avs-exemplo';
 import { SalvarSecaoCusto } from '../../electron/modulos/avs/aplicacao/casos-de-uso/salvar-secao-custo';
@@ -165,14 +166,31 @@ describe('Finalizar AV e criar Pré-SD', () => {
     );
     const criada = await new CriarAv(repositorio, relogio, ids, consulta, autorizacao).executar({ descricao: 'X' });
 
-    // Ainda na etapa Comercial: não pode finalizar.
-    await expect(finalizar.executar(criada.id)).rejects.toThrow(/Libere/);
+    const informar = new InformarEnvioDaProposta(repositorio, autorizacao, relogio, consulta);
+    // Ainda na etapa Comercial: não pode finalizar nem informar o envio.
+    await expect(finalizar.executar(criada.id)).rejects.toThrow(/Finalização Comercial/);
+    await expect(informar.executar({ avId: criada.id, data: '2026-09-21' })).rejects.toThrow(/Finalização Comercial/);
 
+    // No Mapa de Custo também não (antes da 0.21.0 podia).
     const av = (await repositorio.obterPorId(criada.id))!;
     av.moverParaEtapa(5);
     await repositorio.salvar(av);
+    await expect(finalizar.executar(criada.id)).rejects.toThrow(/Finalização Comercial/);
+
+    // Na Finalização Comercial, sem a data de envio da proposta, não finaliza.
+    av.moverParaEtapa(6);
+    await repositorio.salvar(av);
+    await expect(finalizar.executar(criada.id)).rejects.toThrow(/data de envio da proposta/);
+    await expect(informar.executar({ avId: criada.id, data: '2099-01-01' })).rejects.toThrow(/futuro/);
+    await expect(informar.executar({ avId: criada.id, data: '2026-02-30' })).rejects.toThrow(/inválida/);
+    expect((await informar.executar({ avId: criada.id, data: '2026-09-21' })).propostaEnviada).toBe(true);
+    const desfeita = await informar.executar({ avId: criada.id, data: null });
+    expect(desfeita).toMatchObject({ propostaEnviada: false, dataProposta: null });
+    const informada = await informar.executar({ avId: criada.id, data: '2026-09-20' });
+    expect(new Date(informada.dataProposta!).getDate()).toBe(20);
 
     const sd = await finalizar.executar(criada.id);
+    expect(sd.dataEnvioCotacao).toBe('2026-09-20');
     expect(sd.numero).toBe(criada.numero.replace('AV', 'SD'));
     expect(sd.numeroProjeto).toBe(criada.numero.replace('AV', 'PRO'));
     expect((await repositorio.obterPorId(criada.id))?.etapaAtual).toBe(7);

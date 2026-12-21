@@ -207,6 +207,7 @@ export const CANAIS = {
     salvarTemplate: 'avs:salvar-template',
     excluirTemplate: 'avs:excluir-template',
     finalizarECriarPreSd: 'avs:finalizar-criar-pre-sd',
+    informarEnvioDaProposta: 'avs:informar-envio-da-proposta',
     listarGrupos: 'avs:listar-grupos',
     criarGrupo: 'avs:criar-grupo',
     relatorio: 'avs:relatorio',

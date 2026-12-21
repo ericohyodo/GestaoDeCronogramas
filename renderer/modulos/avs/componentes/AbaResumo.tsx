@@ -24,6 +24,7 @@ import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAvsStore } from '../store/use-avs-store';
 import { ROTULO_AREA, ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
 import { AlertasJustificados } from './AlertasJustificados';
+import { EnvioDaProposta } from './EnvioDaProposta';
 import { SecaoAv, TituloSecao } from './SecaoAv';
 
 /** Etapa do fluxo que corresponde a cada aba: a aba está "liberada" quando a AV já saiu dessa etapa. */
@@ -46,6 +47,10 @@ interface Dados {
 const somar = (valores: (number | null | undefined)[]) => valores.reduce<number>((total, v) => total + (v ?? 0), 0);
 const somarInvestimentos = (itens: InvestimentoDTO[]) => somar(itens.map((item) => item.valor));
 
+/**
+ * Aba Finalização Comercial (antes "Resumo"): liberação das abas, valores consolidados para a proposta,
+ * data de envio da proposta e "Finalizar AV e Criar Pré SD" (só na etapa 6, com a data informada).
+ */
 export function AbaResumo({ av }: { av: AvDetalheDTO }) {
   const finalizar = useAvsStore((estado) => estado.finalizarECriarPreSd);
   const [dados, setDados] = useState<Dados | null>(null);
@@ -89,7 +94,8 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
   const custoPorPeca =
     custoPorSecao('materia_prima') + custoPorSecao('outros_insumos') + custoPorSecao('embalagem') + custoMaoDeObra;
 
-  const podeFinalizar = etapa.numero >= 5 && etapa.numero <= 7 && !dados.sd;
+  const naFinalizacao = etapa.chave === 'proposta_enviada';
+  const podeFinalizar = naFinalizacao && av.propostaEnviada && !dados.sd;
 
   return (
     <div className="flex flex-col gap-5">
@@ -153,9 +159,11 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
         </div>
       </SecaoAv>
 
+      <EnvioDaProposta av={av} />
+
       <div data-tour="finalizar-av">
       <SecaoAv tom="ambar" className="flex flex-col gap-3 p-5">
-        <TituloSecao>Finalização</TituloSecao>
+        <TituloSecao>Finalizar AV</TituloSecao>
         {dados.sd ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm">
@@ -170,10 +178,12 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-texto-secundario">
               {podeFinalizar
-                ? 'Encerra a análise e abre uma Pré-SD com o mesmo número desta AV.'
+                ? 'Encerra a análise e abre uma Pré-SD com o mesmo número desta AV, já com a data de envio da proposta.'
                 : etapa.terminal
                   ? 'Esta AV já foi encerrada.'
-                  : 'Libere Comercial, Eng. Produto, Eng. Processo e PCP para poder finalizar a AV.'}
+                  : naFinalizacao
+                    ? 'Informe a data de envio da proposta para poder finalizar a AV.'
+                    : 'Libere todas as abas, até o Mapa de Custo, para poder finalizar a AV.'}
             </p>
             <Botao variante="primario" icone={FileCheck2} disabled={!podeFinalizar} onClick={() => setConfirmando(true)}>
               Finalizar AV e Criar Pré SD

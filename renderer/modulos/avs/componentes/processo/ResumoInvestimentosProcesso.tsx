@@ -34,7 +34,7 @@ export function ResumoInvestimentosProcesso({
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <TituloSecao>Resumo de investimentos da AV</TituloSecao>
-        <Ajuda texto="Soma dos investimentos lançados nas operações de todas as peças, por categoria e por quem paga. É o que entra no Resumo da AV e nos relatórios." />
+        <Ajuda texto="Soma dos investimentos lançados nas operações de todas as peças, por categoria e por quem paga. É o que entra na Finalização Comercial da AV e nos relatórios." />
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[30rem] text-sm">
@@ -71,7 +71,7 @@ export function ResumoInvestimentosProcesso({
       {anteriores.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-alerta/40 bg-alerta/8 p-3">
           <p className="text-xs text-texto">
-            Esta AV tem investimentos no formato anterior (por categoria, sem operação). Eles continuam somando no Resumo
+            Esta AV tem investimentos no formato anterior (por categoria, sem operação). Eles continuam somando na Finalização Comercial
             até serem descartados. Lance os valores nas operações e depois descarte esta lista.
           </p>
           <ul className="text-xs text-texto-secundario">

@@ -164,6 +164,7 @@ const api: ApiDesktop = {
     salvarTemplate: (entrada) => invocar(CANAIS.avs.salvarTemplate, entrada),
     excluirTemplate: (id) => invocar(CANAIS.avs.excluirTemplate, id),
     finalizarECriarPreSd: (avId) => invocar(CANAIS.avs.finalizarECriarPreSd, avId),
+    informarEnvioDaProposta: (entrada) => invocar(CANAIS.avs.informarEnvioDaProposta, entrada),
     listarGrupos: () => invocar(CANAIS.avs.listarGrupos),
     criarGrupo: (entrada) => invocar(CANAIS.avs.criarGrupo, entrada),
     relatorio: () => invocar(CANAIS.avs.relatorio),

@@ -26,7 +26,8 @@ export interface RepositorioEquipePadrao {
 
 /** Fornecida pelo módulo `sds`: cria a SD de uma AV sem expor o domínio de SDs. */
 export interface CriadorDePreSd {
-  criar(entrada: { avId: string; avNumero: string; usuarioId: string | null }): Promise<SdDTO>;
+  /** `dataEnvioCotacao` (AAAA-MM-DD): a data de envio da proposta informada na Finalização Comercial. */
+  criar(entrada: { avId: string; avNumero: string; usuarioId: string | null; dataEnvioCotacao?: string | null }): Promise<SdDTO>;
 }
 
 /** Abre uma pasta (rede/local) no explorador de arquivos, ou uma URL no navegador padrão. */

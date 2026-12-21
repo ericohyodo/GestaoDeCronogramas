@@ -45,6 +45,7 @@ interface EstadoAvs {
   gerarExemplos(): Promise<{ criadas: number; jaExistiam: boolean }>;
   /** Finaliza a AV e cria a Pré-SD; a AV (etapa) é recarregada. */
   finalizarECriarPreSd(avId: string): Promise<SdDTO>;
+  informarEnvioDaProposta(avId: string, data: string | null): Promise<AvDetalheDTO>;
   carregarGrupos(): Promise<GrupoAvDTO[]>;
   /** Cria o grupo com N AVs novas e recarrega a lista. */
   criarGrupo(entrada: CriarGrupoAvEntrada): Promise<GrupoAvDTO>;
@@ -150,6 +151,10 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
       const sd = await clienteDesktop.avs.finalizarECriarPreSd(avId);
       aplicar(await clienteDesktop.avs.obter(avId));
       return sd;
+    },
+
+    async informarEnvioDaProposta(avId, data) {
+      return aplicar(await clienteDesktop.avs.informarEnvioDaProposta({ avId, data }));
     },
 
     async carregarGrupos() {

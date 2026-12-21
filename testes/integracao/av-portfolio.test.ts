@@ -171,7 +171,7 @@ describe('AV de Item de Portfólio', () => {
     );
     expect((await new ObterPortfolioDaAv(deps).executar(av.id)).item?.codigo).toBe('TB-4410');
 
-    // Comercial → Produto → Processo → PCP → Custo → Proposta Enviada.
+    // Comercial → Produto → Processo → PCP → Custo → Finalização Comercial.
     let atual = av;
     for (let i = 0; i < 5; i++) atual = await avancar.executar({ avId: av.id });
     expect(atual.etapaAtual.chave).toBe('proposta_enviada');
@@ -186,6 +186,11 @@ describe('AV de Item de Portfólio', () => {
     );
     await expect(sd.executar(av.id)).rejects.toThrow(/não gera SD/);
 
+    await expect(concluir.executar({ avId: av.id })).rejects.toThrow(/data de envio da proposta/);
+    const repositorioAvs = new RepositorioAvsSqlite(db);
+    const naFinalizacao = (await repositorioAvs.obterPorId(av.id))!;
+    naFinalizacao.informarEnvioDaProposta(relogio.agora());
+    await repositorioAvs.salvar(naFinalizacao);
     const concluida = await concluir.executar({ avId: av.id });
     expect(concluida.etapaAtual).toMatchObject({ chave: 'portfolio_concluida', terminal: true });
   });

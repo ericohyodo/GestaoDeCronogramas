@@ -22,7 +22,7 @@ interface Props {
 }
 
 /**
- * Bloco "Alertas justificados" do Resumo: o que seguiu com alerta de atenção, com o motivo, quem e quando.
+ * Bloco "Alertas justificados" da Finalização Comercial: o que seguiu com alerta de atenção, com o motivo, quem e quando.
  * Lê o registro gravado (vale como histórico mesmo que o alerta não apareça mais); some quando não há nenhum.
  */
 export function AlertasJustificados({ avId, etapaNumero }: Props) {
