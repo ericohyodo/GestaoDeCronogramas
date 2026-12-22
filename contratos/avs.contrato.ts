@@ -200,6 +200,49 @@ export interface DeclinarAvEntrada {
   comentario?: string | null;
 }
 
+/** Exclui a AV sem apagar dados: vai para a aba "Excluídas". Justificativa de 10 a 500 caracteres. */
+export interface ExcluirAvEntrada {
+  avId: string;
+  justificativa: string;
+}
+
+/** Só o administrador: devolve a AV para a etapa em que ela estava. */
+export interface RestaurarAvEntrada {
+  avId: string;
+  justificativa: string;
+}
+
+export interface ExclusaoAvDTO {
+  avId: string;
+  justificativa: string;
+  /** Nome da etapa em que a AV estava ao ser excluída. */
+  etapaOrigem: string;
+  excluidaPorNome: string | null;
+  excluidaEm: string;
+}
+
+/** Cenário de preço: preço = custo por peça × (1 + markup / 100). */
+export interface CenarioMarkupDTO {
+  id: string;
+  nome: string;
+  /** Percentual sobre o custo (30 = 30%). */
+  markup: number;
+  /** Adotado na proposta; no máximo um por AV. */
+  escolhido: boolean;
+}
+
+/** Só o Comercial da AV e o administrador recebem estes dados. */
+export interface CenariosMarkupDTO {
+  cenarios: CenarioMarkupDTO[];
+  versao: number;
+}
+
+export interface SalvarCenariosMarkupEntrada {
+  avId: string;
+  versaoEsperada?: number | null;
+  cenarios: Omit<CenarioMarkupDTO, 'id'>[];
+}
+
 export interface HistoricoAvItemDTO {
   id: string;
   etapaDe: EtapaAvDTO | null;
@@ -219,6 +262,7 @@ export interface DashboardAvDTO {
   emAndamento: number;
   concluidas: number;
   declinadas: number;
+  excluidas: number;
   porEtapa: ContagemPorEtapaDTO[];
   /** IDs das AVs em andamento por situação do prazo da área atual (o histórico fica fora). */
   prazosDasAreas: { noPrazo: string[]; vencendo: string[]; atrasadas: string[] };
@@ -989,7 +1033,7 @@ export interface AtualizarSecaoPcpEntrada {
 
 // --- Relatório das AVs (também é a base do que a IA enxerga sobre as AVs) ---
 
-export type SituacaoAvDTO = 'em_andamento' | 'concluida' | 'declinada';
+export type SituacaoAvDTO = 'em_andamento' | 'concluida' | 'declinada' | 'excluida';
 
 /** Dias úteis que cada área da AV tem para preencher a sua aba (1 a 30). */
 /** Onde o app cria a pasta de cada AV nova (administrador define em Configurações). */

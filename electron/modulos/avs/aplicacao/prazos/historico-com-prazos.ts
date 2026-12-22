@@ -1,6 +1,7 @@
 import { diaLocal, somarDiasUteis } from '../../../../nucleo/dominio/calendario';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { ItemHistoricoAv, RepositorioHistoricoAv } from '../../dominio/historico-av';
+import { ETAPA_EXCLUIDA } from '../../dominio/exclusao-av';
 import {
   AREA_DA_ETAPA_COM_PRAZO,
   type RepositorioConfigPrazos,
@@ -37,7 +38,9 @@ export class HistoricoComPrazos implements RepositorioHistoricoAv {
     const area = AREA_DA_ETAPA_COM_PRAZO[item.etapaPara];
     if (!area) return;
     const diasUteis = (await this.config.obter())[area];
-    await this.prazos.abrir({
+    // AV restaurada: o prazo da etapa foi encerrado na exclusão, então recomeça a contar de hoje.
+    const gravar = item.etapaDe === ETAPA_EXCLUIDA ? 'reabrir' : 'abrir';
+    await this.prazos[gravar]({
       id: this.ids.gerar(),
       avId: item.avId,
       etapa: item.etapaPara,

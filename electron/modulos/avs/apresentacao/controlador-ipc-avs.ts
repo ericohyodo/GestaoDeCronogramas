@@ -35,6 +35,8 @@ import type { AvancarEtapa } from '../aplicacao/casos-de-uso/avancar-etapa';
 import type { ObterContatosAv, SalvarContatosAv } from '../aplicacao/casos-de-uso/contatos-av';
 import type { CriarAv } from '../aplicacao/casos-de-uso/criar-av';
 import type { DeclinarAv } from '../aplicacao/casos-de-uso/declinar-av';
+import type { ExcluirAv, ListarExclusoesAv, RestaurarAv } from '../aplicacao/casos-de-uso/excluir-av';
+import type { ObterCenariosMarkup, SalvarCenariosMarkup } from '../aplicacao/casos-de-uso/cenarios-markup';
 import type { AbrirAnexo } from '../aplicacao/casos-de-uso/abrir-anexo';
 import type { ExcluirAnexo } from '../aplicacao/casos-de-uso/excluir-anexo';
 import type {
@@ -132,6 +134,11 @@ export interface CasosDeUsoAvs {
   anexarDocumentosDoCliente: AnexarDocumentosDoCliente;
   avancarEtapa: Pick<AvancarEtapa, 'executar'>;
   declinar: DeclinarAv;
+  excluir: Pick<ExcluirAv, 'executar'>;
+  restaurar: Pick<RestaurarAv, 'executar'>;
+  listarExclusoes: Pick<ListarExclusoesAv, 'executar'>;
+  obterCenariosMarkup: Pick<ObterCenariosMarkup, 'executar'>;
+  salvarCenariosMarkup: Pick<SalvarCenariosMarkup, 'executar'>;
   listarHistorico: ListarHistoricoAv;
   obterCatalogoCusto: ObterCatalogoCusto;
   obterSecaoCusto: ObterSecaoCusto;
@@ -244,6 +251,17 @@ const esquemaDeclinar = z.object({
   etapa: z.enum(ETAPAS_DE_DECLINIO),
   motivo: z.string(),
   comentario: z.string().nullish(),
+});
+
+/** Excluir e restaurar: o tamanho da justificativa é conferido no domínio, com mensagem própria. */
+const esquemaJustificada = z.object({ avId: esquemaId, justificativa: z.string().max(2000) });
+
+const esquemaCenariosMarkup = z.object({
+  avId: esquemaId,
+  versaoEsperada: z.number().int().nullish(),
+  cenarios: z
+    .array(z.object({ nome: z.string().max(200), markup: z.number(), escolhido: z.boolean() }))
+    .max(50),
 });
 
 const esquemaItemMaterial = z.object({
@@ -540,6 +558,15 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.declinar, 'tarefas', esquemaDeclinar, (entrada) =>
     casos.declinar.executar(entrada),
+  );
+  ipc.registrar(CANAIS.avs.excluir, 'tarefas', esquemaJustificada, (entrada) => casos.excluir.executar(entrada));
+  ipc.registrar(CANAIS.avs.restaurar, 'tarefas', esquemaJustificada, (entrada) => casos.restaurar.executar(entrada));
+  ipc.registrar(CANAIS.avs.listarExclusoes, 'leitura', esquemaSemEntrada, () => casos.listarExclusoes.executar());
+  ipc.registrar(CANAIS.avs.obterCenariosMarkup, 'leitura', esquemaId, (avId) =>
+    casos.obterCenariosMarkup.executar(avId),
+  );
+  ipc.registrar(CANAIS.avs.salvarCenariosMarkup, 'tarefas', esquemaCenariosMarkup, (entrada) =>
+    casos.salvarCenariosMarkup.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.listarHistorico, 'leitura', esquemaId, (avId) =>
     casos.listarHistorico.executar(avId),

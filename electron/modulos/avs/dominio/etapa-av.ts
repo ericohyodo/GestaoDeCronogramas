@@ -26,6 +26,8 @@ export const ETAPAS_AV: readonly DefinicaoEtapaAv[] = [
   { numero: 10, chave: 'declinada_empresa', nome: 'Declinada Internamente', area: null, terminal: true },
   // Só a AV de Item de Portfólio: termina na proposta, sem SD (migração 0050).
   { numero: 11, chave: 'portfolio_concluida', nome: 'Concluída (portfólio)', area: null, terminal: true },
+  // Excluída com justificativa (migração 0076): não apaga dados; o administrador pode restaurar.
+  { numero: 12, chave: 'excluida', nome: 'Excluída', area: null, terminal: true },
 ];
 
 export const ETAPA_INICIAL = 1;

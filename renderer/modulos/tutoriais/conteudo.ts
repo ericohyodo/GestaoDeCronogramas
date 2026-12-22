@@ -123,6 +123,16 @@ export const TOPICOS: TopicoDoTutorial[] = [
           'Na aba PCP, os blocos Layout da fábrica, Custos logísticos e Observações precisam de conteúdo ou da caixa "Sem alterações significativas", que só pode ser marcada com o bloco vazio.',
       },
       {
+        titulo: 'Cenários de markup',
+        texto:
+          'Na aba Finalização Comercial, o Comercial simula o preço: custo por peça × (1 + markup). A tela mostra também a margem sobre o preço, que é menor que o markup (30% de markup = 23,08% de margem). Marque o cenário escolhido e salve. Só o Comercial e o administrador veem este bloco.',
+      },
+      {
+        titulo: 'Excluir ou declinar',
+        texto:
+          'Decline a AV que foi analisada e é inviável. Exclua (lixeira na lista) a que não deveria estar ali, como uma AV duplicada, sempre com justificativa. Nada é apagado: ela vai para a aba "Excluídas" e o administrador pode restaurá-la.',
+      },
+      {
         titulo: 'Itens que não se aplicam',
         texto:
           'Em "Dados de Entrada Técnica" (Eng. Produto), marque N/A no item que foi visto mas não se aplica. Item marcado como Disponível pede o link ou a pasta da evidência.',

@@ -17,6 +17,8 @@ import { AvancarEtapa } from './aplicacao/casos-de-uso/avancar-etapa';
 import { CriarAv } from './aplicacao/casos-de-uso/criar-av';
 import { ObterContatosAv, SalvarContatosAv } from './aplicacao/casos-de-uso/contatos-av';
 import { DeclinarAv } from './aplicacao/casos-de-uso/declinar-av';
+import { ExcluirAv, ListarExclusoesAv, RestaurarAv } from './aplicacao/casos-de-uso/excluir-av';
+import { ObterCenariosMarkup, SalvarCenariosMarkup } from './aplicacao/casos-de-uso/cenarios-markup';
 import { AbrirAnexo } from './aplicacao/casos-de-uso/abrir-anexo';
 import {
   AbrirDesenhoPortfolio,
@@ -129,6 +131,8 @@ import { ArmazenamentoDeArquivosFs } from './infraestrutura/armazenamento-de-arq
 import { RepositorioAnexosSqlite } from './infraestrutura/repositorio-anexos-sqlite';
 import { RepositorioAvsSqlite } from './infraestrutura/repositorio-avs-sqlite';
 import { RepositorioCatalogoCustoSqlite } from './infraestrutura/repositorio-catalogo-custo-sqlite';
+import { RepositorioCenariosMarkupSqlite } from './infraestrutura/repositorio-cenarios-markup-sqlite';
+import { RepositorioExclusoesAvSqlite } from './infraestrutura/repositorio-exclusoes-av-sqlite';
 import { RepositorioContatosAvSqlite } from './infraestrutura/repositorio-contatos-av-sqlite';
 import { RepositorioGruposAvSqlite } from './infraestrutura/repositorio-grupos-av-sqlite';
 import { RepositorioHistoricoAvSqlite } from './infraestrutura/repositorio-historico-av-sqlite';
@@ -409,6 +413,24 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     versoes,
     notificador,
   );
+  const depsExclusao = {
+    avs: repositorio,
+    exclusoes: new RepositorioExclusoesAvSqlite(deps.db),
+    historico: repositorioHistorico,
+    autorizacao,
+    relogio: deps.relogio,
+    geradorDeId: deps.geradorDeId,
+    usuarios: deps.consultaDeUsuarios,
+    versoes,
+    notificador,
+  };
+  const depsCenarios = {
+    avs: repositorio,
+    cenarios: new RepositorioCenariosMarkupSqlite(deps.db),
+    autorizacao,
+    geradorDeId: deps.geradorDeId,
+    versoes,
+  };
   const relatorio = new ObterRelatorioAvs(
     repositorio,
     repositorioHistorico,
@@ -521,6 +543,11 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     listarAlertasJustificados: new ListarAlertasJustificados(repositorio, repositorioVerificacoes, deps.consultaDeUsuarios),
     justificarAlertas: new JustificarAlertas(repositorio, verificarAv, repositorioVerificacoes, autorizacao, deps.relogio),
     declinar: declinarAv,
+    excluir: transacional(new ExcluirAv(depsExclusao), transacao),
+    restaurar: transacional(new RestaurarAv(depsExclusao), transacao),
+    listarExclusoes: new ListarExclusoesAv(depsExclusao),
+    obterCenariosMarkup: new ObterCenariosMarkup(depsCenarios),
+    salvarCenariosMarkup: transacional(new SalvarCenariosMarkup(depsCenarios), transacao),
     listarHistorico: new ListarHistoricoAv(repositorioHistorico, deps.consultaDeUsuarios),
     obterCatalogoCusto: new ObterCatalogoCusto(repositorioCatalogoCusto),
     obterSecaoCusto: new ObterSecaoCusto(repositorioSecaoCusto, versoes),

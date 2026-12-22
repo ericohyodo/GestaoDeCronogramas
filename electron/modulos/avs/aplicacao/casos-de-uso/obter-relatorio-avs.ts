@@ -53,7 +53,9 @@ export class ObterRelatorioAvs implements CasoDeUso<void, LinhaRelatorioAvDTO[]>
       const situacao: SituacaoAvDTO = etapa.terminal
         ? etapa.chave === 'projeto_criado'
           ? 'concluida'
-          : 'declinada'
+          : etapa.chave === 'excluida'
+            ? 'excluida'
+            : 'declinada'
         : 'em_andamento';
 
       const [movimentos, dadosProduto, dadosProcesso, dadosCusto] = await Promise.all([

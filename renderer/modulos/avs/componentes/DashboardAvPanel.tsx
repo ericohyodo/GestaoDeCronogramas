@@ -32,11 +32,12 @@ export function DashboardAvPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={clsx('grid grid-cols-2 gap-3', !compacto && 'sm:grid-cols-4')}>
+      <div className={clsx('grid grid-cols-2 gap-3', !compacto && 'sm:grid-cols-5')}>
         <Indicador rotulo="Total" valor={dashboard.total} compacto={compacto} />
         <Indicador rotulo="Em andamento" valor={dashboard.emAndamento} compacto={compacto} />
         <Indicador rotulo="Concluídas" valor={dashboard.concluidas} compacto={compacto} />
         <Indicador rotulo="Declinadas" valor={dashboard.declinadas} compacto={compacto} />
+        <Indicador rotulo="Excluídas" valor={dashboard.excluidas} compacto={compacto} />
       </div>
       <PainelVidro className={clsx('flex flex-col gap-3', compacto ? 'p-4' : 'p-5')}>
         <TituloSecao>Prazos das áreas</TituloSecao>

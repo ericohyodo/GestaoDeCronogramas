@@ -1,5 +1,6 @@
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
 import type { ConsultaDeSimilaridade } from '../aplicacao/portas';
+import { ETAPA_EXCLUIDA } from '../dominio/exclusao-av';
 import type { PerfilDeSimilaridade } from '../dominio/similaridade';
 import { lerItensSimilares } from './repositorio-secao-produto-sqlite';
 
@@ -20,7 +21,7 @@ interface LinhaPerfil {
   etapa_atual: number;
 }
 
-/** Lê os perfis de similaridade de todas as AVs num único SELECT (AV + seção da Eng. Produto). */
+/** Lê os perfis de similaridade das AVs (menos as excluídas) num único SELECT (AV + seção da Eng. Produto). */
 export class ConsultaDeSimilaridadeSqlite implements ConsultaDeSimilaridade {
   private readonly sql;
 
@@ -30,6 +31,7 @@ export class ConsultaDeSimilaridadeSqlite implements ConsultaDeSimilaridade {
              av.item_portfolio_id, av.etapa_atual,
              p.material_principal, p.processo_principal, p.escopo_tecnico, p.itens_similares
       FROM av LEFT JOIN av_secao_produto p ON p.av_id = av.id
+      WHERE av.etapa_atual <> ${ETAPA_EXCLUIDA}
     `);
   }
 

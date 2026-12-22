@@ -18,6 +18,7 @@ import { useAvsStore } from '../../store/use-avs-store';
 import { TituloSecao } from '../SecaoAv';
 import { CartaoDoItem } from './comum';
 import { AlertasJustificados } from '../AlertasJustificados';
+import { CenariosDeMarkup } from '../CenariosDeMarkup';
 import { EnvioDaProposta } from '../EnvioDaProposta';
 
 const PERGUNTA_DA_AREA: Record<AreaChecagemDTO, string> = {
@@ -163,6 +164,8 @@ export function AbaResumoPortfolio({ av }: { av: AvDetalheDTO }) {
           </dl>
         </PainelVidro>
       </div>
+
+      <CenariosDeMarkup av={av} custoPorPeca={custoPorPeca(vigentes)} />
 
       <EnvioDaProposta av={av} />
 

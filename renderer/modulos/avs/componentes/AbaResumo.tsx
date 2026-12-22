@@ -24,6 +24,7 @@ import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAvsStore } from '../store/use-avs-store';
 import { ROTULO_AREA, ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
 import { AlertasJustificados } from './AlertasJustificados';
+import { CenariosDeMarkup } from './CenariosDeMarkup';
 import { EnvioDaProposta } from './EnvioDaProposta';
 import { SecaoAv, TituloSecao } from './SecaoAv';
 
@@ -158,6 +159,8 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
           </Bloco>
         </div>
       </SecaoAv>
+
+      <CenariosDeMarkup av={av} custoPorPeca={custoPorPeca} />
 
       <EnvioDaProposta av={av} />
 

@@ -1,5 +1,27 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.22.0 — 22/12/2026
+
+### Novidades
+- **Finalização Comercial → Cenários de markup:** até 10 cenários por AV, cada um com nome e percentual. O app
+  mostra preço por peça, lucro bruto, margem equivalente sobre o preço e faturamento anual (pelo volume da AV).
+  - Preço = custo por peça × (1 + markup). Investimentos não entram na conta.
+  - Os cenários ficam gravados na AV e um deles pode ser marcado como o escolhido para a proposta.
+  - **Só o Comercial da AV e o administrador veem** os cenários. Eles não vão para os relatórios nem para a IA.
+  - O preço acompanha o custo salvo: se o Mapa de Custo mudar, os preços mudam junto.
+  - Vale também na AV de portfólio, sobre o custo vigente para a cotação.
+- **Excluir AV, com justificativa:** botão na lista de AVs (e na de portfólio), para o Comercial ou o
+  administrador. Nenhum dado é apagado: a AV vai para a aba nova **Excluídas**, que mostra a justificativa, quem
+  excluiu, quando e em que etapa ela estava. Para AV inviável, continue usando **Declinar AV**.
+  - AV com SD aberta, projeto criado ou portfólio concluído não pode ser excluída.
+  - **Só o administrador restaura**, também com justificativa. A AV volta para a etapa em que estava e o prazo
+    da área recomeça a contar do dia da restauração.
+  - As excluídas contam à parte no painel e nos relatórios. Diferente das declinadas, elas não servem de
+    referência para AVs similares nem aparecem em "Copiar de item existente".
+
+### Técnico
+- Migração 0076: etapa 12 "Excluída" e tabelas `av_exclusoes` e `av_cenarios_markup`.
+
 ## 0.21.0 — 21/12/2026
 
 ### Mudanças no fluxo da AV

@@ -300,6 +300,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
               </>
             ) : etapa.chave === 'portfolio_concluida' ? (
               'AV de portfólio concluída: a checagem foi encerrada na proposta.'
+            ) : etapa.chave === 'excluida' ? (
+              'Esta AV foi excluída. A justificativa está no histórico de etapas; só o administrador pode restaurá-la, na aba Excluídas da lista.'
             ) : (
               'Esta AV foi declinada e não pode mais avançar.'
             )}

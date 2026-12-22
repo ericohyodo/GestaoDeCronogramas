@@ -12,6 +12,9 @@ import type {
   CriarAvEntrada,
   DashboardAvDTO,
   DeclinarAvEntrada,
+  ExcluirAvEntrada,
+  ExclusaoAvDTO,
+  RestaurarAvEntrada,
   CandidatoDaEquipeDTO,
   JustificarAlertasEntrada,
   VerificacaoAvDTO,
@@ -27,6 +30,8 @@ interface EstadoAvs {
   membros: CandidatoDaEquipeDTO[];
   grupos: GrupoAvDTO[];
   dashboard: DashboardAvDTO | null;
+  /** Justificativa, autor e data de cada AV excluída. */
+  exclusoes: ExclusaoAvDTO[];
   carregando: boolean;
   erro: string | null;
   carregar(): Promise<void>;
@@ -41,6 +46,11 @@ interface EstadoAvs {
   verificar(entrada: VerificarAvEntrada): Promise<VerificacaoAvDTO>;
   justificarAlertas(entrada: JustificarAlertasEntrada): Promise<VerificacaoAvDTO>;
   declinar(entrada: DeclinarAvEntrada): Promise<AvDetalheDTO>;
+  carregarExclusoes(): Promise<void>;
+  /** Exclui com justificativa (não apaga dados); atualiza a lista, as exclusões e o painel. */
+  excluir(entrada: ExcluirAvEntrada): Promise<AvDetalheDTO>;
+  /** Devolve a AV excluída à etapa de origem (administrador). */
+  restaurar(entrada: RestaurarAvEntrada): Promise<AvDetalheDTO>;
   /** Cria as AVs de exemplo (administrador) e recarrega a lista; devolve quantas foram criadas. */
   gerarExemplos(): Promise<{ criadas: number; jaExistiam: boolean }>;
   /** Finaliza a AV e cria a Pré-SD; a AV (etapa) é recarregada. */
@@ -68,6 +78,21 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     return av;
   };
 
+  /** A AV já mudou no banco: uma falha ao reler o painel não pode parecer falha da exclusão. */
+  const aposExclusao = async (av: AvDetalheDTO): Promise<AvDetalheDTO> => {
+    aplicar(av);
+    try {
+      const [exclusoes, dashboard] = await Promise.all([
+        clienteDesktop.avs.listarExclusoes(),
+        clienteDesktop.avs.obterDashboard(),
+      ]);
+      set({ exclusoes, dashboard });
+    } catch (erro) {
+      set({ erro: mensagemDeErro(erro) });
+    }
+    return av;
+  };
+
   /** Depois de mexer nos grupos, a lista e o cache de detalhes precisam refletir quem está em qual grupo. */
   const sincronizarGrupos = (grupos: GrupoAvDTO[]) => {
     const grupoDaAv = new Map<string, { id: string; nome: string }>();
@@ -87,6 +112,7 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     membros: [],
     grupos: [],
     dashboard: null,
+    exclusoes: [],
     carregando: false,
     erro: null,
 
@@ -139,6 +165,22 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
 
     async declinar(entrada) {
       return aplicar(await clienteDesktop.avs.declinar(entrada));
+    },
+
+    async carregarExclusoes() {
+      try {
+        set({ exclusoes: await clienteDesktop.avs.listarExclusoes() });
+      } catch (erro) {
+        set({ erro: mensagemDeErro(erro) });
+      }
+    },
+
+    async excluir(entrada) {
+      return aposExclusao(await clienteDesktop.avs.excluir(entrada));
+    },
+
+    async restaurar(entrada) {
+      return aposExclusao(await clienteDesktop.avs.restaurar(entrada));
     },
 
     async gerarExemplos() {

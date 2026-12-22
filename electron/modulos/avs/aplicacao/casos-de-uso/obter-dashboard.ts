@@ -28,12 +28,14 @@ export class ObterDashboard implements CasoDeUso<void, DashboardAvDTO> {
     const contagemPorEtapa = new Map<number, number>();
     let concluidas = 0;
     let declinadas = 0;
+    let excluidas = 0;
 
     for (const av of avs) {
       contagemPorEtapa.set(av.etapaAtual, (contagemPorEtapa.get(av.etapaAtual) ?? 0) + 1);
       const etapa = obterEtapaAv(av.etapaAtual);
       if (etapa.chave === 'projeto_criado') concluidas += 1;
       else if (ETAPAS_DE_DECLINIO.has(etapa.chave)) declinadas += 1;
+      else if (etapa.chave === 'excluida') excluidas += 1;
     }
 
     // AV em andamento → etapa atual; só conta o prazo da etapa em que a AV está.
@@ -53,9 +55,10 @@ export class ObterDashboard implements CasoDeUso<void, DashboardAvDTO> {
     return {
       prazosDasAreas,
       total: avs.length,
-      emAndamento: avs.length - concluidas - declinadas,
+      emAndamento: avs.length - concluidas - declinadas - excluidas,
       concluidas,
       declinadas,
+      excluidas,
       // A etapa "Concluída (portfólio)" é do módulo de portfólio: fora do painel das AVs.
       porEtapa: ETAPAS_AV.filter((etapa) => etapa.chave !== 'portfolio_concluida').map((etapa) => ({
         etapa,

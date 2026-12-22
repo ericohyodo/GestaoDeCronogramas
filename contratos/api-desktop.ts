@@ -62,6 +62,11 @@ import type {
   AtualizarSecaoProdutoEntrada,
   AvDetalheDTO,
   InformarEnvioDaPropostaEntrada,
+  CenariosMarkupDTO,
+  ExcluirAvEntrada,
+  ExclusaoAvDTO,
+  RestaurarAvEntrada,
+  SalvarCenariosMarkupEntrada,
   AvResumoDTO,
   AvancarEtapaEntrada,
   CatalogoCustoDTO,
@@ -324,6 +329,14 @@ export interface ApiDesktop {
     anexarDocumentosDoCliente(entrada: AnexarDocumentosEntrada): Promise<Resultado<DocumentoDoClienteDTO[]>>;
     avancarEtapa(entrada: AvancarEtapaEntrada): Promise<Resultado<AvDetalheDTO>>;
     declinar(entrada: DeclinarAvEntrada): Promise<Resultado<AvDetalheDTO>>;
+    /** Exclui com justificativa, sem apagar dados (Comercial ou administrador). */
+    excluir(entrada: ExcluirAvEntrada): Promise<Resultado<AvDetalheDTO>>;
+    /** Devolve a AV excluída para a etapa de origem (só administrador). */
+    restaurar(entrada: RestaurarAvEntrada): Promise<Resultado<AvDetalheDTO>>;
+    listarExclusoes(): Promise<Resultado<ExclusaoAvDTO[]>>;
+    /** Cenários de markup: leitura e gravação só para o Comercial da AV ou administrador. */
+    obterCenariosMarkup(avId: string): Promise<Resultado<CenariosMarkupDTO>>;
+    salvarCenariosMarkup(entrada: SalvarCenariosMarkupEntrada): Promise<Resultado<CenariosMarkupDTO>>;
     listarHistorico(avId: string): Promise<Resultado<HistoricoAvItemDTO[]>>;
     obterCatalogoCusto(): Promise<Resultado<CatalogoCustoDTO>>;
     obterSecaoCusto(avId: string): Promise<Resultado<SecaoCustoDTO>>;

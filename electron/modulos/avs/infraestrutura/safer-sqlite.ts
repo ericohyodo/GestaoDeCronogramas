@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { ETAPA_EXCLUIDA } from '../dominio/exclusao-av';
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
 import type {
   BuscaDeItensSimilaresNasAvs,
@@ -92,7 +93,7 @@ export class BuscaDeItensSimilaresNasAvsSqlite implements BuscaDeItensSimilaresN
         FROM av a
         JOIN (SELECT DISTINCT av_id, bloco FROM av_operacoes) o ON o.av_id = a.id
         LEFT JOIN av_secao_processo s ON s.av_id = a.id
-        WHERE a.id <> @ignorar
+        WHERE a.id <> @ignorar AND a.etapa_atual <> ${ETAPA_EXCLUIDA}
           AND (
             (o.bloco = 'raiz' AND (a.codigo LIKE @termo ESCAPE '!' OR a.desenho_cliente_ref LIKE @termo ESCAPE '!'
                                    OR a.numero LIKE @termo ESCAPE '!'))
@@ -106,7 +107,7 @@ export class BuscaDeItensSimilaresNasAvsSqlite implements BuscaDeItensSimilaresN
         FROM av a
         JOIN (SELECT DISTINCT av_id, bloco FROM av_operacoes) o ON o.av_id = a.id
         LEFT JOIN av_secao_processo s ON s.av_id = a.id
-        WHERE a.id <> @ignorar
+        WHERE a.id <> @ignorar AND a.etapa_atual <> ${ETAPA_EXCLUIDA}
         ORDER BY s.atualizado_em DESC
         LIMIT @limite
       `),
