@@ -55,7 +55,7 @@ const ehSecaoVerificada = (aba: AbaAv): aba is SecaoVerificadaDTO =>
 
 /** Quem chama isto precisa montar com `key={av.id}`, pra reiniciar a aba selecionada e os
  * formulários ao trocar de AV (ver `pagina-detalhe-av.tsx`). */
-export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
+export function AvDetalhe({ av, abaInicial = null }: { av: AvDetalheDTO; abaInicial?: AbaAv | null }) {
   const avancarEtapa = useAvsStore((estado) => estado.avancarEtapa);
   const carregarGrupos = useAvsStore((estado) => estado.carregarGrupos);
   const aplicarAoGrupo = useAvsStore((estado) => estado.aplicarAoGrupo);
@@ -70,8 +70,8 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const router = useRouter();
   const [declinando, setDeclinando] = useState(false);
   const [confirmandoMensagem, setConfirmandoMensagem] = useState(false);
-  const [abaAtiva, setAbaAtiva] = useState<AbaAv>(() =>
-    abreNoResumo(av) ? 'resumo' : (av.etapaAtual.area ?? 'resumo'),
+  const [abaAtiva, setAbaAtiva] = useState<AbaAv>(
+    () => abaInicial ?? (abreNoResumo(av) ? 'resumo' : (av.etapaAtual.area ?? 'resumo')),
   );
   const [abaPendente, setAbaPendente] = useState<AbaAv | null>(null);
   // Incrementado para remontar a aba (reler o banco) depois de um conflito de edição.
@@ -232,8 +232,9 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
     else setAbaAtiva(aba);
   };
 
-  /** Abre o chat com esta AV citada; com alteração não salva na aba, confirma antes de sair. */
-  const irParaMensagens = () => router.push(`/mensagens/?av=${encodeURIComponent(av.id)}`);
+  /** Abre o chat com esta AV citada e o caminho de volta para esta aba; com alteração não salva, confirma antes. */
+  const irParaMensagens = () =>
+    router.push(`/mensagens/?${new URLSearchParams({ av: av.id, voltar: av.id, numero: av.numero, aba: abaAtiva })}`);
   const enviarMensagem = () => {
     if (abaRegistrada.current?.sujo) setConfirmandoMensagem(true);
     else irParaMensagens();

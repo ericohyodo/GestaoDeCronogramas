@@ -8,6 +8,9 @@ export type AbaAv = AreaAvDTO | 'resumo';
 
 const ABAS: readonly AbaAv[] = [...AREAS_AV, 'resumo'];
 
+/** Confere a aba vinda da rota (`?aba=`): `null` se não existir. */
+export const lerAba = (valor: string | null): AbaAv | null => ABAS.find((aba) => aba === valor) ?? null;
+
 export function AbasDaAv({
   abaAtiva,
   aoSelecionar,

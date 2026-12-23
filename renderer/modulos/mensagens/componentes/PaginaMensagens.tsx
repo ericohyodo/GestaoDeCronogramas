@@ -1,12 +1,14 @@
 'use client';
 
 import clsx from 'clsx';
-import { MessagesSquare } from 'lucide-react';
+import { ArrowLeft, MessagesSquare } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { ContatoDTO } from '@contratos/mensagens.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { dataLocal, formatarDataLocal, hojeIso } from '@/compartilhado/formatacao';
+import { classeBotao } from '@/compartilhado/ui/Botao';
 import { CabecalhoPagina } from '@/compartilhado/ui/CabecalhoPagina';
 import { CLASSE_CAMPO } from '@/compartilhado/ui/Campos';
 import { EstadoVazio } from '@/compartilhado/ui/EstadoVazio';
@@ -50,13 +52,15 @@ function useOnline(): ReadonlySet<string> {
 
 /**
  * Menu Mensagens: pessoas à esquerda, conversa à direita. A rota guarda a conversa (`?para=`) e a AV a citar
- * (`?av=`, vinda do botão "Enviar mensagem" da AV).
+ * (`?av=`, vinda do botão "Enviar mensagem" da AV). `voltar`, `numero` e `aba` montam o botão de volta para a AV.
  */
 export function PaginaMensagens() {
   const router = useRouter();
   const parametros = useSearchParams();
   const para = parametros.get('para');
   const avDaRota = parametros.get('av');
+  const voltarPara = parametros.get('voltar');
+  const abaDaAv = parametros.get('aba');
   const contatos = useMensagensStore((estado) => estado.contatos);
   const atualizar = useMensagensStore((estado) => estado.atualizar);
   const online = useOnline();
@@ -73,8 +77,11 @@ export function PaginaMensagens() {
 
   const selecionar = (contatoId: string) => {
     // A AV que veio na rota vale para a primeira pessoa escolhida; trocar de conversa não a carrega junto.
-    const comAv = avDaRota && !para ? `&av=${encodeURIComponent(avDaRota)}` : '';
-    router.replace(`/mensagens/?para=${encodeURIComponent(contatoId)}${comAv}`);
+    // O caminho de volta para a AV continua valendo em qualquer conversa.
+    const novos = new URLSearchParams(parametros);
+    if (para) novos.delete('av');
+    novos.set('para', contatoId);
+    router.replace(`/mensagens/?${novos}`);
   };
 
   const visiveis = (contatos ?? []).filter((contato) => normalizar(contato.nome).includes(normalizar(busca.trim())));
@@ -83,6 +90,17 @@ export function PaginaMensagens() {
     <div className="flex h-full min-h-[32rem] flex-col gap-4 p-6">
       <CabecalhoPagina
         titulo="Mensagens"
+        acoes={
+          voltarPara && (
+            <Link
+              href={`/avs/detalhe/?${new URLSearchParams({ id: voltarPara, ...(abaDaAv ? { aba: abaDaAv } : {}) })}`}
+              className={classeBotao()}
+            >
+              <ArrowLeft aria-hidden className="size-4" />
+              Voltar para {parametros.get('numero') ?? 'a AV'}
+            </Link>
+          )
+        }
         descricao="No app, só você e a outra pessoa veem a conversa. As mensagens ficam sem criptografia no banco da rede e os prints na pasta Chat: quem acessa essas pastas consegue abri-los. Não envie senhas nem dados pessoais."
       />
       {erro && <MensagemErro mensagem={erro} aoFechar={() => setErro(null)} />}

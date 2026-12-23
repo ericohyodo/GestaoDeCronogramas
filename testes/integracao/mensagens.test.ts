@@ -50,7 +50,7 @@ describe('mensagens entre usuários', () => {
     raiz = mkdtempSync(path.join(tmpdir(), 'chat-'));
     mkdirSync(path.join(raiz, 'AV 26-041'));
     db.prepare(
-      "INSERT INTO av (id, numero, sequencial, ano, descricao, criado_em, pasta) VALUES ('av1', '26-041', 41, 2026, 'Suporte', '2026-12-01T10:00:00.000Z', ?)",
+      "INSERT INTO av (id, numero, sequencial, ano, descricao, criado_em, pasta) VALUES ('av1', 'AV 26-041', 41, 2026, 'Suporte', '2026-12-01T10:00:00.000Z', ?)",
     ).run(path.join(raiz, 'AV 26-041'));
 
     relogio = new RelogioFixo(new Date(2026, 11, 23, 8, 10));
@@ -100,7 +100,7 @@ describe('mensagens entre usuários', () => {
 
   it('só os dois participantes veem a conversa e os prints', async () => {
     const enviada = await enviar('ana', 'bia', { texto: ' segue o print ', avId: 'av1', imagens: [{ nomeArquivo: 'tela.png', base64: PNG }] });
-    expect(enviada).toMatchObject({ minha: true, texto: 'segue o print', av: { id: 'av1', numero: '26-041' }, lidaEm: null });
+    expect(enviada).toMatchObject({ minha: true, texto: 'segue o print', av: { id: 'av1', numero: 'AV 26-041' }, lidaEm: null });
 
     expect((await conversa('bia', 'ana')).mensagens).toMatchObject([{ minha: false, texto: 'segue o print' }]);
     expect((await conversa('caio', 'ana')).mensagens).toEqual([]);
@@ -202,6 +202,6 @@ describe('mensagens entre usuários', () => {
   it('AV apagada: a mensagem continua dizendo de qual AV falava', async () => {
     await enviar('ana', 'bia', { avId: 'av1' });
     db.prepare("DELETE FROM av WHERE id = 'av1'").run();
-    expect((await conversa('bia', 'ana')).mensagens[0]!.av).toEqual({ id: null, numero: '26-041' });
+    expect((await conversa('bia', 'ana')).mensagens[0]!.av).toEqual({ id: null, numero: 'AV 26-041' });
   });
 });

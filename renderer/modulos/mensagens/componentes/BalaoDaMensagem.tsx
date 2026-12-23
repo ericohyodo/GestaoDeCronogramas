@@ -25,11 +25,11 @@ export function BalaoDaMensagem({ mensagem }: { mensagem: MensagemDTO }) {
             href={`/avs/detalhe/?id=${av.id}`}
             className="inline-flex w-fit items-center gap-1 text-xs font-semibold tabular-nums text-primaria hover:text-primaria-hover"
           >
-            AV {av.numero}
+            {av.numero}
             <ArrowUpRight aria-hidden className="size-3.5" />
           </Link>
         ) : (
-          <span className="text-xs font-semibold tabular-nums text-texto-secundario">AV {av.numero}</span>
+          <span className="text-xs font-semibold tabular-nums text-texto-secundario">{av.numero}</span>
         ))}
       {imagens.map((imagem) => (
         <PrintDaMensagem key={imagem.id} imagem={imagem} />

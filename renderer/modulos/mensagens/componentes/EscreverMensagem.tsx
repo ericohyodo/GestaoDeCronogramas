@@ -152,7 +152,7 @@ export function EscreverMensagem({
           <option value="">Sem AV citada</option>
           {avs.map((av) => (
             <option key={av.id} value={av.id}>
-              {[`AV ${av.numero}`, av.cliente, av.descricao].filter(Boolean).join(' · ')}
+              {[av.numero, av.cliente, av.descricao].filter(Boolean).join(' · ')}
             </option>
           ))}
         </select>

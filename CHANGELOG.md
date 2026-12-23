@@ -1,5 +1,14 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.23.1 — 23/12/2026
+
+### Novidades
+- **Mensagens → Voltar para a AV:** quem abre as mensagens pelo botão **Enviar mensagem** da AV tem um botão que
+  volta para ela, na mesma aba. Continua disponível ao trocar de conversa.
+
+### Correções
+- O número da AV citada no chat aparecia com "AV" repetido ("AV AV 26-041").
+
 ## 0.23.0 — 23/12/2026
 
 ### Novidades

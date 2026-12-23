@@ -240,7 +240,7 @@ export class ObterPastaDoChat {
       if (!av) throw new ErroNaoEncontrado('AV');
       // Pasta registrada mas fora de alcance (rede caída, renomeada): recusa, em vez de criar outra e trocar a da AV.
       if (av.pasta && !(await this.deps.pastas.existe(av.pasta))) {
-        throw new ErroDeDominio('PASTA_AV_INDISPONIVEL', `A pasta da AV ${av.numero} não está acessível agora. Tente de novo ou envie só o texto.`);
+        throw new ErroDeDominio('PASTA_AV_INDISPONIVEL', `A pasta da ${av.numero} não está acessível agora. Tente de novo ou envie só o texto.`);
       }
       base = av.pasta ?? (await criarPastaDaAv(this.deps, av));
     } else {
