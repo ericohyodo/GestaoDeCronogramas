@@ -176,7 +176,10 @@ describe('PCP e complexidade', () => {
     const lida = await obterProduto.executar(avId);
     expect([lida.materialPrincipal, lida.processoPrincipal]).toEqual(['Aço inox', 'Estampagem']);
 
+    // Ausentes (saíram da tela na 0.24.0): o valor guardado fica. Só `null` limpa.
     await salvarProduto.executar({ avId, estrutura: [], investimentos: [] });
+    expect((await obterProduto.executar(avId)).materialPrincipal).toBe('Aço inox');
+    await salvarProduto.executar({ avId, materialPrincipal: null, processoPrincipal: null, estrutura: [], investimentos: [] });
     const vazia = await obterProduto.executar(avId);
     expect([vazia.materialPrincipal, vazia.processoPrincipal]).toEqual([null, null]);
   });

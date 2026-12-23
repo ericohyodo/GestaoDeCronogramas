@@ -8,6 +8,8 @@ import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
+import type { GrupoDeCusto } from '../custo-por-composicao';
+import { LinhasPorGrupo } from './LinhasPorGrupo';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
 import { type LinhaProcessoEditavel, pecasHoraOeeDaLinha } from '../linha-de-processo';
 
@@ -23,6 +25,7 @@ export function TabelaDeProcesso({
   aoLimpar,
   aoCalcular,
   acoes,
+  grupos = [],
 }: {
   aoLimpar: () => void;
   /** Recalcula o custo total de todas as linhas: (MOD + MOI + GGF) ÷ peças/hora. */
@@ -31,11 +34,14 @@ export function TabelaDeProcesso({
   operacoes: string[];
   maquinas: string[];
   aoMudar: (chave: string, campo: keyof LinhaProcessoEditavel, valor: string) => void;
-  aoAdicionar: () => void;
+  aoAdicionar: (grupo?: string) => void;
+  /** Conjunto: peças em que as operações são separadas; mostra também a quantidade por conjunto. */
+  grupos?: readonly GrupoDeCusto[];
   aoRemover: (chave: string) => void;
   /** Botões extras (templates, importação) exibidos acima da tabela. */
   acoes?: ReactNode;
 }) {
+  const porPeca = grupos.length > 0;
   const total = linhas.reduce((soma, linha) => soma + (Number(linha.custoTotal) || 0), 0);
 
   return (
@@ -56,11 +62,11 @@ export function TabelaDeProcesso({
             Calcular
           </Botao>
           <BotaoLimparCampos aoLimpar={aoLimpar} disabled={linhas.length === 0} />
-          <BotaoIcone icone={Plus} rotulo="Adicionar linha de processo" onClick={aoAdicionar} />
+          {!porPeca && <BotaoIcone icone={Plus} rotulo="Adicionar linha de processo" onClick={() => aoAdicionar()} />}
         </div>
       </div>
       {acoes}
-      {linhas.length > 0 && (
+      {(linhas.length > 0 || porPeca) && (
         <>
           <Tabela>
             <thead>
@@ -92,6 +98,11 @@ export function TabelaDeProcesso({
                 <CelulaCabecalho className="w-24" ajuda="Taxa horária de gastos gerais de fabricação (GGF), em R$/h: energia, manutenção, depreciação e rateios.">
                   Taxa GGF
                 </CelulaCabecalho>
+                {porPeca && (
+                  <CelulaCabecalho className="w-20" ajuda="Quantas peças deste componente vão em cada conjunto. Vem da estrutura do produto com 'Trazer operações' e multiplica o custo da operação.">
+                    Qtde / cj
+                  </CelulaCabecalho>
+                )}
                 <CelulaCabecalho className="w-28" ajuda="Custo da operação por peça, em reais. Por padrão é (taxa MOD + MOI + GGF) ÷ peças por hora e se atualiza sozinho quando as taxas ou as peças/hora mudam; digite outro valor para sobrescrever (o ícone de seta volta ao cálculo automático). Entra na soma do Custo/Pç.">
                   Custo total
                 </CelulaCabecalho>
@@ -100,8 +111,13 @@ export function TabelaDeProcesso({
                 </CelulaCabecalho>
               </tr>
             </thead>
-            <tbody>
-              {linhas.map((linha) => (
+            <LinhasPorGrupo
+              grupos={grupos}
+              linhas={linhas}
+              colunas={11}
+              rotuloAdicionar="Adicionar operação"
+              aoAdicionar={aoAdicionar}
+              desenhar={(linha) => (
                 <LinhaTabela key={linha.chave}>
                   <CelulaTabela className="pl-3">
                     <input
@@ -167,12 +183,24 @@ export function TabelaDeProcesso({
                       aoMudar={(v) => aoMudar(linha.chave, 'taxaGgf', v)}
                     />
                   </CelulaTabela>
+                  {porPeca && (
+                    <CelulaTabela>
+                      <EntradaNumero
+                        casas={3}
+                        aria-label="Peças do componente por conjunto"
+                        className={CLASSE_CELULA_EDITAVEL}
+                        placeholder="1"
+                        valor={linha.quantidade ?? ''}
+                        aoMudar={(v) => aoMudar(linha.chave, 'quantidade', v)}
+                      />
+                    </CelulaTabela>
+                  )}
                   <CelulaTabela>
                     <div className="flex items-center gap-1">
                       <EntradaNumero
                         casas={4}
                         aria-label="Custo total da operação"
-                        title={linha.custoManual ? 'Valor digitado à mão' : '(MOD + MOI + GGF) ÷ peças por hora'}
+                        title={linha.custoManual ? 'Valor digitado à mão' : `(MOD + MOI + GGF) ÷ peças por hora${porPeca ? ' × quantidade por conjunto' : ''}`}
                         className={CLASSE_CELULA_EDITAVEL}
                         moeda
                         valor={linha.custoTotal}
@@ -191,8 +219,8 @@ export function TabelaDeProcesso({
                     <BotaoIcone icone={Trash2} rotulo="Remover linha" onClick={() => aoRemover(linha.chave)} />
                   </CelulaTabela>
                 </LinhaTabela>
-              ))}
-            </tbody>
+              )}
+            />
           </Tabela>
           <p className="self-end text-xs text-texto-secundario">
             Total mão de obra: <span className="font-semibold text-texto">{formatarMoeda(total)}</span>

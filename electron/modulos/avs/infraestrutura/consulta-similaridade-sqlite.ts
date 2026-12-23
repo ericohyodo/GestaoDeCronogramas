@@ -49,7 +49,7 @@ export class ConsultaDeSimilaridadeSqlite implements ConsultaDeSimilaridade {
       materialPrincipal: l.material_principal,
       processoPrincipal: l.processo_principal,
       escopoTecnico: l.escopo_tecnico,
-      itensSimilares: lerItensSimilares(l.itens_similares),
+      itensSimilares: lerItensSimilares(l.itens_similares).map((item) => item.texto),
       etapaAtual: l.etapa_atual,
     }));
   }

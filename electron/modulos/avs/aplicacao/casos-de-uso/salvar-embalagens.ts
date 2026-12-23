@@ -1,7 +1,8 @@
-import type { NoEstruturaDTO, SalvarEmbalagensEntrada } from '@contratos/avs.contrato';
+import { COMPETENCIA_DA_AREA, type NoEstruturaDTO, type SalvarEmbalagensEntrada } from '@contratos/avs.contrato';
 import type { CasoDeUso } from '../../../../nucleo/aplicacao/caso-de-uso';
 import { ErroNaoEncontrado } from '../../../../nucleo/aplicacao/erros';
 import type { GeradorDeId } from '../../../../nucleo/aplicacao/portas/gerador-de-id';
+import { responsavelDaArea } from '../../dominio/alteracao-de-outro';
 import type { Av } from '../../dominio/av';
 import { ErroSemPermissaoNaArea } from '../../dominio/erros-av';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
@@ -11,8 +12,8 @@ import { juntarMateriaisEEmbalagens, montarEstrutura, paraEntradas } from '../es
 
 /**
  * Bloco Embalagem da estrutura do produto: grava só as embalagens, mantendo os materiais do Eng. Produto.
- * Pode gravar o responsável pela Embalagem da AV, o administrador ou — enquanto a AV não tem responsável
- * pela Embalagem (AVs anteriores a 0.13.0) — o Eng. Produto designado.
+ * Pode gravar o responsável pela Embalagem da AV, quem tem a atribuição da área (a de Produto), o administrador
+ * ou — enquanto a AV não tem responsável pela Embalagem (AVs anteriores a 0.13.0) — o Eng. Produto designado.
  */
 export class SalvarEmbalagens implements CasoDeUso<SalvarEmbalagensEntrada, NoEstruturaDTO[]> {
   constructor(
@@ -33,6 +34,7 @@ export class SalvarEmbalagens implements CasoDeUso<SalvarEmbalagensEntrada, NoEs
       av.id,
       () => this.geradorDeId.gerar(),
       new Set(gravada.map((item) => item.chave)),
+      av.itens,
     );
     await this.repositorio.salvarEstrutura(av.id, estrutura);
     return estrutura.map((no) => ({
@@ -45,6 +47,7 @@ export class SalvarEmbalagens implements CasoDeUso<SalvarEmbalagensEntrada, NoEs
       unidade: no.unidade,
       pecasPorEmbalagem: no.pecasPorEmbalagem,
       qtdEmbalagens: no.qtdEmbalagens,
+      itemId: no.itemId ?? null,
     }));
   }
 }
@@ -58,6 +61,6 @@ export async function exigirEdicaoDaEmbalagem(autorizacao: AutorizacaoAv, av: Av
   if (usuario.perfil === 'administrador') return;
   const perfil = await autorizacao.obterPerfilAv(usuario.id);
   if (perfil.papelAv === 'visualizador') throw new ErroSemPermissaoNaArea();
-  const responsavel = av.membros.embalagem ?? av.membros.produto;
-  if (responsavel !== usuario.id) throw new ErroSemPermissaoNaArea();
+  if (perfil.competencias.includes(COMPETENCIA_DA_AREA.embalagem)) return;
+  if (responsavelDaArea(av, 'embalagem') !== usuario.id) throw new ErroSemPermissaoNaArea();
 }

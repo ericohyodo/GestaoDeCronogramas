@@ -15,6 +15,7 @@ export interface OperacaoParaCasar {
   descricao: string;
   maquina: string | null;
   indireta?: boolean;
+  bloco?: string;
 }
 
 /** Operação direta e a linha existente que ela atualiza (`undefined` = linha nova). */
@@ -23,35 +24,39 @@ export interface ParDeOperacao<O, L> {
   base: L | undefined;
 }
 
-const chave = (operacao: string, maquina: string | null | undefined) =>
-  `${normalizarNome(operacao)}|${normalizarNome(maquina)}`;
+const chave = (operacao: string, maquina: string | null | undefined, bloco = "") =>
+  `${bloco}|${normalizarNome(operacao)}|${normalizarNome(maquina)}`;
 
 /**
  * Casa as operações diretas da Eng. Processo com as linhas da tabela.
  * @param linhas linhas atuais da tabela, na ordem
  * @param operacoes operações da Eng. Processo, na ordem (as indiretas ficam de fora)
- * @param identidade operação e máquina de uma linha
+ * @param identidade operação e máquina de uma linha; com `bloco` (conjunto), a operação só casa com linha da
+ *   mesma peça
  * @returns um par por operação direta, na ordem da Eng. Processo, e as linhas livres que sobraram
  */
 export function casarComOperacoes<O extends OperacaoParaCasar, L>(
   linhas: readonly L[],
   operacoes: readonly O[],
-  identidade: (linha: L) => { operacao: string; maquina: string | null },
+  identidade: (linha: L) => { operacao: string; maquina: string | null; bloco?: string },
 ): { pares: ParDeOperacao<O, L>[]; sobras: L[] } {
+  // As linhas de quem chama têm peça? Só então a peça da operação entra na comparação.
+  const porBloco = linhas.some((linha) => identidade(linha).bloco !== undefined);
+  const blocoDa = (operacao: O) => (porBloco ? operacao.bloco : undefined);
   const diretas = operacoes.filter((operacao) => !operacao.indireta);
   const chavesIndiretas = new Set(
     operacoes
       .filter((operacao) => operacao.indireta)
-      .map((o) => chave(o.descricao, o.maquina)),
+      .map((o) => chave(o.descricao, o.maquina, blocoDa(o))),
   );
   const chaveDaLinha = (linha: L) => {
-    const { operacao, maquina } = identidade(linha);
-    return chave(operacao, maquina);
+    const { operacao, maquina, bloco } = identidade(linha);
+    return chave(operacao, maquina, bloco);
   };
 
   const usadas = new Set<number>();
   const porChave = diretas.map((operacao) => {
-    const procurada = chave(operacao.descricao, operacao.maquina);
+    const procurada = chave(operacao.descricao, operacao.maquina, blocoDa(operacao));
     const indice = linhas.findIndex(
       (linha, i) => !usadas.has(i) && chaveDaLinha(linha) === procurada,
     );
@@ -68,7 +73,10 @@ export function casarComOperacoes<O extends OperacaoParaCasar, L>(
 
   const pares = diretas.map((operacao, i) => {
     let indice = porChave[i] ?? -1;
-    if (indice < 0 && livres.length > 0) indice = livres.shift() as number;
+    if (indice < 0) {
+      const livre = livres.findIndex((i) => !porBloco || identidade(linhas[i] as L).bloco === operacao.bloco);
+      if (livre >= 0) indice = livres.splice(livre, 1)[0] as number;
+    }
     return { operacao, base: indice >= 0 ? linhas[indice] : undefined };
   });
   return { pares, sobras: livres.map((i) => linhas[i] as L) };

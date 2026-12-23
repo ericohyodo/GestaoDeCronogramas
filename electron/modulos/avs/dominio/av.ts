@@ -1,6 +1,14 @@
 import { ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
 import { exigirTexto, normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
 import { AREAS_EQUIPE, type AreaEquipe } from './area';
+import {
+  codigosDosItens,
+  montarItensDaAv,
+  volumeDosItens,
+  type ComposicaoAv,
+  type DadosDoItemDaAv,
+  type ItemDaAv,
+} from './composicao-av';
 import { ETAPA_INICIAL } from './etapa-av';
 
 const TAMANHO_MAXIMO_DESCRICAO = 200;
@@ -37,6 +45,9 @@ export type TipoAv = 'completa' | 'portfolio';
 export interface PropsAv extends CamposComerciaisAv {
   id: string;
   tipo: TipoAv;
+  composicao: ComposicaoAv;
+  /** Produtos da AV de múltiplos itens; vazio nas demais. */
+  itens: ItemDaAv[];
   /** Item de portfólio escolhido na abertura (só na AV de portfólio). */
   itemPortfolioId: string | null;
   /** Pasta da AV no Windows (entradas do Comercial); `null` enquanto não foi criada. */
@@ -81,6 +92,11 @@ export interface DadosNovaAv {
   agora: Date;
   /** Padrão: completa. */
   tipo?: TipoAv;
+  /** Padrão: item único. A AV de portfólio é sempre item único. */
+  composicao?: ComposicaoAv;
+  /** Só em múltiplos itens: código e volume da AV passam a vir daqui. */
+  itens?: ItemDaAv[];
+  volumeAnual?: number | null;
   itemPortfolioId?: string | null;
   /** Dados herdados do item de portfólio. */
   programa?: string | null;
@@ -89,16 +105,26 @@ export interface DadosNovaAv {
 }
 
 export class Av {
-  private constructor(private props: PropsAv) {}
+  private constructor(
+    private props: PropsAv,
+    private mudouItens = false,
+  ) {}
 
   static criar(dados: DadosNovaAv): Av {
     const tipo = dados.tipo ?? 'completa';
     if (tipo === 'portfolio' && !dados.itemPortfolioId) {
       throw new ErroDeValidacao('Escolha o item de portfólio da AV.');
     }
+    const composicao = tipo === 'portfolio' ? 'unico' : (dados.composicao ?? 'unico');
+    const itens = composicao === 'multiplo' ? (dados.itens ?? []) : [];
+    if (composicao === 'multiplo' && itens.length === 0) {
+      throw new ErroDeValidacao('Informe os itens da AV.');
+    }
     return new Av({
       id: dados.id,
       tipo,
+      composicao,
+      itens,
       itemPortfolioId: tipo === 'portfolio' ? (dados.itemPortfolioId ?? null) : null,
       pasta: null,
       numero: dados.numero,
@@ -106,7 +132,7 @@ export class Av {
       ano: dados.ano,
       descricao: exigirTexto(dados.descricao, 'A descrição', TAMANHO_MAXIMO_DESCRICAO),
       cliente: normalizarTextoOpcional(dados.cliente),
-      codigo: normalizarTextoOpcional(dados.codigo),
+      codigo: composicao === 'multiplo' ? codigosDosItens(itens) : normalizarTextoOpcional(dados.codigo),
       complexidade: normalizarTextoOpcional(dados.complexidade),
       solicitante: normalizarTextoOpcional(dados.solicitante),
       prazoCliente: normalizarTextoOpcional(dados.prazoCliente),
@@ -117,7 +143,7 @@ export class Av {
       contatoTecnico: null,
       dataFechamento: null,
       programa: normalizarTextoOpcional(dados.programa),
-      volumeAnual: null,
+      volumeAnual: composicao === 'multiplo' ? volumeDosItens(itens) : validarVolume(dados.volumeAnual),
       anoSopEop: null,
       respAbertura: null,
       linha: normalizarTextoOpcional(dados.linha),
@@ -138,11 +164,11 @@ export class Av {
       grupoNome: null,
       camposPendentes: null,
       historico: false,
-    });
+    }, itens.length > 0);
   }
 
   static reconstituir(props: PropsAv): Av {
-    return new Av({ ...props, membros: { ...props.membros } });
+    return new Av({ ...props, membros: { ...props.membros }, itens: props.itens.map((item) => ({ ...item })) });
   }
 
   get id(): string {
@@ -153,6 +179,17 @@ export class Av {
   }
   get tipo(): TipoAv {
     return this.props.tipo;
+  }
+  get composicao(): ComposicaoAv {
+    return this.props.composicao;
+  }
+  /** Produtos da AV de múltiplos itens; vazio nas demais. */
+  get itens(): ItemDaAv[] {
+    return this.props.itens.map((item) => ({ ...item }));
+  }
+  /** Os itens foram definidos nesta instância: só então o repositório os regrava (e apaga os que saíram). */
+  get itensAlterados(): boolean {
+    return this.mudouItens;
   }
   get itemPortfolioId(): string | null {
     return this.props.itemPortfolioId;
@@ -282,11 +319,42 @@ export class Av {
    * (a descrição fica, pois é obrigatória) e passam a constar como pendentes até serem preenchidos.
    */
   marcarHerdadoDoGrupo(): void {
-    this.props.codigo = null;
-    this.props.volumeAnual = null;
     this.props.linha = null;
     this.props.programa = null;
+    if (this.props.composicao === 'multiplo') {
+      // Código e volume vêm dos itens da própria AV: não são herdados nem ficam pendentes.
+      this.props.camposPendentes = ['descricao', 'linha'];
+      return;
+    }
+    this.props.codigo = null;
+    this.props.volumeAnual = null;
     this.props.camposPendentes = [...CAMPOS_DO_PRODUTO];
+  }
+
+  /**
+   * Grava os produtos de uma AV de múltiplos itens. Numa AV de item único, é o "Separar em itens": ela passa a
+   * ser de múltiplos itens. Código e volume da AV passam a ser os dos itens.
+   * @param dados linhas da tela, na ordem
+   * @param gerarId gera o id dos itens novos
+   * @returns `true` se a AV mudou de tipo ou perdeu itens (a estrutura e o custo gravados mudam junto)
+   * @throws ErroDeValidacao em AV de conjunto ou de portfólio, ou com itens inválidos
+   */
+  definirItens(dados: readonly DadosDoItemDaAv[], gerarId: () => string): boolean {
+    if (this.props.composicao === 'conjunto' || this.ehPortfolio) {
+      throw new ErroDeValidacao('Só uma AV de item único pode ser separada em itens.');
+    }
+    const anteriores = this.props.itens;
+    const itens = montarItensDaAv(dados, anteriores, gerarId);
+    const mantidos = new Set(itens.map((item) => item.id));
+    const mudou = this.props.composicao !== 'multiplo' || anteriores.some((item) => !mantidos.has(item.id));
+    this.props.composicao = 'multiplo';
+    this.props.itens = itens;
+    this.mudouItens = true;
+    this.props.codigo = codigosDosItens(itens);
+    this.props.volumeAnual = volumeDosItens(itens);
+    this.props.camposPendentes =
+      this.props.camposPendentes?.filter((campo) => campo !== 'codigo' && campo !== 'volumeAnual') ?? null;
+    return mudou;
   }
 
   /** Um campo pendente deixa de ser pendente quando recebe um valor diferente do atual. */
@@ -314,7 +382,9 @@ export class Av {
       this.props.descricao = exigirTexto(campos.descricao, 'A descrição', TAMANHO_MAXIMO_DESCRICAO);
     }
     if (campos.cliente !== undefined) this.props.cliente = normalizarTextoOpcional(campos.cliente);
-    if (campos.codigo !== undefined) this.props.codigo = normalizarTextoOpcional(campos.codigo);
+    // Em múltiplos itens, código e volume vêm dos itens (ver definirItens).
+    const doProduto = this.props.composicao !== 'multiplo';
+    if (doProduto && campos.codigo !== undefined) this.props.codigo = normalizarTextoOpcional(campos.codigo);
     if (campos.complexidade !== undefined) {
       this.props.complexidade = normalizarTextoOpcional(campos.complexidade);
     }
@@ -341,7 +411,7 @@ export class Av {
     }
     if (campos.dataFechamento !== undefined) this.props.dataFechamento = campos.dataFechamento;
     if (campos.programa !== undefined) this.props.programa = normalizarTextoOpcional(campos.programa);
-    if (campos.volumeAnual !== undefined) this.props.volumeAnual = campos.volumeAnual;
+    if (doProduto && campos.volumeAnual !== undefined) this.props.volumeAnual = campos.volumeAnual;
     if (campos.anoSopEop !== undefined) {
       this.props.anoSopEop = normalizarTextoOpcional(campos.anoSopEop);
     }
@@ -406,6 +476,13 @@ function normalizarMembros(
     if (valor) resultado[area] = valor;
   }
   return resultado;
+}
+
+/** Volume informado na abertura: maior que zero, ou vazio (o Comercial preenche depois). */
+function validarVolume(volume: number | null | undefined): number | null {
+  if (volume === null || volume === undefined) return null;
+  if (!Number.isFinite(volume) || volume <= 0) throw new ErroDeValidacao('O volume anual deve ser maior que zero.');
+  return volume;
 }
 
 function validarEmailOpcional(email: string | null | undefined): string | null {

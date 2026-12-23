@@ -91,6 +91,7 @@ function paraAnexoDTO(anexo: AnexoPortfolio, nomes: Map<string, string>): AnexoA
     id: anexo.id,
     // Não há seção no catálogo: o desenho de referência é lido pela Eng. Produto.
     secao: 'produto',
+    desenho: '',
     nomeArquivo: anexo.nomeArquivo,
     tipoMime: anexo.tipoMime,
     tamanhoBytes: anexo.tamanhoBytes,
@@ -328,8 +329,8 @@ export class ObterPortfolioDaAv {
 }
 
 /**
- * Grava a conclusão de uma área (confere / com ressalvas / não confere). Só o responsável da área (ou o
- * administrador). No Custo, guarda também a foto dos custos de referência do item e os valores atualizados.
+ * Grava a conclusão de uma área (confere / com ressalvas / não confere). Só quem edita a área
+ * (responsável, quem tem a atribuição ou o administrador). No Custo, guarda também a foto dos custos de referência do item e os valores atualizados.
  */
 export class SalvarChecagemPortfolio {
   constructor(private readonly deps: DependenciasPortfolio) {}

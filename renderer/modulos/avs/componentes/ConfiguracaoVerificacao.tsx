@@ -24,17 +24,10 @@ const PADRAO: ConfigVerificacaoDTO = {
 
 /**
  * Rótulo, ajuda e faixa aceita de cada tolerância (a mesma faixa que o processo principal valida).
- * A faixa de pç/h saiu da tela em 0.20.0 (a comparação de pç/h com as similares deixou de existir); o valor
- * gravado continua indo no salvamento.
+ * A faixa de pç/h saiu da tela em 0.20.0 (a comparação de pç/h com as similares deixou de existir) e a
+ * diferença de eficiência, em 0.24.0 (só avisa acima do SAFER). Os valores gravados continuam indo no salvamento.
  */
 const CAMPOS: { campo: Campo; rotulo: string; ajuda: string; min: number; max: number; inteiro?: boolean }[] = [
-  {
-    campo: 'diferencaEficienciaPp',
-    rotulo: 'Diferença de eficiência (p.p.)',
-    ajuda: 'Diferença aceita entre a eficiência digitada e a eficiência de custo do SAFER.',
-    min: 1,
-    max: 100,
-  },
   {
     campo: 'toleranciaMaterialPct',
     rotulo: 'Faixa do custo de material e taxas (%)',
@@ -60,7 +53,7 @@ const CAMPOS: { campo: Campo; rotulo: string; ajuda: string; min: number; max: n
   {
     campo: 'presencaMinimaPct',
     rotulo: 'Presença nas similares (%)',
-    ajuda: 'Uma máquina ou item ausente vira alerta quando aparece em pelo menos esta fração das similares.',
+    ajuda: 'Uma operação ou item ausente vira alerta quando aparece em pelo menos esta fração das similares.',
     min: 1,
     max: 100,
   },

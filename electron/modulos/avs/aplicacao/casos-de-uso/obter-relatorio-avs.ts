@@ -89,7 +89,7 @@ export class ObterRelatorioAvs implements CasoDeUso<void, LinhaRelatorioAvDTO[]>
         responsavelDaEtapa: responsavelId ? (nomes.get(responsavelId) ?? null) : null,
         familia: av.familia,
         linha: av.linha,
-        complexidade: dadosProduto?.secao.complexidade ?? null,
+        complexidade: dadosProduto?.secao.complexidade ?? av.complexidade,
         volumeAnual: av.volumeAnual,
         investimentoTotal: soma([
           ...(dadosProduto?.investimentos ?? []).map((item) => item.valor),

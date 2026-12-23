@@ -9,6 +9,7 @@ import {
   type BlocoProcessoEntrada,
   type EficienciaMaquinaDTO,
   type InvestimentoDTO,
+  type ItemSimilarDTO,
   type NoEstruturaDTO,
   type OperacaoEntrada,
 } from '@contratos/avs.contrato';
@@ -16,13 +17,13 @@ import { EFICIENCIA_PADRAO } from '@contratos/capacidade-pcp';
 import type { SugestoesSecaoAvDTO } from '@contratos/ia.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { blocoOuDeclarado, estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta } from '../blocos';
 import { AnexosGaleria } from './AnexosGaleria';
-import { CabecalhoDaSecao, CaixaSemAlteracoes, SecaoAv, ProgressoDaAba, TituloSecao } from './SecaoAv';
+import { codigoDaChave } from '../desenhos-da-av';
+import { CaixaSemAlteracoes, SecaoAv, ProgressoDaAba, TituloSecao } from './SecaoAv';
 import { AcaoComAjuda, BarraDeTemplates } from './BarraDeTemplates';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
@@ -80,7 +81,6 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   const [carregando, setCarregando] = useState(true);
   const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
-  const [prazoProducaoDias, setPrazoProducaoDias] = useState('');
   // Layout da fábrica: anexos (contados pela galeria) ou a declaração "Sem alterações significativas".
   const [layoutSemAlteracoes, setLayoutSemAlteracoes] = useState(false);
   const [qtdAnexosLayout, setQtdAnexosLayout] = useState(0);
@@ -93,7 +93,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   const [destino, setDestino] = useState<string>(BLOCO_PROCESSO_RAIZ);
   const [buscandoSimilar, setBuscandoSimilar] = useState(false);
   // Itens similares indicados pela Eng. de Produto (aba Produto, bloco de anexos).
-  const [similaresDoProduto, setSimilaresDoProduto] = useState<string[]>([]);
+  const [similaresDoProduto, setSimilaresDoProduto] = useState<ItemSimilarDTO[]>([]);
   const [atualizando, setAtualizando] = useState(false);
   /** Operação cuja máquina está sendo consultada no SAFER (botão da linha). */
   const [linhaPuxando, setLinhaPuxando] = useState<string | null>(null);
@@ -109,13 +109,12 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   const meuPerfil = useMeuPerfilAv((estado) => estado.perfil);
 
   /**
-   * Clonar de AV anterior: substitui prazo, operações (com investimentos e croquis) e dados dos blocos pelos da
+   * Clonar de AV anterior: substitui operações (com investimentos e croquis) e dados dos blocos pelos da
    * AV escolhida. As peças casam pela Estrutura de Produto (código/descrição); peça que não existe aqui aparece
    * como bloco avulso, com aviso. Os investimentos do formato anterior não são copiados.
    */
   const clonarDe = async (origem: AvResumoDTO) => {
     const secao = await clienteDesktop.avs.obterSecaoProcesso(origem.id);
-    setPrazoProducaoDias(secao.prazoProducaoDias != null ? String(secao.prazoProducaoDias) : '');
     // Chaves novas nas linhas: são operações novas desta AV.
     setBlocos(Object.fromEntries(agruparPorBloco(secao.blocos, secao.operacoes.map((operacao) => ({ ...operacao, id: chaveLocal() })))));
     setAnteriores([]);
@@ -134,7 +133,6 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       .then(([secao, produto, catalogo]) => {
         setVersao(secao.versao);
         setLayoutSemAlteracoes(secao.layoutSemAlteracoes);
-        setPrazoProducaoDias(secao.prazoProducaoDias != null ? String(secao.prazoProducaoDias) : '');
         setBlocos(Object.fromEntries(agruparPorBloco(secao.blocos, secao.operacoes)));
         setEstrutura(produto.estrutura);
         setSimilaresDoProduto(produto.itemSimilar ? produto.itensSimilares : []);
@@ -161,7 +159,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     [estrutura, av, blocos],
   );
 
-  const { sujo, marcarLimpo } = useAlteracoes({ prazoProducaoDias, layoutSemAlteracoes, blocos, anteriores }, !carregando);
+  const { sujo, marcarLimpo } = useAlteracoes({ layoutSemAlteracoes, blocos, anteriores }, !carregando);
 
   const blocoDe = (chave: string): BlocoEditavel => blocos[chave] ?? blocoVazio(chave);
   const todasAsOperacoes = definicoes.flatMap((definicao) => blocoDe(definicao.chave).operacoes);
@@ -333,7 +331,6 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
       const salva = await clienteDesktop.avs.salvarSecaoProcesso({
         avId: av.id,
         versaoEsperada: versao,
-        prazoProducaoDias: prazoProducaoDias.trim() ? Number(prazoProducaoDias) : null,
         layoutSemAlteracoes,
         blocos: blocosEntrada,
         operacoes,
@@ -357,17 +354,18 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
-  // Liberação fracionada: Operações → Layout → Prazo. O layout fica completo com anexo OU com a declaração.
+  // Liberação fracionada: Operações → Layout (o resumo dos investimentos é só consulta). O layout fica completo com anexo OU com a declaração.
   const estadosBlocos = estadosDosBlocos([
     tabelaObrigatoriaCompleta(todasAsOperacoes, (linha) => preenchido(linha.descricao), operacaoCompleta),
     blocoOuDeclarado(qtdAnexosLayout > 0, layoutSemAlteracoes),
-    preenchido(prazoProducaoDias),
   ]);
   const definicaoDestino = definicoes.find((definicao) => definicao.chave === destino) ?? definicoes[0];
   const chaveDestino = definicaoDestino?.chave ?? BLOCO_PROCESSO_RAIZ;
   const nomeDestino = definicaoDestino
     ? [definicaoDestino.titulo, definicaoDestino.codigoCliente].filter(Boolean).join(' · ')
     : 'Peça';
+  // Com mais de um bloco, os botões de modelo dizem em qual peça agem (a escolha fica no alto).
+  const pecaDoModelo = definicoes.length > 1 ? `de ${nomeDestino}` : 'desta peça';
 
   return (
     <form
@@ -379,7 +377,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
     >
       <PainelDeVerificacao avId={av.id} secao="processo" versaoSalva={versao} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Layout', 'Prazo']} />
+        <ProgressoDaAba estados={estadosBlocos} rotulos={['Operações', 'Layout']} />
         <div className="flex flex-wrap items-start gap-2">
           <BotaoSugerirComIa
             avId={av.id}
@@ -390,7 +388,7 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
           <ClonarDeAv
             avAtualId={av.id}
             aba="Processo"
-            oQueCopia="Copia o prazo de produção, as operações de cada peça com os investimentos e os croquis. As peças são casadas pela Estrutura de Produto: clone o Produto antes, se as peças forem as mesmas."
+            oQueCopia="Copia as operações de cada peça com os investimentos e os croquis. As peças são casadas pela Estrutura de Produto: clone o Produto antes, se as peças forem as mesmas."
             aoClonar={clonarDe}
           />
         </div>
@@ -442,46 +440,28 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
           </label>
         </div>
 
-        <BarraDeTemplates
-          tipo="operacoes"
-          rotuloSalvar="Guardar como modelo"
-          rotuloCarregar="Usar modelo da família"
-          ajudaSalvar="Grava a sequência desta peça para reaproveitar em outras AVs."
-          ajudaCarregar="Substitui a sequência da peça por um modelo já guardado."
-          itens={() =>
-            blocoDe(chaveDestino)
-              .operacoes.filter((linha) => linha.descricao.trim())
-              // O template guarda só a sequência: sem bloco e sem investimentos.
-              .map((linha) => ({ ...paraEntrada(linha, chaveDestino, false), bloco: undefined }))
-          }
-          aoCarregar={(itens, nome) =>
-            carregarNoBloco(chaveDestino, itens, 'substituir', null, { origem: 'template', referencia: nome ? `Template ${nome}` : 'Template' })
-          }
-          extra={
-            <>
-              <AcaoComAjuda ajuda="Copia as operações de um item já produzido (SAFER ou outra AV).">
-                <Botao
-                  tamanho="sm"
-                  icone={Search}
-                  aria-expanded={buscandoSimilar}
-                  onClick={() => setBuscandoSimilar((atual) => !atual)}
-                >
-                  Copiar de item existente
-                </Botao>
-              </AcaoComAjuda>
-              <AcaoComAjuda ajuda="Busca no SAFER a eficiência vigente de cada máquina da tabela.">
-                <Botao
-                  tamanho="sm"
-                  icone={Gauge}
-                  disabled={atualizando}
-                  onClick={() => void atualizarEficiencias()}
-                >
-                  {atualizando ? 'Consultando o SAFER…' : 'Atualizar eficiências'}
-                </Botao>
-              </AcaoComAjuda>
-            </>
-          }
-        />
+        <div className="flex flex-wrap items-start gap-2">
+          <AcaoComAjuda ajuda="Copia as operações de um item já produzido (SAFER ou outra AV).">
+            <Botao
+              tamanho="sm"
+              icone={Search}
+              aria-expanded={buscandoSimilar}
+              onClick={() => setBuscandoSimilar((atual) => !atual)}
+            >
+              Copiar de item existente
+            </Botao>
+          </AcaoComAjuda>
+          <AcaoComAjuda ajuda="Busca no SAFER a eficiência vigente de cada máquina da tabela.">
+            <Botao
+              tamanho="sm"
+              icone={Gauge}
+              disabled={atualizando}
+              onClick={() => void atualizarEficiencias()}
+            >
+              {atualizando ? 'Consultando o SAFER…' : 'Atualizar eficiências'}
+            </Botao>
+          </AcaoComAjuda>
+        </div>
         {similaresDoProduto.length > 0 && (
           <div role="note" className="flex gap-2 rounded-lg border border-alerta/40 bg-alerta/10 px-3 py-2 text-sm">
             <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-alerta" />
@@ -491,9 +471,15 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
                 {similaresDoProduto.length === 1 ? 'o item' : 'os itens'} abaixo (botão &ldquo;Copiar de item existente&rdquo;):
               </p>
               <ul className="mt-1 list-disc pl-5">
-                {similaresDoProduto.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
+                {similaresDoProduto.map((item) => {
+                  const codigo = codigoDaChave(av, item.desenho);
+                  return (
+                    <li key={`${item.desenho}|${item.texto}`}>
+                      {item.texto}
+                      {codigo && <span className="text-texto-secundario"> (para {codigo})</span>}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -580,46 +566,52 @@ export function AbaEngProcesso({ av }: { av: AvDetalheDTO }) {
           ))}
         </div>
 
-        <PainelVidro className="p-5">
-          <ResumoInvestimentosProcesso
-            operacoes={todasAsOperacoes}
-            operadores={totalDeOperadores(todasAsOperacoes)}
-            anteriores={anteriores}
-            aoDescartarAnteriores={() => setAnteriores([])}
-          />
-        </PainelVidro>
-      </SecaoAv>
-
-      <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-3 p-5">
-        <AnexosGaleria
-          aoMudarQuantidade={setQtdAnexosLayout}
-          avId={av.id}
-          secao="processo"
-          desabilitado={layoutSemAlteracoes}
-          titulo="Layout"
-          ajuda="Anexe uma imagem ou PDF do layout da fábrica indicando o local onde o item será implantado (máquinas, áreas de armazenagem e fluxo). Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
-        />
-        <CaixaSemAlteracoes
-          marcada={layoutSemAlteracoes}
-          bloqueada={qtdAnexosLayout > 0}
-          aoMudar={setLayoutSemAlteracoes}
+        <BarraDeTemplates
+          tipo="operacoes"
+          rotuloSalvar="Guardar como modelo"
+          rotuloCarregar="Carregar Modelo Salvo"
+          ajudaSalvar={`Grava a sequência ${pecaDoModelo} para reaproveitar em outras AVs.`}
+          ajudaCarregar={`Substitui a sequência ${pecaDoModelo} por um modelo já guardado.`}
+          itens={() =>
+            blocoDe(chaveDestino)
+              .operacoes.filter((linha) => linha.descricao.trim())
+              // O template guarda só a sequência: sem bloco e sem investimentos.
+              .map((linha) => ({ ...paraEntrada(linha, chaveDestino, false), bloco: undefined }))
+          }
+          aoCarregar={(itens, nome) =>
+            carregarNoBloco(chaveDestino, itens, 'substituir', null, { origem: 'template', referencia: nome ? `Template ${nome}` : 'Template' })
+          }
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[2]} tom="ambar" className="flex flex-col gap-3 p-5">
-        <CabecalhoDaSecao
-          titulo="Prazo"
-          ajuda="Tempo que a fábrica precisa, depois do protótipo aprovado, para ficar pronta para produzir em série (ferramental, ajustes, ensaios)."
-          aoLimpar={() => setPrazoProducaoDias('')}
-        />
-        <CampoNumero
-          rotulo="Prazo de produção (dias)"
-          ajuda="Quantos dias corridos a Engenharia de Processo precisa para deixar o processo pronto para produzir."
-          classeContainer="max-w-48"
-          valor={prazoProducaoDias}
-          aoMudar={(v) => setPrazoProducaoDias(v)}
-        />
-      </SecaoAv>
+      {/* Blocos finais lado a lado; num espaço estreito, um embaixo do outro. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-5 @2xl:grid-cols-[2fr_3fr]">
+          <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex min-w-0 flex-col gap-3 p-4">
+            <AnexosGaleria
+              aoMudarQuantidade={setQtdAnexosLayout}
+              avId={av.id}
+              secao="processo"
+              desabilitado={layoutSemAlteracoes}
+              titulo="Layout"
+              ajuda="Anexe uma imagem ou PDF do layout da fábrica indicando o local onde o item será implantado (máquinas, áreas de armazenagem e fluxo). Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
+            />
+            <CaixaSemAlteracoes
+              marcada={layoutSemAlteracoes}
+              bloqueada={qtdAnexosLayout > 0}
+              aoMudar={setLayoutSemAlteracoes}
+            />
+          </SecaoAv>
+          <SecaoAv tom="ambar" className="min-w-0 p-4">
+            <ResumoInvestimentosProcesso
+              operacoes={todasAsOperacoes}
+              operadores={totalDeOperadores(todasAsOperacoes)}
+              anteriores={anteriores}
+              aoDescartarAnteriores={() => setAnteriores([])}
+            />
+          </SecaoAv>
+        </div>
+      </div>
 
       {/* Sugestões de digitação (não travam o texto livre). */}
       <datalist id={ID_LISTA_OPERACOES}>

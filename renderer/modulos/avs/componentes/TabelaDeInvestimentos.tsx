@@ -6,17 +6,14 @@ import { formatarMoeda } from '@/compartilhado/formatacao';
 import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
+import { CATALOGO_DE_INVESTIMENTOS, type LinhaInvestimentoEditavel } from '../investimentos-do-produto';
 import { ROTULO_CLASSIFICACAO_INVESTIMENTO } from '../rotulos';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
 
-export interface LinhaInvestimentoEditavel {
-  chave: string;
-  descricao: string;
-  classificacao: ClassificacaoInvestimentoDTO | '';
-  valor: string;
-}
+/** Sugestões de descrição: os itens da lista padrão, para recolocar um que saiu. */
+const ID_LISTA_INVESTIMENTOS = 'investimentos-padrao';
 
 export function novaLinhaInvestimento(chave: string, descricao = '', classificacao: ClassificacaoInvestimentoDTO | '' = ''): LinhaInvestimentoEditavel {
   return { chave, descricao, classificacao, valor: '' };
@@ -77,6 +74,16 @@ export function TabelaDeInvestimentos({
           <BotaoIcone icone={Plus} rotulo="Adicionar item de investimento" onClick={aoAdicionar} />
         </div>
       </div>
+      <datalist id={ID_LISTA_INVESTIMENTOS}>
+        {CATALOGO_DE_INVESTIMENTOS.map((item) => (
+          <option key={item.descricao} value={item.descricao} />
+        ))}
+      </datalist>
+      {linhas.some((linha) => linha.valor.trim() === '') && (
+        <p className="text-xs text-texto-secundario">
+          Preencha só o que se aplica: ao salvar com algum valor informado, as linhas sem valor saem da lista.
+        </p>
+      )}
       {linhas.length > 0 && (
         <>
           <Tabela>
@@ -104,6 +111,7 @@ export function TabelaDeInvestimentos({
                       className={CLASSE_CELULA_EDITAVEL}
                       value={linha.descricao}
                       onChange={(e) => aoMudar(linha.chave, 'descricao', e.target.value)}
+                      list={ID_LISTA_INVESTIMENTOS}
                       placeholder="Descrição do investimento"
                     />
                   </CelulaTabela>

@@ -57,7 +57,7 @@ export function montarRoteiro(r: RoteiroDaApresentacaoDTO): PassoDoRoteiro[] {
       alvo: 'abas-av',
       titulo: 'Uma aba por área',
       texto:
-        'Comercial, Eng. Produto, Eng. Processo, PCP e Mapa de Custo. Cada área preenche a sua aba e libera a próxima etapa; quem não é o responsável vê a aba em somente leitura.',
+        'Comercial, Eng. Produto, Eng. Processo, PCP e Mapa de Custo. Cada área preenche a sua aba e libera a próxima etapa; colegas com a atribuição da área também editam, e a alteração fica assinalada. Os demais veem a aba em somente leitura.',
     },
     !!r.avEmProduto && {
       rota: av(r.avEmProduto),

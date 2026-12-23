@@ -169,6 +169,7 @@ export function paraSecaoProdutoDTO(dados: DadosSecaoProduto | null, versao: num
       unidade: no.unidade,
       pecasPorEmbalagem: no.pecasPorEmbalagem,
       qtdEmbalagens: no.qtdEmbalagens ?? null,
+      itemId: no.itemId ?? null,
     })),
     investimentos: dados.investimentos.map(paraInvestimentoDTO),
     atualizadoEm: secao.atualizadoEm ? secao.atualizadoEm.toISOString() : null,

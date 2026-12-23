@@ -138,7 +138,8 @@ describe('equipe padrão e embalagem', () => {
     });
     const base = (await casos.secoes.obter(av.id))!.estrutura.find((no) => no.descricao === 'Base')!;
 
-    // O Eng. Produto não grava embalagem; o responsável pela Embalagem sim, apontando para a Base.
+    // Quem não tem a atribuição de Produto não grava embalagem; o responsável pela Embalagem sim, apontando para a Base.
+    logado = pcp;
     await expect(casos.salvarEmbalagens.executar({ avId: av.id, embalagens: [] })).rejects.toThrow();
     logado = embalador;
     await casos.salvarEmbalagens.executar({

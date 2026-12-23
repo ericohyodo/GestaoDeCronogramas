@@ -1,6 +1,7 @@
 /** Tipos e utilitários das verificações por regra das AVs (versão 0.16.0). */
 import { TAMANHO_MAXIMO_ASSINATURA_ALERTA, TAMANHO_MAXIMO_CHAVE_ALERTA } from '@contratos/avs.contrato';
 import { normalizarNome, type OperacaoDeReferencia, type ParametrosCapacidade } from '@contratos/capacidade-pcp';
+import type { ComposicaoAv, ItemDaAv } from '../../dominio/composicao-av';
 import type { NoEstrutura } from '../../dominio/estrutura-produto';
 import type { Operacao } from '../../dominio/operacao';
 import type { DadosSecaoCusto } from '../../dominio/repositorio-secao-custo';
@@ -53,6 +54,10 @@ export interface MaquinaNoSafer {
 }
 
 export interface ContextoDeVerificacao {
+  /** Como a AV é composta (sem valor = item único). */
+  composicao?: ComposicaoAv;
+  /** Produtos da AV de múltiplos itens. */
+  itens?: readonly ItemDaAv[];
   volumeAnual: number | null;
   produto: DadosSecaoProduto | null;
   processo: DadosSecaoProcesso | null;

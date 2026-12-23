@@ -27,23 +27,18 @@ export function podeDarAceiteDaSd(perfilAv: PerfilAvUsuario): boolean {
 }
 
 /**
- * Réplica de `podeEditarAreaNaAV` do app antigo: administrador global sempre pode; quem tem
- * `papel_av` "visualizador" nunca pode; os demais só se forem a pessoa designada para essa área
- * nesta AV específica. `competencias` não entra nesta checagem — ela é usada só para filtrar
- * quem pode *ser designado* a uma área (ver `AutorizacaoAv.exigirCompetencia`, usado em `CriarAv`);
- * exigir competência de novo aqui, além da designação em si, deixaria a própria pessoa já
- * escolhida pelo Comercial sem conseguir agir, até que um admin também lhe desse a competência
- * global — uma trava que o app antigo não tinha.
+ * Quem edita a área nesta AV (e libera a etapa dela): administrador global sempre; `papel_av` "visualizador" nunca; os demais se
+ * forem a pessoa designada ou tiverem a competência da área (desde a 0.25.0 em todas as áreas; antes, só no
+ * Comercial). A pessoa designada não precisa da competência: basta a designação. O que um colega altera fica
+ * assinalado na AV (ver `MarcadorDeAlteracoes`).
  */
 export function podeEditarArea(
   perfilGlobal: PerfilGlobalAv,
   perfilAv: PerfilAvUsuario,
   membroDaArea: string | undefined,
-  area?: Area,
+  area: Area,
 ): boolean {
   if (perfilGlobal === 'administrador') return true;
   if (perfilAv.papelAv === 'visualizador') return false;
-  // Aba Comercial: toda a equipe com competência Comercial edita, não só a pessoa designada.
-  if (area === 'comercial' && perfilAv.competencias.includes('comercial')) return true;
-  return membroDaArea === perfilAv.usuarioId;
+  return perfilAv.competencias.includes(area) || membroDaArea === perfilAv.usuarioId;
 }

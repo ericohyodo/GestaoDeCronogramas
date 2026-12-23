@@ -8,6 +8,8 @@ import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
+import type { GrupoDeCusto } from '../custo-por-composicao';
+import { LinhasPorGrupo } from './LinhasPorGrupo';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
 import type { LinhaMaterialEditavel } from '../linha-de-material';
 
@@ -29,6 +31,8 @@ export function TabelaDeMateriais({
   aoCalcular,
   acoes,
   aoSairDoCustoUnitario,
+  grupos = [],
+  semTotal = false,
 }: {
   /** Chamado ao sair do campo "Custo unit." quando o valor mudou (ex.: oferecer o custo às linhas iguais). */
   aoSairDoCustoUnitario?: (chave: string) => void;
@@ -44,7 +48,11 @@ export function TabelaDeMateriais({
   catalogo: ItemCatalogoMaterialDTO[];
   linhas: LinhaMaterialEditavel[];
   aoMudar: (chave: string, campo: keyof LinhaMaterialEditavel, valor: string) => void;
-  aoAdicionar: () => void;
+  aoAdicionar: (grupo?: string) => void;
+  /** Itens ou peças do conjunto em que as linhas são separadas; vazio na AV de item único. */
+  grupos?: readonly GrupoDeCusto[];
+  /** Sem o total da seção (em múltiplos itens, somar produtos diferentes não faz sentido). */
+  semTotal?: boolean;
   aoRemover: (chave: string) => void;
 }) {
   const total = linhas.reduce((soma, linha) => soma + (Number(linha.custoTotal) || 0), 0);
@@ -69,11 +77,11 @@ export function TabelaDeMateriais({
             Calcular
           </Botao>
           <BotaoLimparCampos aoLimpar={aoLimpar} disabled={linhas.length === 0} />
-          <BotaoIcone icone={Plus} rotulo={`Adicionar item em ${titulo}`} onClick={aoAdicionar} />
+          {grupos.length === 0 && <BotaoIcone icone={Plus} rotulo={`Adicionar item em ${titulo}`} onClick={() => aoAdicionar()} />}
         </div>
       </div>
       {acoes}
-      {linhas.length > 0 && (
+      {(linhas.length > 0 || grupos.length > 0) && (
         <>
           <Tabela>
             <thead>
@@ -104,8 +112,13 @@ export function TabelaDeMateriais({
                 </CelulaCabecalho>
               </tr>
             </thead>
-            <tbody>
-              {linhas.map((linha) => (
+            <LinhasPorGrupo
+              grupos={grupos}
+              linhas={linhas}
+              colunas={8}
+              rotuloAdicionar="Adicionar item"
+              aoAdicionar={aoAdicionar}
+              desenhar={(linha) => (
                 <LinhaTabela key={linha.chave}>
                   <CelulaTabela className="pl-3">
                     <input
@@ -177,12 +190,14 @@ export function TabelaDeMateriais({
                     <BotaoIcone icone={Trash2} rotulo="Remover item" onClick={() => aoRemover(linha.chave)} />
                   </CelulaTabela>
                 </LinhaTabela>
-              ))}
-            </tbody>
+              )}
+            />
           </Tabela>
-          <p className="self-end text-xs text-texto-secundario">
-            Total {titulo.toLowerCase()}: <span className="font-semibold text-texto">{formatarMoeda(total)}</span>
-          </p>
+          {!semTotal && (
+            <p className="self-end text-xs text-texto-secundario">
+              Total {titulo.toLowerCase()}: <span className="font-semibold text-texto">{formatarMoeda(total)}</span>
+            </p>
+          )}
         </>
       )}
       <datalist id={idCatalogo}>

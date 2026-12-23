@@ -28,7 +28,7 @@ export interface CasosDeUsoPortfolio {
   obterConteudoDesenho: ObterConteudoDesenhoPortfolio;
   abrirDesenho: AbrirDesenhoPortfolio;
   obterDaAv: ObterPortfolioDaAv;
-  salvarChecagem: SalvarChecagemPortfolio;
+  salvarChecagem: Pick<SalvarChecagemPortfolio, 'executar'>;
   concluirAv: ConcluirAvPortfolio;
 }
 

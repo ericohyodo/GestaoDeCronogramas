@@ -2,7 +2,7 @@ import type { NoEstrutura } from '../dominio/estrutura-produto';
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
 import type { AreaInvestimento, ClassificacaoInvestimento, Investimento } from '../dominio/investimento';
 import type { DadosSecaoProduto, RepositorioSecaoProduto } from '../dominio/repositorio-secao-produto';
-import type { SecaoProduto } from '../dominio/secao-produto';
+import type { ItemSimilar, SecaoProduto } from '../dominio/secao-produto';
 
 interface LinhaSecaoProduto {
   av_id: string;
@@ -72,6 +72,7 @@ interface LinhaNoEstrutura {
   unidade: string | null;
   pecas_por_embalagem: number | null;
   qtd_embalagens: number | null;
+  item_id: string | null;
 }
 
 const AREA = 'produto' as const;
@@ -92,8 +93,8 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
       ),
       excluirEstrutura: db.prepare<[string]>('DELETE FROM av_estrutura_produto WHERE av_id = ?'),
       inserirNoEstrutura: db.prepare<[LinhaNoEstrutura]>(`
-        INSERT INTO av_estrutura_produto (id, av_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem, qtd_embalagens)
-        VALUES (@id, @av_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem, @qtd_embalagens)
+        INSERT INTO av_estrutura_produto (id, av_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem, qtd_embalagens, item_id)
+        VALUES (@id, @av_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem, @qtd_embalagens, @item_id)
       `),
       salvarSecao: db.prepare<[LinhaSecaoProduto]>(`
         INSERT INTO av_secao_produto (
@@ -209,6 +210,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
         unidade: no.unidade,
         pecas_por_embalagem: no.pecasPorEmbalagem,
         qtd_embalagens: no.qtdEmbalagens ?? null,
+        item_id: no.itemId ?? null,
       });
     }
   }
@@ -239,6 +241,7 @@ function paraNoEntidade(linha: LinhaNoEstrutura): NoEstrutura {
     unidade: linha.unidade,
     pecasPorEmbalagem: linha.pecas_por_embalagem,
     qtdEmbalagens: linha.qtd_embalagens ?? null,
+    itemId: linha.item_id ?? null,
   };
 }
 
@@ -250,13 +253,21 @@ function paraBoolLinha(valor: boolean | null | undefined): number | null {
   return valor == null ? null : valor ? 1 : 0;
 }
 
-/** Lê a lista JSON de itens similares; conteúdo inválido vira lista vazia (não derruba a tela). */
-/** Lê a lista JSON de itens similares; texto inválido vira lista vazia. */
-export function lerItensSimilares(valor: string | null): string[] {
+/**
+ * Lê a lista JSON de itens similares: textos (sem código indicado) ou pares texto/desenho. Conteúdo inválido vira
+ * lista vazia (não derruba a tela).
+ */
+export function lerItensSimilares(valor: string | null): ItemSimilar[] {
   if (!valor) return [];
   try {
     const lista: unknown = JSON.parse(valor);
-    return Array.isArray(lista) ? lista.filter((item): item is string => typeof item === 'string') : [];
+    if (!Array.isArray(lista)) return [];
+    return lista.flatMap((item: unknown): ItemSimilar[] => {
+      if (typeof item === 'string') return [{ texto: item, desenho: null }];
+      if (typeof item !== 'object' || item === null) return [];
+      const { texto, desenho } = item as Record<string, unknown>;
+      return typeof texto === 'string' ? [{ texto, desenho: typeof desenho === 'string' ? desenho : null }] : [];
+    });
   } catch {
     return [];
   }
@@ -349,7 +360,9 @@ function paraSecaoLinha(secao: SecaoProduto): LinhaSecaoProduto {
     info_complementar: secao.infoComplementar,
     prazo_prototipo_dias: secao.prazoPrototipoDias,
     item_similar: paraBoolLinha(secao.itemSimilar),
-    itens_similares: secao.itensSimilares.length ? JSON.stringify(secao.itensSimilares) : null,
+    itens_similares: secao.itensSimilares.length
+      ? JSON.stringify(secao.itensSimilares.map((item) => (item.desenho === null ? item.texto : item)))
+      : null,
     complexidade: secao.complexidade,
     material_principal: secao.materialPrincipal,
     processo_principal: secao.processoPrincipal,

@@ -1,5 +1,80 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.25.0 — 23/12/2026
+
+### Novidades
+- **Colegas da área também editam a AV:** quem tem a atribuição da área (Eng. Produto, Eng. Processo, PCP ou Mapa de
+  Custo, definida em Usuários) edita a aba mesmo quando o responsável é outra pessoa. Antes, só no Comercial.
+  - O bloco Embalagem segue a atribuição de Eng. Produto.
+  - Quem não tem a atribuição e o papel Visualizador continuam em somente leitura.
+- **Alteração assinalada:** no topo da aba (e no bloco Embalagem) aparece "Alterado por Fulano, em 12/12/26 13:40h", com
+  a última alteração de cada pessoa que não é o responsável, inclusive o administrador.
+  - A marca continua depois que o responsável salva. Salvar sem mudar nada não assinala.
+  - Vale para as alterações feitas a partir desta versão.
+- **Liberar a próxima etapa:** quem edita a aba também libera. O histórico de etapas mostra quem liberou.
+
+### Técnico
+- Migração 0080: tabela `av_alteracoes_de_outros`.
+
+## 0.24.0 — 23/12/2026
+
+### Novidades
+- **Tipo da AV, obrigatório na abertura:** item único, múltiplos itens ou conjunto. O formulário muda conforme a
+  escolha.
+- **Múltiplos itens:** cada desenho é um produto da mesma AV.
+  - Abertura com uma linha por item (código, descrição e volume); dá para colar do Excel.
+  - Uma árvore de estrutura e uma lista de embalagens por item, com **Copiar para os outros itens**.
+  - As operações e as taxas são as mesmas para todos: uma linha por operação no Mapa de Custo.
+  - Mapa de Custo, Excel e Finalização mostram o custo de cada item. O markup é um só, com um preço por código.
+  - O PCP usa a soma dos volumes.
+- **Conjunto:** código, descrição e volume do conjunto, mais os componentes de 2º nível.
+  - Os componentes já entram na estrutura do produto, com quantidade 1. Matérias-primas e insumos são incluídos lá.
+  - Cada componente tem o seu roteiro, além da montagem.
+  - O Mapa de Custo separa materiais e operações por componente, multiplica pela quantidade por conjunto e mostra a
+    **Soma do conjunto** numa linha abaixo da listagem.
+- **Desenhos por código:** cada item (múltiplos itens), ou o conjunto e cada componente (conjunto), tem os seus.
+  - Comercial: um campo de anexo por código. O bloco só fica completo quando todos têm desenho.
+  - Eng. Produto: aceite do desenho do cliente, desenho Ferkoda e proposta ao Comercial separados por código.
+  - Desenho anexado antes da separação aparece em **sem código definido**, para indicar a qual código pertence.
+  - "Salvar anexos na pasta" cria uma subpasta por código.
+- **Item similar:** cada um indica a qual desenho da AV se refere, e a Eng. Processo vê essa indicação.
+- **Separar em itens**, na aba Comercial: transforma uma AV de item único com vários códigos no mesmo campo em
+  múltiplos itens, com revisão antes de salvar. Não pode ser desfeito.
+- Lista de AVs: botões à esquerda, abaixo do título; o tipo aparece na linha, e a busca também acha pelo código.
+
+### Alterações na Eng. Produto
+- **Dados de Entrada Técnica:** ficam Desenho 3D, Normas Técnicas, Requisitos do Cliente e o escopo técnico, só com as
+  caixas de marcação. O caminho das evidências saiu e não é mais exigido.
+- **Riscos, premissas e restrições:** saíram Recursos do Projeto, Prazo do protótipo, Complexidade, Material principal e
+  Processo principal.
+- O que já estava preenchido nos campos retirados continua guardado no banco.
+
+### Investimentos da Eng. Produto
+- Ao salvar com algum valor informado, as **linhas sem valor saem sozinhas**. Zero digitado fica.
+- Em AVs já gravadas, essas linhas deixam de aparecer ao abrir a aba.
+- Para recolocar um item, use "+": a descrição sugere a lista padrão e já traz a classificação.
+
+### Alterações na Eng. Processo
+- **Copiar de item existente** passa a ser o primeiro botão. **Guardar como modelo** e **Carregar Modelo Salvo** (antes
+  "Usar modelo da família") ficam abaixo das operações.
+- O **Resumo de investimentos** virou um bloco próprio, o último da aba, ao lado do Layout e em tamanho menor.
+- O bloco **Prazo** saiu e não é mais exigido. O que já estava preenchido continua guardado no banco.
+
+### Verificação da Eng. Processo
+- **Ausência:** compara operações, não máquinas. Só pede justificativa quando uma operação da maioria das AVs similares não
+  existe na sequência; a mesma operação em outra máquina, ou com nome parecido, não gera alerta.
+- O aviso de máquina que nenhuma similar usa saiu.
+- **Produtividade:** um aviso só por operação, sem justificativa, quando a pç/h ou a eficiência digitada está acima do SAFER.
+  Abaixo não avisa. A tolerância de eficiência saiu das Configurações.
+
+### Observações
+- As AVs existentes continuam como item único.
+- Remover um item salvo apaga a estrutura, a embalagem e os materiais dele (o app pede confirmação).
+
+### Técnico
+- Migração 0078: `av.composicao`, tabela `av_itens`, item na estrutura e item/peça nas linhas de custo.
+- Migração 0079: código do desenho em `av_anexos` e em `av_proposta_design` (uma proposta por AV e desenho).
+
 ## 0.23.1 — 23/12/2026
 
 ### Novidades

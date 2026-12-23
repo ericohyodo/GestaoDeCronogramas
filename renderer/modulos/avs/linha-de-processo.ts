@@ -13,20 +13,26 @@ export interface LinhaProcessoEditavel {
   custoTotal: string;
   /** `true` quando o custo foi digitado à mão; senão ele acompanha o cálculo automático. Não é gravado. */
   custoManual: boolean;
+  /** Conjunto: peça a que a operação pertence. */
+  grupo?: string;
+  /** Conjunto: peças do componente em cada conjunto; vazio = 1. */
+  quantidade?: string;
 }
 
 /**
- * Custo automático da operação por peça: (taxa MOD + taxa MOI + taxa GGF) ÷ peças por hora. Sem peças/hora
+ * Custo automático da operação por peça: (taxa MOD + taxa MOI + taxa GGF) ÷ peças por hora. No conjunto, vezes
+ * as peças do componente em cada conjunto. Sem peças/hora
  * (ou sem nenhuma taxa) não há como calcular e o resultado é vazio.
  */
 export function custoAutomatico(
-  linha: Pick<LinhaProcessoEditavel, 'taxaMod' | 'taxaMoi' | 'taxaGgf' | 'pecasHora'>,
+  linha: Pick<LinhaProcessoEditavel, 'taxaMod' | 'taxaMoi' | 'taxaGgf' | 'pecasHora' | 'quantidade'>,
 ): string {
   const taxas = [linha.taxaMod, linha.taxaMoi, linha.taxaGgf];
   const pecasPorHora = Number(linha.pecasHora);
   if (taxas.every((taxa) => taxa.trim() === '') || !(pecasPorHora > 0)) return '';
   const somaDasTaxas = taxas.reduce((total, taxa) => total + (Number(taxa) || 0), 0);
-  return String(Math.round((somaDasTaxas / pecasPorHora) * 10_000) / 10_000);
+  const quantidade = linha.quantidade?.trim() ? Number(linha.quantidade) || 0 : 1;
+  return String(Math.round((somaDasTaxas / pecasPorHora) * quantidade * 10_000) / 10_000);
 }
 
 /** Um custo salvo diferente do cálculo automático foi digitado à mão e deve ser mantido assim. */
@@ -46,7 +52,7 @@ export function alterarLinhaProcesso(
 ): LinhaProcessoEditavel {
   const proxima = { ...linha, [campo]: valor } as LinhaProcessoEditavel;
   if (campo === 'custoTotal') proxima.custoManual = valor.trim() !== '';
-  const afetaOCalculo = ['custoTotal', 'taxaMod', 'taxaMoi', 'taxaGgf', 'pecasHora'].includes(campo);
+  const afetaOCalculo = ['custoTotal', 'taxaMod', 'taxaMoi', 'taxaGgf', 'pecasHora', 'quantidade'].includes(campo);
   if (!proxima.custoManual && afetaOCalculo) proxima.custoTotal = custoAutomatico(proxima);
   return proxima;
 }
@@ -56,7 +62,7 @@ export function calcularLinhaProcesso(linha: LinhaProcessoEditavel): LinhaProces
   return { ...linha, custoManual: false, custoTotal: custoAutomatico(linha) };
 }
 
-export function novaLinhaProcesso(chave: string): LinhaProcessoEditavel {
+export function novaLinhaProcesso(chave: string, grupo?: string): LinhaProcessoEditavel {
   return {
     chave,
     processo: '',
@@ -69,6 +75,7 @@ export function novaLinhaProcesso(chave: string): LinhaProcessoEditavel {
     taxaGgf: '',
     custoTotal: '',
     custoManual: false,
+    ...(grupo ? { grupo } : {}),
   };
 }
 

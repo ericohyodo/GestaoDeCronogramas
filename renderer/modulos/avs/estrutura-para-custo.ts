@@ -1,4 +1,5 @@
-import type { TipoNoEstruturaDTO } from '@contratos/avs.contrato';
+import { BLOCO_PROCESSO_RAIZ, type ComposicaoAvDTO, type TipoNoEstruturaDTO } from '@contratos/avs.contrato';
+import { chaveDoNo } from './processo/modelo';
 
 // =====================================================================================================
 // Estrutura do produto → linhas do Mapa de Custo. Cada item da estrutura vira uma linha, na ordem da árvore
@@ -16,6 +17,7 @@ export interface NoDaEstrutura {
   /** Texto da tela; vazio = 1. */
   quantidade: string;
   unidade: string;
+  itemId?: string | null;
 }
 
 /** Linha que vai para o Mapa de Custo. */
@@ -24,6 +26,8 @@ export interface ItemDaEstruturaParaCusto {
   descricao: string;
   quantidade: number | null;
   unidade: string;
+  /** Item ou peça a que a linha pertence (AVs de múltiplos itens e de conjunto). */
+  grupo?: string;
 }
 
 // 8 casas: embalagens viram frações pequenas (1/30 000 pç/cx) que 4 casas zerariam.
@@ -41,6 +45,8 @@ const quantidadePropria = (no: NoDaEstrutura) => (no.quantidade.trim() === '' ? 
 export function itensDaEstruturaParaCusto(
   nos: readonly NoDaEstrutura[],
   tipos: readonly TipoNoEstruturaDTO[],
+  /** Como agrupar: por produto, pela peça mais próxima (conjunto) ou sem grupo (item único). */
+  composicao: ComposicaoAvDTO = 'unico',
 ): ItemDaEstruturaParaCusto[] {
   const chaves = new Set(nos.map((no) => no.chave));
   const filhos = new Map<string | null, NoDaEstrutura[]>();
@@ -52,17 +58,22 @@ export function itensDaEstruturaParaCusto(
 
   const resultado: ItemDaEstruturaParaCusto[] = [];
   const visitados = new Set<string>();
-  const visitar = (no: NoDaEstrutura, multiplicador: number) => {
+  const visitar = (no: NoDaEstrutura, multiplicador: number, pecaDoPai: string) => {
     // Árvore com ciclo (dado corrompido) não trava a tela.
     if (visitados.has(no.chave)) return;
     visitados.add(no.chave);
     const quantidade = quantidadePropria(no) * multiplicador;
-    if (tipos.includes(no.tipo) && no.descricao.trim()) {
-      resultado.push({ codigo: no.codigo.trim(), descricao: no.descricao.trim(), quantidade: arredondar(quantidade), unidade: no.unidade.trim() });
+    const peca = no.tipo === 'componente' || no.tipo === 'conjunto' ? chaveDoNo(no) : pecaDoPai;
+    const grupo = composicao === 'multiplo' ? (no.itemId ?? undefined) : composicao === 'conjunto' ? peca : undefined;
+    // No conjunto, componente com itens dentro é fabricado: o custo dele são os materiais e as operações da peça.
+    // Uma linha para ele mesmo contaria duas vezes. Sem nada dentro, é comprado e tem a sua linha.
+    const fabricado = composicao === 'conjunto' && no.tipo === 'componente' && filhos.has(no.chave);
+    if (tipos.includes(no.tipo) && no.descricao.trim() && !fabricado) {
+      resultado.push({ codigo: no.codigo.trim(), descricao: no.descricao.trim(), quantidade: arredondar(quantidade), unidade: no.unidade.trim(), ...(grupo ? { grupo } : {}) });
     }
-    for (const filho of filhos.get(no.chave) ?? []) visitar(filho, quantidade);
+    for (const filho of filhos.get(no.chave) ?? []) visitar(filho, quantidade, peca);
   };
-  for (const raiz of filhos.get(null) ?? []) visitar(raiz, 1);
+  for (const raiz of filhos.get(null) ?? []) visitar(raiz, 1, BLOCO_PROCESSO_RAIZ);
   return resultado;
 }
 
@@ -72,6 +83,7 @@ interface LinhaDeMaterial {
   descricao: string;
   qtdeBruta: string;
   unidadeMedida: string;
+  grupo?: string;
 }
 
 const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -97,6 +109,7 @@ export function mesclarItensDaEstrutura<L extends LinhaDeMaterial>(
     const existente = resultado.findIndex(
       (linha, indice) =>
         !usadas.has(indice) &&
+        (linha.grupo ?? '') === (item.grupo ?? '') &&
         ((item.codigo !== '' && linha.codigoItem.trim() !== '' && igual(linha.codigoItem, item.codigo)) ||
           igual(linha.descricao, item.descricao)),
     );
@@ -109,6 +122,7 @@ export function mesclarItensDaEstrutura<L extends LinhaDeMaterial>(
       usadas.add(resultado.length);
       resultado.push({
         ...novaLinha(indiceDoItem),
+        ...(item.grupo ? { grupo: item.grupo } : {}),
         codigoItem: item.codigo,
         descricao: item.descricao,
         qtdeBruta: quantidade,

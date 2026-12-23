@@ -28,7 +28,7 @@ export function ResumoInvestimentosProcesso({
   const matriz = matrizDeInvestimentos(operacoes);
   const totalFerkoda = CATEGORIAS_INVESTIMENTO_OPERACAO.reduce((soma, categoria) => soma + matriz[categoria].ferkoda, 0);
   const totalCliente = CATEGORIAS_INVESTIMENTO_OPERACAO.reduce((soma, categoria) => soma + matriz[categoria].cliente, 0);
-  const celula = 'py-1.5 text-right tabular-nums';
+  const celula = 'whitespace-nowrap py-1.5 pl-2 text-right tabular-nums';
 
   return (
     <div className="flex flex-col gap-3">
@@ -37,7 +37,7 @@ export function ResumoInvestimentosProcesso({
         <Ajuda texto="Soma dos investimentos lançados nas operações de todas as peças, por categoria e por quem paga. É o que entra na Finalização Comercial da AV e nos relatórios." />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[30rem] text-sm">
+        <table className="w-full min-w-[22rem] text-xs">
           <thead>
             <tr className="text-[11px] text-texto-secundario">
               <th className="py-1 text-left font-medium">Categoria</th>

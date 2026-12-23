@@ -109,7 +109,7 @@ export class ObterSecaoPcp implements CasoDeUso<string, SecaoPcpDTO> {
   }
 }
 
-/** Só quem responde pelo PCP (ou administrador) grava a seção. */
+/** Grava a seção quem responde pelo PCP, quem tem a atribuição de PCP ou o administrador. */
 export class SalvarSecaoPcp implements CasoDeUso<AtualizarSecaoPcpEntrada, SecaoPcpDTO> {
   constructor(
     private readonly repositorioAvs: RepositorioAvs,

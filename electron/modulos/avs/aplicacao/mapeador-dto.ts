@@ -21,6 +21,7 @@ export function paraAvResumoDTO(av: Av, nomesPorId: Map<string, string>): AvResu
   return {
     id: av.id,
     tipo: av.tipo,
+    composicao: av.composicao,
     itemPortfolioId: av.itemPortfolioId,
     numero: av.numero,
     cliente: av.cliente,
@@ -40,6 +41,7 @@ export function paraAvResumoDTO(av: Av, nomesPorId: Map<string, string>): AvResu
 export function paraAvDetalheDTO(av: Av, nomesPorId: Map<string, string>, versaoComercial: number): AvDetalheDTO {
   return {
     ...paraAvResumoDTO(av, nomesPorId),
+    itens: av.itens,
     camposPendentes: av.camposPendentes ?? [],
     pasta: av.pasta,
     criadoPorNome: av.criadoPor ? (nomesPorId.get(av.criadoPor) ?? null) : null,

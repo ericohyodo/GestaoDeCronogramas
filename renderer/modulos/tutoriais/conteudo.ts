@@ -78,6 +78,11 @@ export const TOPICOS: TopicoDoTutorial[] = [
           'O Comercial cria a AV e indica o responsável de cada área (Comercial, Eng. Produto, Eng. Processo, PCP e Mapa de Custo). Cada responsável recebe um aviso no sino.',
       },
       {
+        titulo: 'Item único, múltiplos itens ou conjunto',
+        texto:
+          'O tipo é escolhido ao abrir a AV. Múltiplos itens: produtos parecidos, com as mesmas operações e taxas; cada um tem a sua estrutura, embalagem e custo. Conjunto: um produto montado com componentes; cada componente tem o seu roteiro, e o Mapa de Custo mostra a soma do conjunto. Uma AV de item único vira de múltiplos itens pelo botão "Separar em itens", na aba Comercial.',
+      },
+      {
         titulo: 'Etapas em sequência',
         texto:
           'A AV passa por Comercial → Eng. Produto → Eng. Processo → PCP → Mapa de Custo → Proposta → SD. Só o responsável da área da etapa atual libera a próxima, pelo botão "Salvar e Liberar Próximo".',
@@ -95,7 +100,7 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Desenho do item',
         texto:
-          'Na aba Comercial, o bloco "Desenho do item" (logo após Identificação) recebe o desenho da cotação e é obrigatório. Os anexos da AV aceitam PDF, JPG, JPEG, TIFF, PNG e BMP de até 25 MB; o TIFF abre no visualizador do Windows.',
+          'Na aba Comercial, o bloco "Desenho do item" (logo após Identificação) recebe o desenho da cotação e é obrigatório. Com vários itens ou conjunto, há um anexo por código, e todos precisam do desenho. Os anexos da AV aceitam PDF, JPG, JPEG, TIFF, PNG e BMP de até 25 MB; o TIFF abre no visualizador do Windows.',
       },
       {
         titulo: 'Embalagem na estrutura',
@@ -105,7 +110,7 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Templates de operações',
         texto:
-          'Na aba Eng. Processo, "Usar modelo da família" traz sequências prontas com "(referência)" no nome: bases forjadas, venturi e estamparia, tiradas das folhas de processo. Escolha antes a peça de destino, aplique o modelo mais parecido, apague as etapas que não se aplicam e ajuste máquina e peças por hora.',
+          'Na aba Eng. Processo, "Carregar Modelo Salvo", abaixo das operações, traz sequências prontas com "(referência)" no nome: bases forjadas, venturi e estamparia, tiradas das folhas de processo. Escolha antes a peça de destino, aplique o modelo mais parecido, apague as etapas que não se aplicam e ajuste máquina e peças por hora.',
       },
       {
         titulo: 'Eng. Processo por peça',
@@ -140,12 +145,12 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Itens que não se aplicam',
         texto:
-          'Em "Dados de Entrada Técnica" (Eng. Produto), marque N/A no item que foi visto mas não se aplica. Item marcado como Disponível pede o link ou a pasta da evidência.',
+          'Em "Dados de Entrada Técnica" (Eng. Produto), marque Existente, Disponível ou N/A em cada item. Os arquivos ficam na pasta da AV: não é preciso informar o caminho.',
       },
       {
         titulo: 'Salvar e somente leitura',
         texto:
-          'Salve antes de sair da aba. Se a aba não é sua, ela aparece como somente leitura. Se outra pessoa salvou a mesma aba depois que você abriu, o app avisa e oferece "Recarregar aba": copie o que digitou antes de recarregar.',
+          'Salve antes de sair da aba. Edita a aba e libera a etapa o responsável ou quem tem a atribuição da área; para os demais ela é somente leitura. O que um colega altera fica assinalado no topo da aba ("Alterado por…, em…"). Se outra pessoa salvou a mesma aba depois que você abriu, o app avisa e oferece "Recarregar aba": copie o que digitou antes de recarregar.',
       },
       {
         titulo: 'Finalizar a AV',

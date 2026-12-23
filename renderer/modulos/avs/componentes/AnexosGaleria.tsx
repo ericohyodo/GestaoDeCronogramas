@@ -2,7 +2,7 @@
 
 import { formatarDataHora } from '@/compartilhado/formatacao';
 import { ExternalLink, Eye, FileText, Image as ImageIcon, Paperclip, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { AnexoAvDTO, AreaAvDTO, ConteudoAnexoDTO } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { urlDeBase64 } from '@/compartilhado/arquivos';
@@ -41,17 +41,31 @@ export interface FonteDeAnexos {
   excluir(id: string): Promise<null>;
 }
 
+/** Leituras em andamento por AV: várias galerias abertas juntas usam a mesma consulta. */
+const leituras = new Map<string, Promise<AnexoAvDTO[]>>();
+
+/** Anexos da AV inteira, numa consulta só para todas as galerias montadas ao mesmo tempo. */
+function listarAnexosDaAv(avId: string): Promise<AnexoAvDTO[]> {
+  const emAndamento = leituras.get(avId);
+  if (emAndamento) return emAndamento;
+  const leitura = clienteDesktop.avs.listarAnexos(avId).finally(() => leituras.delete(avId));
+  leituras.set(avId, leitura);
+  return leitura;
+}
+
 /**
  * Anexos de uma seção da AV.
  * @param avId AV dona dos arquivos
  * @param secao área da AV (a lista vem da AV inteira e é filtrada pela seção)
+ * @param desenho chave do código dono dos arquivos; ausente = todos os da seção
  */
-function fonteDaAv(avId: string, secao: AreaAvDTO): FonteDeAnexos {
+function fonteDaAv(avId: string, secao: AreaAvDTO, desenho?: string): FonteDeAnexos {
+  const daGaleria = (anexo: AnexoAvDTO) => anexo.secao === secao && (desenho === undefined || anexo.desenho === desenho);
   return {
-    listar: async () => (await clienteDesktop.avs.listarAnexos(avId)).filter((anexo) => anexo.secao === secao),
+    listar: async () => (await listarAnexosDaAv(avId)).filter(daGaleria),
     anexar: async () => {
-      const lista = await clienteDesktop.avs.selecionarEAnexar({ avId, secao });
-      return lista ? lista.filter((anexo) => anexo.secao === secao) : null;
+      const lista = await clienteDesktop.avs.selecionarEAnexar({ avId, secao, desenho });
+      return lista ? lista.filter(daGaleria) : null;
     },
     obterConteudo: (id) => clienteDesktop.avs.obterConteudoAnexo(id),
     abrir: (id) => clienteDesktop.avs.abrirAnexo(id),
@@ -59,10 +73,21 @@ function fonteDaAv(avId: string, secao: AreaAvDTO): FonteDeAnexos {
   };
 }
 
+/**
+ * Desenhos de uma seção que não pertencem a nenhum código atual da AV (anexados antes de a AV virar de múltiplos itens,
+ * ou de um componente que mudou de código).
+ * @param chaves chaves dos desenhos da AV
+ */
+export function fonteSemCodigo(avId: string, secao: AreaAvDTO, chaves: readonly string[]): FonteDeAnexos {
+  const base = fonteDaAv(avId, secao);
+  return { ...base, listar: async () => (await base.listar()).filter((anexo) => !chaves.includes(anexo.desenho)) };
+}
+
 /** Galeria de desenhos/evidências anexados a uma AV, com pré-visualização de PDF e imagens. */
 export function AnexosGaleria({
   avId,
   secao,
+  desenho,
   fonte,
   titulo = 'Desenhos e evidências',
   ajuda,
@@ -70,9 +95,17 @@ export function AnexosGaleria({
   desabilitado = false,
   somenteLeitura = false,
   textoVazio,
+  semAnexar = false,
+  acaoDoAnexo,
 }: {
   avId: string;
   secao: AreaAvDTO;
+  /** Código dono dos arquivos (chave do desenho); ausente = todos os da seção. */
+  desenho?: string;
+  /** Sem o botão de anexar, mas ainda com excluir. */
+  semAnexar?: boolean;
+  /** Controle extra na linha de cada arquivo (ex.: indicar o código). */
+  acaoDoAnexo?: (anexo: AnexoAvDTO) => ReactNode;
   /** Outra origem dos arquivos (ex.: desenho de referência do item de portfólio). Passe um objeto estável. */
   fonte?: FonteDeAnexos;
   /** Só lista e visualiza: sem anexar nem excluir. */
@@ -94,7 +127,7 @@ export function AnexosGaleria({
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
   const [visualizando, setVisualizando] = useState<AnexoAvDTO | null>(null);
 
-  const origem = useMemo(() => fonte ?? fonteDaAv(avId, secao), [fonte, avId, secao]);
+  const origem = useMemo(() => fonte ?? fonteDaAv(avId, secao, desenho), [fonte, avId, secao, desenho]);
 
   useEffect(() => {
     let cancelado = false;
@@ -159,7 +192,7 @@ export function AnexosGaleria({
           <TituloSecao>{titulo}</TituloSecao>
           {ajuda && <Ajuda texto={ajuda} />}
         </div>
-        {!somenteLeitura && (
+        {!somenteLeitura && !semAnexar && (
           <Botao icone={Paperclip} tamanho="sm" onClick={() => void adicionar()} disabled={enviando || desabilitado}>
             {enviando ? 'Anexando…' : 'Anexar arquivo'}
           </Botao>
@@ -196,6 +229,7 @@ export function AnexosGaleria({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
+                {acaoDoAnexo?.(anexo)}
                 {ehTiff(anexo.tipoMime) ? (
                   <BotaoIcone
                     icone={ExternalLink}

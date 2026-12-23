@@ -63,7 +63,9 @@ export function verificarProduto(ctx: ContextoDeVerificacao): Alerta[] {
   // E4: quantidade zero ou vazia (a embalagem é de outro bloco e tem verificação própria).
   for (const no of dados.estrutura) {
     if (no.tipo === 'embalagem' || (no.quantidade != null && no.quantidade > 0)) continue;
-    alertas.adicionar('E4', 'atencao', chaveDoNo(no), `"${no.descricao}" está na estrutura sem quantidade.`, no.descricao, [], {
+    const produto = ctx.itens?.find((item) => item.id === no.itemId)?.codigo;
+    const chave = produto ? `${normalizarTexto(produto)}|${chaveDoNo(no)}` : chaveDoNo(no);
+    alertas.adicionar('E4', 'atencao', chave, `"${no.descricao}" está na estrutura${produto ? ` do item ${produto}` : ''} sem quantidade.`, no.descricao, [], {
       quantidade: no.quantidade,
     });
   }

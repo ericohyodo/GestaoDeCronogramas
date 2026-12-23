@@ -23,6 +23,8 @@ export interface NoEditavel {
   pecasPorEmbalagem: string;
   /** Só embalagens: quantas embalagens levam essas peças (texto da tela). Vazio = 1. */
   qtdEmbalagens: string;
+  /** AV de múltiplos itens: produto dono da árvore. */
+  itemId?: string | null;
 }
 
 export type DadosDoItem = Omit<NoEditavel, 'chave'>;

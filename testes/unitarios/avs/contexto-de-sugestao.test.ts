@@ -125,7 +125,7 @@ function montar(opcoes: { semPermissao?: boolean; similares?: string[]; comProce
     return { id: 'u1', nome: 'Erico', perfil: 'administrador' as const };
   });
   const deps: DependenciasContextoDeSugestao = {
-    avs: { obterPorId: async (id: string) => (id === 'alvo' ? ({ id: 'alvo' } as never) : null) },
+    avs: { obterPorId: async (id: string) => (id === 'alvo' ? ({ id: 'alvo', itens: [] } as never) : null) },
     autorizacao: { exigirEdicaoDaArea: exigir },
     obterAv: { executar: async (id: string) => avDetalhe(id, id === 'alvo' ? 'AV 26-011' : `AV 26-${id}`) },
     produto: { executar: async (id: string) => produto(id !== 'alvo' || true) },
@@ -154,7 +154,7 @@ describe('MontarContextoDeSugestao', () => {
   it('exige poder editar a área da seção', async () => {
     const { caso, exigir } = montar({ semPermissao: true });
     await expect(caso.executar({ avId: 'alvo', secao: 'processo' })).rejects.toBeInstanceOf(ErroSemPermissaoNaArea);
-    expect(exigir).toHaveBeenCalledWith({ id: 'alvo' }, 'processo');
+    expect(exigir).toHaveBeenCalledWith(expect.objectContaining({ id: 'alvo' }), 'processo');
   });
 
   it('não envia contatos, nomes de pessoas, cliente, pastas, links nem croquis', async () => {

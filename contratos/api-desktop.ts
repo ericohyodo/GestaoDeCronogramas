@@ -96,11 +96,15 @@ import type {
   DeclinarAvEntrada,
   GerarAvsExemploSaida,
   GrupoAvDTO,
+  AlteracaoDeOutroDTO,
   HistoricoAvItemDTO,
   LinhaRelatorioAvDTO,
   AnexarDocumentosEntrada,
   CandidatoDaEquipeDTO,
   DecidirPropostaDesignEntrada,
+  DefinirDesenhoDoAnexoEntrada,
+  DesenhoDaAvDTO,
+  EnviarPropostaDesignEntrada,
   PropostaDesignDTO,
   SalvarPropostaDesignEntrada,
   AnexosSalvosNaPastaDTO,
@@ -345,9 +349,10 @@ export interface ApiDesktop {
     /** Abre a pasta no Explorer (sem caminho) ou um arquivo dela no programa padrão. */
     abrirDaPasta(entrada: { avId: string; caminhoRelativo?: string | null }): Promise<Resultado<null>>;
     listarDocumentosDoCliente(avId: string): Promise<Resultado<DocumentoDoClienteDTO[]>>;
-    obterPropostaDesign(avId: string): Promise<Resultado<PropostaDesignDTO>>;
+    /** Desenhos da AV por código, com o aceite e a proposta Ferkoda de cada um. */
+    listarDesenhos(avId: string): Promise<Resultado<DesenhoDaAvDTO[]>>;
     salvarPropostaDesign(entrada: SalvarPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
-    enviarPropostaDesign(avId: string): Promise<Resultado<PropostaDesignDTO>>;
+    enviarPropostaDesign(entrada: EnviarPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
     decidirPropostaDesign(entrada: DecidirPropostaDesignEntrada): Promise<Resultado<PropostaDesignDTO>>;
     anexarDocumentosDoCliente(entrada: AnexarDocumentosEntrada): Promise<Resultado<DocumentoDoClienteDTO[]>>;
     avancarEtapa(entrada: AvancarEtapaEntrada): Promise<Resultado<AvDetalheDTO>>;
@@ -361,6 +366,8 @@ export interface ApiDesktop {
     obterCenariosMarkup(avId: string): Promise<Resultado<CenariosMarkupDTO>>;
     salvarCenariosMarkup(entrada: SalvarCenariosMarkupEntrada): Promise<Resultado<CenariosMarkupDTO>>;
     listarHistorico(avId: string): Promise<Resultado<HistoricoAvItemDTO[]>>;
+    /** Quem alterou cada área sem ser o responsável, do mais recente para o mais antigo. */
+    listarAlteracoesDeOutros(avId: string): Promise<Resultado<AlteracaoDeOutroDTO[]>>;
     obterCatalogoCusto(): Promise<Resultado<CatalogoCustoDTO>>;
     obterSecaoCusto(avId: string): Promise<Resultado<SecaoCustoDTO>>;
     salvarSecaoCusto(entrada: AtualizarSecaoCustoEntrada): Promise<Resultado<SecaoCustoDTO>>;
@@ -400,6 +407,7 @@ export interface ApiDesktop {
     listarAnexos(avId: string): Promise<Resultado<AnexoAvDTO[]>>;
     /** Abre o seletor de arquivos do SO; devolve null se o usuário cancelar. */
     selecionarEAnexar(entrada: SelecionarEAnexarEntrada): Promise<Resultado<AnexoAvDTO[] | null>>;
+    definirDesenhoDoAnexo(entrada: DefinirDesenhoDoAnexoEntrada): Promise<Resultado<null>>;
     copiarAnexosDeOutraAv(entrada: CopiarAnexosDeOutraAvEntrada): Promise<Resultado<AnexoAvDTO[]>>;
     /** Lê o arquivo do disco e devolve o conteúdo em base64, para pré-visualização. */
     obterConteudoAnexo(anexoId: string): Promise<Resultado<ConteudoAnexoDTO>>;

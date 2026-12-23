@@ -6,6 +6,7 @@
 import {
   CATEGORIAS_INVESTIMENTO_OPERACAO,
   SECOES_CUSTO_MATERIAL,
+  type AvDetalheDTO,
   type ExportarMapaCustoExcelEntrada,
   type InvestimentoDTO,
   type LinhaResumoPlanilhaDTO,
@@ -15,6 +16,7 @@ import {
   type SecaoProdutoDTO,
   type TabelaPlanilhaDTO,
 } from '@contratos/avs.contrato';
+import { custosPorGrupo, nomeDoGrupo, somaDoConjunto, type GrupoDeCusto } from './custo-por-composicao';
 import type { LinhaMaterialEditavel } from './linha-de-material';
 import { pecasHoraOeeDaLinha, type LinhaProcessoEditavel } from './linha-de-processo';
 import { definirBlocos, ROTULO_CATEGORIA } from './processo/modelo';
@@ -23,8 +25,10 @@ import { ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from '
 /** O que a aba Mapa de Custo tem na tela mais o que foi lido salvo das outras abas. */
 export interface DadosDaExportacao {
   avId: string;
-  /** Código do cliente e descrição da AV (nomeiam a peça principal nos investimentos do processo). */
-  av: { codigo: string | null; descricao: string };
+  /** Tipo, código, descrição e itens da AV. */
+  av: Pick<AvDetalheDTO, 'composicao' | 'codigo' | 'descricao' | 'itens'>;
+  /** Itens ou peças do conjunto em que os custos são separados; vazio na AV de item único. */
+  grupos: readonly GrupoDeCusto[];
   incoterm: string;
   observacoes: string;
   materiais: Record<SecaoCustoMaterialDTO, readonly LinhaMaterialEditavel[]>;
@@ -66,11 +70,64 @@ const somarUltimaColuna = (linhas: readonly (string | number | null)[][]): numbe
 // Tabelas
 // ----------------------------------------------------------------------------------------------------
 
+type ColunaPlanilha = TabelaPlanilhaDTO['colunas'][number];
+
+/** Linhas na ordem dos itens ou das peças (sem grupos, a ordem não muda). */
+const naOrdemDosGrupos = <L extends { grupo?: string }>(linhas: readonly L[], grupos: readonly GrupoDeCusto[]): L[] =>
+  grupos.length === 0 ? [...linhas] : grupos.flatMap((grupo) => linhas.filter((linha) => linha.grupo === grupo.chave));
+
+/** Primeira coluna com o item ou a peça da linha; nada na AV de item único. */
+function colunaDoGrupo(linha: { grupo?: string }, grupos: readonly GrupoDeCusto[]): (string | null)[] {
+  if (grupos.length === 0) return [];
+  const grupo = grupos.find((candidato) => candidato.chave === linha.grupo);
+  return [grupo ? nomeDoGrupo(grupo) : null];
+}
+
+/** Título da primeira coluna, quando há itens ou peças. */
+const cabecalhoDoGrupo = (dados: DadosDaExportacao): ColunaPlanilha[] =>
+  dados.grupos.length === 0 ? [] : [{ titulo: dados.av.composicao === 'multiplo' ? 'Item' : 'Peça', tipo: 'texto' }];
+
+/** Custo de cada item, ou de cada peça com a soma do conjunto; `null` na AV de item único. */
+function tabelaDeCustosPorGrupo(dados: DadosDaExportacao): TabelaPlanilhaDTO | null {
+  if (dados.grupos.length === 0) return null;
+  const paraCusto = (linhas: readonly { grupo?: string; custoTotal: string }[]) =>
+    linhas.map((linha) => ({ grupo: linha.grupo ?? '', custoTotal: numero(linha.custoTotal) }));
+  const materiais = SECOES_CUSTO_MATERIAL.flatMap((secao) => dados.materiais[secao]).filter((linha) => linha.descricao.trim());
+  const linhas = custosPorGrupo(dados.av, dados.grupos, paraCusto(materiais), paraCusto(dados.processo));
+  const conjunto = dados.av.composicao === 'conjunto';
+  const valores: (string | number | null)[][] = linhas.map((linha) => [
+    linha.codigo,
+    linha.descricao,
+    ...(conjunto ? [] : [linha.volumeAnual]),
+    linha.materiais,
+    linha.processo,
+    linha.custo,
+  ]);
+  return {
+    titulo: conjunto ? 'Custo do conjunto' : 'Custo por item',
+    colunas: [
+      { titulo: conjunto ? 'Componente' : 'Código', tipo: 'texto' },
+      { titulo: 'Descrição', tipo: 'texto' },
+      ...(conjunto ? [] : [{ titulo: 'Volume anual', tipo: 'inteiro' as const }]),
+      { titulo: 'Materiais (R$)', tipo: 'moeda_peca' },
+      { titulo: 'Processo (R$)', tipo: 'moeda_peca' },
+      { titulo: conjunto ? 'Custo (R$)' : 'Custo (R$/pç)', tipo: 'moeda_peca' },
+    ],
+    linhas: valores,
+    subtotal: conjunto ? somaDoConjunto(linhas).custo : null,
+  };
+}
+
 /** Matéria-prima, Outros insumos ou Embalagem: só linhas com descrição (as mesmas que o Salvar grava). */
-function tabelaDeMateriais(secao: SecaoCustoMaterialDTO, linhas: readonly LinhaMaterialEditavel[]): TabelaPlanilhaDTO {
-  const valores = linhas
+function tabelaDeMateriais(
+  secao: SecaoCustoMaterialDTO,
+  linhas: readonly LinhaMaterialEditavel[],
+  dados: DadosDaExportacao,
+): TabelaPlanilhaDTO {
+  const valores = naOrdemDosGrupos(linhas, dados.grupos)
     .filter((linha) => linha.descricao.trim())
     .map((linha) => [
+      ...colunaDoGrupo(linha, dados.grupos),
       texto(linha.codigoItem),
       linha.descricao.trim(),
       numero(linha.qtdeBruta),
@@ -82,6 +139,7 @@ function tabelaDeMateriais(secao: SecaoCustoMaterialDTO, linhas: readonly LinhaM
   return {
     titulo: ROTULO_SECAO_CUSTO_MATERIAL[secao],
     colunas: [
+      ...cabecalhoDoGrupo(dados),
       { titulo: 'Código', tipo: 'texto' },
       { titulo: 'Descrição', tipo: 'texto' },
       { titulo: 'Qtde bruta', tipo: 'numero' },
@@ -91,15 +149,20 @@ function tabelaDeMateriais(secao: SecaoCustoMaterialDTO, linhas: readonly LinhaM
       { titulo: 'Custo total (R$/pç)', tipo: 'moeda_peca' },
     ],
     linhas: valores,
-    subtotal: somarUltimaColuna(valores),
+    // Somar materiais de produtos diferentes não faz sentido: o total sai na tabela de custo por item.
+    subtotal: dados.av.composicao === 'multiplo' ? null : somarUltimaColuna(valores),
   };
 }
 
 /** Mão de obra por processo, com as mesmas colunas da tela (Pç/h OEE calculado como na tela). */
-function tabelaDeProcesso(linhas: readonly LinhaProcessoEditavel[]): TabelaPlanilhaDTO {
-  const valores = linhas
+function tabelaDeProcesso(linhas: readonly LinhaProcessoEditavel[], dados: DadosDaExportacao): TabelaPlanilhaDTO {
+  // Em múltiplos itens as operações valem para todos: só o conjunto as separa por peça.
+  const conjunto = dados.av.composicao === 'conjunto';
+  const grupos = conjunto ? dados.grupos : [];
+  const valores = naOrdemDosGrupos(linhas, grupos)
     .filter((linha) => linha.processo.trim() || linha.maquina.trim() || linha.custoTotal.trim())
     .map((linha) => [
+      ...colunaDoGrupo(linha, grupos),
       texto(linha.processo),
       texto(linha.maquina),
       numero(linha.pecasHora),
@@ -108,11 +171,13 @@ function tabelaDeProcesso(linhas: readonly LinhaProcessoEditavel[]): TabelaPlani
       numero(linha.taxaMod),
       numero(linha.taxaMoi),
       numero(linha.taxaGgf),
+      ...(conjunto ? [numero(linha.quantidade ?? '') ?? 1] : []),
       numero(linha.custoTotal),
     ]);
   return {
     titulo: 'Mão de obra por processo',
     colunas: [
+      ...(conjunto ? cabecalhoDoGrupo(dados) : []),
       { titulo: 'Processo', tipo: 'texto' },
       { titulo: 'Máquina', tipo: 'texto' },
       { titulo: 'Peças/hora', tipo: 'numero' },
@@ -121,6 +186,7 @@ function tabelaDeProcesso(linhas: readonly LinhaProcessoEditavel[]): TabelaPlani
       { titulo: 'Taxa MOD (R$/h)', tipo: 'moeda' },
       { titulo: 'Taxa MOI (R$/h)', tipo: 'moeda' },
       { titulo: 'Taxa GGF (R$/h)', tipo: 'moeda' },
+      ...(conjunto ? [{ titulo: 'Qtde / cj', tipo: 'numero' as const }] : []),
       { titulo: 'Custo total (R$/pç)', tipo: 'moeda_peca' },
     ],
     linhas: valores,
@@ -233,15 +299,25 @@ function tabelaDeLogistica(pcp: DadosDaExportacao['pcp']): TabelaPlanilhaDTO {
  * @returns entrada do canal `exportarMapaCustoExcel`
  */
 export function montarExportacaoDoMapaDeCusto(dados: DadosDaExportacao): ExportarMapaCustoExcelEntrada {
-  const materiais = SECOES_CUSTO_MATERIAL.map((secao) => tabelaDeMateriais(secao, dados.materiais[secao]));
-  const processo = tabelaDeProcesso(dados.processo);
+  const materiais = SECOES_CUSTO_MATERIAL.map((secao) => tabelaDeMateriais(secao, dados.materiais[secao], dados));
+  const processo = tabelaDeProcesso(dados.processo, dados);
+  const porGrupo = tabelaDeCustosPorGrupo(dados);
   const investimentoProduto = tabelaDeInvestimentosDoProduto(dados.produto.investimentos);
   const investimentoProcesso = tabelaDeInvestimentosDoProcesso(dados);
   const logistica = tabelaDeLogistica(dados.pcp);
 
   const custoPorPeca = somar([...materiais, processo].map((tabela) => tabela.subtotal));
   const resumo: LinhaResumoPlanilhaDTO[] = [
-    { rotulo: 'Custo por peça (materiais + mão de obra)', valor: custoPorPeca, tipo: 'moeda_peca' },
+    // Em múltiplos itens não há um custo só: cada item tem o seu, na tabela "Custo por item".
+    ...(dados.av.composicao === 'multiplo'
+      ? []
+      : [
+          {
+            rotulo: `Custo por ${dados.av.composicao === 'conjunto' ? 'conjunto' : 'peça'} (materiais + mão de obra)`,
+            valor: custoPorPeca,
+            tipo: 'moeda_peca' as const,
+          },
+        ]),
     { rotulo: 'Investimento — Eng. Produto', valor: investimentoProduto.subtotal ?? 0, tipo: 'moeda' },
     { rotulo: 'Investimento — Eng. Processo', valor: investimentoProcesso.subtotal ?? 0, tipo: 'moeda' },
     {
@@ -256,7 +332,7 @@ export function montarExportacaoDoMapaDeCusto(dados: DadosDaExportacao): Exporta
     avId: dados.avId,
     incoterm: texto(dados.incoterm),
     observacoes: texto(dados.observacoes),
-    tabelas: [...materiais, processo, investimentoProduto, investimentoProcesso, logistica],
+    tabelas: [...materiais, processo, ...(porGrupo ? [porGrupo] : []), investimentoProduto, investimentoProcesso, logistica],
     resumo,
   };
 }

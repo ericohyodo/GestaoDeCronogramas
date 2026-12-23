@@ -1,5 +1,6 @@
 import type { AvDetalheDTO } from '@contratos/avs.contrato';
 import { formatarData } from '@/compartilhado/formatacao';
+import { ROTULO_COMPOSICAO } from '../itens-da-av';
 
 /**
  * Identificação no topo da AV, visível em todas as abas: número, cliente, descrição e os dados da aba
@@ -8,7 +9,8 @@ import { formatarData } from '@/compartilhado/formatacao';
  */
 export function IdentificacaoDaAv({ av }: { av: AvDetalheDTO }) {
   const dados = [
-    ['Código do cliente', av.codigo],
+    ['Tipo', av.composicao === 'unico' ? null : av.composicao === 'multiplo' ? `${ROTULO_COMPOSICAO.multiplo} (${av.itens.length})` : ROTULO_COMPOSICAO.conjunto],
+    [av.composicao === 'multiplo' ? 'Códigos' : av.composicao === 'conjunto' ? 'Código do conjunto' : 'Código do cliente', av.codigo],
     ['Linha', av.linha],
     ['Família', av.familia],
     ['Programa', av.programa],

@@ -27,6 +27,8 @@ interface LinhaItemMaterial {
   unidade_medida: string | null;
   custo_unitario: number | null;
   custo_total: number | null;
+  item_id: string | null;
+  bloco: string | null;
   ordem: number;
 }
 
@@ -43,6 +45,8 @@ interface LinhaItemProcesso {
   taxa_moi: number | null;
   taxa_ggf: number | null;
   custo_total: number | null;
+  bloco: string | null;
+  quantidade: number;
 }
 
 export class RepositorioSecaoCustoSqlite implements RepositorioSecaoCusto {
@@ -71,19 +75,19 @@ export class RepositorioSecaoCustoSqlite implements RepositorioSecaoCusto {
       inserirMaterial: db.prepare<[LinhaItemMaterial]>(`
         INSERT INTO av_custo_materiais (
           id, av_id, secao, codigo_item, descricao, qtde_bruta, qtde_net, unidade_medida,
-          custo_unitario, custo_total, ordem
+          custo_unitario, custo_total, ordem, item_id, bloco
         ) VALUES (
           @id, @av_id, @secao, @codigo_item, @descricao, @qtde_bruta, @qtde_net, @unidade_medida,
-          @custo_unitario, @custo_total, @ordem
+          @custo_unitario, @custo_total, @ordem, @item_id, @bloco
         )
       `),
       inserirProcesso: db.prepare<[LinhaItemProcesso]>(`
         INSERT INTO av_custo_processo (
           id, av_id, ordem, processo, maquina, pecas_hora, eficiencia, qtde_colaboradores, taxa_mod, taxa_moi,
-          taxa_ggf, custo_total
+          taxa_ggf, custo_total, bloco, quantidade
         ) VALUES (
           @id, @av_id, @ordem, @processo, @maquina, @pecas_hora, @eficiencia, @qtde_colaboradores, @taxa_mod,
-          @taxa_moi, @taxa_ggf, @custo_total
+          @taxa_moi, @taxa_ggf, @custo_total, @bloco, @quantidade
         )
       `),
     };
@@ -144,6 +148,8 @@ function paraMaterialEntidade(linha: LinhaItemMaterial): ItemCustoMaterial {
     custoUnitario: linha.custo_unitario,
     custoTotal: linha.custo_total,
     ordem: linha.ordem,
+    itemId: linha.item_id,
+    bloco: linha.bloco,
   };
 }
 
@@ -160,6 +166,8 @@ function paraMaterialLinha(avId: string, item: ItemCustoMaterial): LinhaItemMate
     custo_unitario: item.custoUnitario,
     custo_total: item.custoTotal,
     ordem: item.ordem,
+    item_id: item.itemId ?? null,
+    bloco: item.bloco ?? null,
   };
 }
 
@@ -176,6 +184,8 @@ function paraProcessoEntidade(linha: LinhaItemProcesso): ItemCustoProcesso {
     taxaMoi: linha.taxa_moi,
     taxaGgf: linha.taxa_ggf,
     custoTotal: linha.custo_total,
+    bloco: linha.bloco,
+    quantidade: linha.quantidade,
   };
 }
 
@@ -193,5 +203,7 @@ function paraProcessoLinha(avId: string, item: ItemCustoProcesso): LinhaItemProc
     taxa_moi: item.taxaMoi,
     taxa_ggf: item.taxaGgf,
     custo_total: item.custoTotal,
+    bloco: item.bloco ?? null,
+    quantidade: item.quantidade ?? 1,
   };
 }

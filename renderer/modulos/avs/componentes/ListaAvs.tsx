@@ -10,6 +10,7 @@ import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CampoTexto } from '@/compartilhado/ui/Campos';
 import { EstadoVazio } from '@/compartilhado/ui/EstadoVazio';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
+import { ROTULO_COMPOSICAO } from '../itens-da-av';
 import { useAvsStore } from '../store/use-avs-store';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { EtapaBadge } from './EtapaBadge';
@@ -79,7 +80,7 @@ export function ListaAvs({
       .filter((av) => (etapa ? av.etapaAtual.chave === etapa : situacaoDaAv(av) === aba))
       .filter((av) => {
         if (!termo) return true;
-        return [av.numero, av.cliente, av.descricao, av.grupo?.nome]
+        return [av.numero, av.cliente, av.descricao, av.codigo, av.grupo?.nome]
           .filter(Boolean)
           .some((campo) => campo!.toLowerCase().includes(termo));
       });
@@ -126,7 +127,7 @@ export function ListaAvs({
           rotulo="Buscar"
           classeContainer="w-64"
           className="h-8"
-          placeholder="Número, cliente ou descrição…"
+          placeholder="Número, cliente, código ou descrição…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -164,6 +165,7 @@ export function ListaAvs({
                 <CelulaTabela className="max-w-sm">
                   <p className="truncate font-medium">{av.cliente ?? '—'}</p>
                   <p className="truncate text-xs text-texto-secundario">{av.descricao}</p>
+                  {av.composicao !== 'unico' && <p className="truncate text-xs text-titulo-secao">{ROTULO_COMPOSICAO[av.composicao]}</p>}
                   {av.grupo && <p className="truncate text-xs text-titulo-secao">Grupo: {av.grupo.nome}</p>}
                 </CelulaTabela>
                 <CelulaTabela className={clsx(vendoExcluidas && 'max-w-md')}>

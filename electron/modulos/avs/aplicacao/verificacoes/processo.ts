@@ -1,13 +1,14 @@
-/** Regras da Eng. Processo (P1b–P5): pç/h no SAFER, eficiência, máquinas esquecidas ou estranhas, linhas incompletas. */
-import { EFICIENCIA_PADRAO, normalizarNome, referenciaDoProcesso } from '@contratos/capacidade-pcp';
+/** Regras da Eng. Processo (P1b, P3 e P4): produtividade acima do SAFER, operações esquecidas e linhas incompletas. */
+import { normalizarNome } from '@contratos/capacidade-pcp';
 import type { Operacao } from '../../dominio/operacao';
+import { acoesDaOperacao, temAcaoEmComum } from './acoes-da-operacao';
 import {
   type Alerta,
   chaveDoNo,
   ColecaoDeAlertas,
   type ContextoDeVerificacao,
+  type MaquinaNoSafer,
   formatar,
-  paraOperacaoDeReferencia,
   positivo,
   type Referencia,
 } from './tipos';
@@ -25,15 +26,26 @@ function oeeVigente(referencia: string | null | undefined): string {
   return ano && mes ? `OEE vigente ${mes}/${ano}` : '';
 }
 
-/** Máquinas (normalizadas) de uma lista de operações, com o primeiro nome digitado; as indiretas ficam de fora. */
-function maquinasDe(operacoes: readonly Operacao[]): Map<string, string> {
-  const maquinas = new Map<string, string>();
-  for (const op of operacoes) {
-    if (op.indireta) continue;
-    const chave = normalizarNome(op.maquina);
-    if (chave && !maquinas.has(chave)) maquinas.set(chave, (op.maquina as string).trim());
+/**
+ * O que está acima do SAFER numa operação, em texto (vazio = nada acima).
+ * @param op operação da AV
+ * @param noSafer dados da máquina no SAFER
+ */
+function acimaDoSafer(op: Operacao, noSafer: MaquinaNoSafer): string[] {
+  const acima: string[] = [];
+  if (positivo(op.pecasHora) && positivo(noSafer.pecasHora) && op.pecasHora > noSafer.pecasHora) {
+    acima.push(`pç/h ${formatar(op.pecasHora)} (SAFER: ${formatar(noSafer.pecasHora)} a 100%)`);
   }
-  return maquinas;
+  // Eficiência trazida do próprio SAFER não é comparada: o mês vigente pode ter mudado depois.
+  if (
+    op.eficienciaOrigem !== 'safer' &&
+    noSafer.eficienciaOrigem === 'safer' &&
+    positivo(op.eficiencia) &&
+    op.eficiencia > noSafer.eficiencia
+  ) {
+    acima.push(`eficiência ${formatar(op.eficiencia)}% (SAFER: ${formatar(noSafer.eficiencia)}%)`);
+  }
+  return acima;
 }
 
 /**
@@ -51,7 +63,6 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
     (r): r is Referencia & { processo: NonNullable<Referencia['processo']> } => r.processo !== null,
   );
   const comReferencias = referencias.length >= config.minimoReferencias;
-  const maquinasNovas = referenciaDoProcesso(operacoes.map(paraOperacaoDeReferencia)).maquinasNovas;
 
   for (const op of operacoes) {
     const maquina = normalizarNome(op.maquina);
@@ -67,54 +78,28 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
       alertas.adicionar('P4', 'atencao', `op:${sufixo}`, `Operação "${op.descricao}" sem pç/h.`, rotulo(op), [], medidos);
     }
 
-    if (maquina && positivo(op.pecasHora)) {
-      // (P1a, a pç/h comparada com a mediana das similares, saiu em 0.20.0: o tamanho da peça muda a pç/h e
-      // a AV não tem como saber isso. Fica só a comparação com o SAFER.)
-      // P1b: acima do padrão da máquina (a 100%) no SAFER.
-      const noSafer = safer?.get(maquina);
-      if (noSafer && positivo(noSafer.pecasHora) && op.pecasHora > noSafer.pecasHora) {
-        alertas.adicionar(
-          'P1b',
-          'atencao',
-          sufixo,
-          `pç/h ${formatar(op.pecasHora)} em "${rotulo(op)}" acima do padrão da máquina no SAFER (${formatar(noSafer.pecasHora)} a 100%${oeeVigente(noSafer.referencia) ? `, ${oeeVigente(noSafer.referencia)}` : ''}).`,
-          rotulo(op),
-          ['SAFER'],
-          medidos,
-        );
-      }
-    }
-
-    // P2: eficiência padrão (info) ou manual longe da eficiência de custo do SAFER (atenção).
-    if (op.eficienciaOrigem === 'padrao') {
+    // P1b: produtividade acima do SAFER. Um aviso só por operação, sem exigir justificativa; abaixo não avisa.
+    // (A pç/h não é comparada com as similares: o tamanho da peça muda a pç/h.)
+    const noSafer = maquina ? safer?.get(maquina) : undefined;
+    const acima = noSafer ? acimaDoSafer(op, noSafer) : [];
+    if (noSafer && acima.length > 0) {
+      const mes = oeeVigente(noSafer.referencia);
       alertas.adicionar(
-        'P2',
+        'P1b',
         'info',
         sufixo,
-        `Eficiência padrão de ${EFICIENCIA_PADRAO}% em "${rotulo(op)}": o SAFER não tem eficiência robusta para a máquina.`,
+        `"${rotulo(op)}" acima do SAFER: ${acima.join(' e ')}${mes ? `, ${mes}` : ''}.`,
         rotulo(op),
-        [],
+        ['SAFER'],
         medidos,
       );
-    } else if (op.eficienciaOrigem !== 'safer' && positivo(op.eficiencia) && maquina) {
-      const noSafer = safer?.get(maquina);
-      if (noSafer && noSafer.eficienciaOrigem === 'safer' && Math.abs(op.eficiencia - noSafer.eficiencia) > config.diferencaEficienciaPp) {
-        alertas.adicionar(
-          'P2',
-          'atencao',
-          sufixo,
-          `Eficiência ${formatar(op.eficiencia)}% em "${rotulo(op)}"; SAFER: ${formatar(noSafer.eficiencia)}%${oeeVigente(noSafer.referencia) ? ` (${oeeVigente(noSafer.referencia)})` : ''}.`,
-          rotulo(op),
-          ['SAFER'],
-          medidos,
-        );
-      }
     }
   }
 
-  // P4: conjunto/componente da Estrutura sem nenhuma operação.
+  // P4: conjunto/componente da Estrutura sem nenhuma operação. Em múltiplos itens o roteiro é um só, da AV
+  // inteira: componente dentro da árvore de um item é material, sem operações próprias.
   const blocosComOperacao = new Set(operacoes.map((op) => op.bloco));
-  for (const no of ctx.produto?.estrutura ?? []) {
+  for (const no of ctx.composicao === 'multiplo' ? [] : (ctx.produto?.estrutura ?? [])) {
     if (no.tipo !== 'conjunto' && no.tipo !== 'componente') continue;
     const chave = chaveDoNo(no);
     if (!blocosComOperacao.has(chave)) {
@@ -124,42 +109,33 @@ export function verificarProcesso(ctx: ContextoDeVerificacao): Alerta[] {
     }
   }
 
+  // P3: operação que a maioria das similares tem e que não existe aqui. A máquina não entra na comparação: a mesma
+  // operação pode ser feita em várias. (P5, máquina que nenhuma similar usa, saiu em 0.24.0 pelo mesmo motivo.)
   if (comReferencias) {
-    const daAv = maquinasDe(operacoes);
-    const presenca = new Map<string, { nome: string; numeros: string[] }>();
-    for (const r of referencias) {
-      for (const [chave, nome] of maquinasDe(r.processo.operacoes)) {
-        const atual = presenca.get(chave) ?? { nome, numeros: [] };
-        atual.numeros.push(r.numero);
-        presenca.set(chave, atual);
-      }
-    }
-
-    // P3: máquina da maioria das similares que não aparece aqui.
-    for (const [chave, { nome, numeros }] of presenca) {
-      if (daAv.has(chave) || (numeros.length / referencias.length) * 100 < config.presencaMinimaPct) continue;
+    const daAv = operacoes.map((op) => acoesDaOperacao(op.descricao));
+    const porReferencia = referencias.map((r) => ({
+      numero: r.numero,
+      operacoes: r.processo.operacoes
+        .filter((op) => !op.indireta)
+        .map((op) => ({ nome: op.descricao.trim(), acoes: acoesDaOperacao(op.descricao) })),
+    }));
+    // O que já foi conferido, para nomes diferentes da mesma ação não repetirem o alerta.
+    const ausentes: string[][] = [];
+    for (const { nome, acoes } of porReferencia.flatMap((r) => r.operacoes)) {
+      if (acoes.length === 0 || [...daAv, ...ausentes].some((outras) => temAcaoEmComum(acoes, outras))) continue;
+      const numeros = porReferencia
+        .filter((r) => r.operacoes.some((outra) => temAcaoEmComum(acoes, outra.acoes)))
+        .map((r) => r.numero);
+      if ((numeros.length / referencias.length) * 100 < config.presencaMinimaPct) continue;
+      ausentes.push(acoes);
       alertas.adicionar(
         'P3',
         'atencao',
-        chave,
-        `"${nome}" aparece em ${numeros.length} de ${referencias.length} AVs similares (${numeros.join(', ')}) e não está na sequência.`,
+        acoes.join('+'),
+        `Operação "${nome}" aparece em ${numeros.length} de ${referencias.length} AVs similares e não está na sequência.`,
         nome,
         numeros,
         { ausente: true },
-      );
-    }
-
-    // P5: máquina que nenhuma similar usa (máquina em aquisição fica de fora).
-    for (const [chave, nome] of daAv) {
-      if (presenca.has(chave) || maquinasNovas.has(chave)) continue;
-      alertas.adicionar(
-        'P5',
-        'info',
-        chave,
-        `"${nome}" não aparece em nenhuma das ${referencias.length} AVs similares. Confira se é a máquina certa.`,
-        nome,
-        referencias.map((r) => r.numero),
-        { maquina: chave },
       );
     }
   }

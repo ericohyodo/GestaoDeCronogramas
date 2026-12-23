@@ -8,9 +8,11 @@ export interface LinhaMaterialEditavel {
   unidadeMedida: string;
   custoUnitario: string;
   custoTotal: string;
+  /** Item (múltiplos itens) ou peça (conjunto) a que o material pertence; vazio na AV de item único. */
+  grupo?: string;
 }
 
-export function novaLinhaMaterial(chave: string): LinhaMaterialEditavel {
+export function novaLinhaMaterial(chave: string, grupo?: string): LinhaMaterialEditavel {
   return {
     chave,
     codigoItem: '',
@@ -20,6 +22,7 @@ export function novaLinhaMaterial(chave: string): LinhaMaterialEditavel {
     unidadeMedida: '',
     custoUnitario: '',
     custoTotal: '',
+    ...(grupo ? { grupo } : {}),
   };
 }
 

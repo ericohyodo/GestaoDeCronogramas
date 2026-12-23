@@ -3,6 +3,7 @@ import type { PropostaDesign, RepositorioPropostaDesign, StatusPropostaDesign } 
 
 interface Linha {
   av_id: string;
+  desenho: string;
   ha_proposta: number;
   justificativa: string | null;
   status: StatusPropostaDesign;
@@ -18,15 +19,15 @@ interface Linha {
 
 const data = (texto: string | null) => (texto ? new Date(texto) : null);
 
-/** Proposta Ferkoda de design (tabela av_proposta_design, migração 0062). */
+/** Proposta Ferkoda de design por desenho da AV (tabela av_proposta_design, migrações 0062 e 0079). */
 export class RepositorioPropostaDesignSqlite implements RepositorioPropostaDesign {
   constructor(private readonly db: BancoDeDados) {}
 
-  async obter(avId: string): Promise<PropostaDesign | null> {
-    const linha = this.db.prepare('SELECT * FROM av_proposta_design WHERE av_id = ?').get(avId) as Linha | undefined;
-    if (!linha) return null;
-    return {
+  async listar(avId: string): Promise<PropostaDesign[]> {
+    const linhas = this.db.prepare('SELECT * FROM av_proposta_design WHERE av_id = ?').all(avId) as Linha[];
+    return linhas.map((linha) => ({
       avId: linha.av_id,
+      desenho: linha.desenho,
       haProposta: linha.ha_proposta === 1,
       justificativa: linha.justificativa,
       status: linha.status,
@@ -38,17 +39,17 @@ export class RepositorioPropostaDesignSqlite implements RepositorioPropostaDesig
       desenhoAceitoEm: data(linha.desenho_aceito_em),
       desenhoAceitoPor: linha.desenho_aceito_por,
       atualizadoEm: new Date(linha.atualizado_em),
-    };
+    }));
   }
 
   async salvar(p: PropostaDesign): Promise<void> {
     this.db
       .prepare(
-        `INSERT INTO av_proposta_design (av_id, ha_proposta, justificativa, status, enviada_em, enviada_por, decidida_em,
+        `INSERT INTO av_proposta_design (av_id, desenho, ha_proposta, justificativa, status, enviada_em, enviada_por, decidida_em,
            decidida_por, motivo_reprovacao, desenho_aceito_em, desenho_aceito_por, atualizado_em)
-         VALUES (@av_id, @ha_proposta, @justificativa, @status, @enviada_em, @enviada_por, @decidida_em, @decidida_por,
+         VALUES (@av_id, @desenho, @ha_proposta, @justificativa, @status, @enviada_em, @enviada_por, @decidida_em, @decidida_por,
            @motivo_reprovacao, @desenho_aceito_em, @desenho_aceito_por, @atualizado_em)
-         ON CONFLICT (av_id) DO UPDATE SET
+         ON CONFLICT (av_id, desenho) DO UPDATE SET
            ha_proposta = excluded.ha_proposta, justificativa = excluded.justificativa, status = excluded.status,
            enviada_em = excluded.enviada_em, enviada_por = excluded.enviada_por, decidida_em = excluded.decidida_em,
            decidida_por = excluded.decidida_por, motivo_reprovacao = excluded.motivo_reprovacao,
@@ -57,6 +58,7 @@ export class RepositorioPropostaDesignSqlite implements RepositorioPropostaDesig
       )
       .run({
         av_id: p.avId,
+        desenho: p.desenho,
         ha_proposta: p.haProposta ? 1 : 0,
         justificativa: p.justificativa,
         status: p.status,

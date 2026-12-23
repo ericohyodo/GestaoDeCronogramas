@@ -17,6 +17,8 @@ import {
   EnviarPropostaDesign,
   SalvarPropostaDesign,
 } from '../../electron/modulos/avs/aplicacao/casos-de-uso/proposta-design';
+import { ConsultaDeDesenhos } from '../../electron/modulos/avs/aplicacao/desenhos-da-av';
+import { RepositorioSecaoProdutoSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-secao-produto-sqlite';
 import type { ConsultaDeUsuarios, UsuarioAtualAv } from '../../electron/modulos/avs/aplicacao/portas';
 import { validarNomeDeDocumento } from '../../electron/modulos/avs/dominio/pasta-da-av';
 import { RepositorioAnexosSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-anexos-sqlite';
@@ -73,12 +75,13 @@ describe('proposta Ferkoda e documentos do cliente', () => {
 
     const propostas = new RepositorioPropostaDesignSqlite(db);
     const anexos = new RepositorioAnexosSqlite(db);
-    deps = { avs, propostas, anexos, autorizacao, usuarios: consulta, relogio };
-    avancar = new AvancarEtapa(avs, new RepositorioHistoricoAvSqlite(db), autorizacao, relogio, ids, consulta, undefined, undefined, undefined, propostas);
+    const desenhos = new ConsultaDeDesenhos(new RepositorioSecaoProdutoSqlite(db), propostas);
+    deps = { avs, propostas, anexos, desenhos, autorizacao, usuarios: consulta, relogio };
+    avancar = new AvancarEtapa(avs, new RepositorioHistoricoAvSqlite(db), autorizacao, relogio, ids, consulta, undefined, undefined, undefined, desenhos);
     await avancar.executar({ avId }); // Comercial → Eng. Produto
     // Desenho Ferkoda anexado pelo Eng. Produto.
     await anexos.inserir({
-      id: 'anx1', avId, secao: 'produto', nomeArquivo: 'ferkoda.pdf', nomeArmazenado: 'ferkoda.pdf',
+      id: 'anx1', avId, secao: 'produto', desenho: '', nomeArquivo: 'ferkoda.pdf', nomeArmazenado: 'ferkoda.pdf',
       tipoMime: 'application/pdf', tamanhoBytes: 10, usuarioId: 'prd', criadoEm: relogio.agora(),
     });
   });
@@ -92,10 +95,10 @@ describe('proposta Ferkoda e documentos do cliente', () => {
     logado = engProduto;
     await new SalvarPropostaDesign(deps).executar({ avId, haProposta: true, justificativa: '' });
     await expect(avancar.executar({ avId })).rejects.toThrow(/proposta Ferkoda/);
-    await expect(new EnviarPropostaDesign(deps).executar(avId)).rejects.toThrow(/justificativa/);
+    await expect(new EnviarPropostaDesign(deps).executar({ avId })).rejects.toThrow(/justificativa/);
 
     await new SalvarPropostaDesign(deps).executar({ avId, haProposta: true, justificativa: 'Raio de dobra mínimo 2 mm' });
-    expect((await new EnviarPropostaDesign(deps).executar(avId)).status).toBe('pendente');
+    expect((await new EnviarPropostaDesign(deps).executar({ avId })).status).toBe('pendente');
     // Enviada, não dá para editar nem decidir pelo Eng. Produto.
     await expect(new SalvarPropostaDesign(deps).executar({ avId, haProposta: true, justificativa: 'outra' })).rejects.toThrow(/aprovação/);
     await expect(new DecidirPropostaDesign(deps).executar({ avId, aprovar: true })).rejects.toThrow();
@@ -107,7 +110,7 @@ describe('proposta Ferkoda e documentos do cliente', () => {
     logado = engProduto;
     await expect(avancar.executar({ avId })).rejects.toThrow(/proposta Ferkoda/);
     await new SalvarPropostaDesign(deps).executar({ avId, haProposta: true, justificativa: 'Raio 1,5 mm' });
-    await new EnviarPropostaDesign(deps).executar(avId);
+    await new EnviarPropostaDesign(deps).executar({ avId });
     logado = vendedor;
     expect((await new DecidirPropostaDesign(deps).executar({ avId, aprovar: true })).decididaPorNome).toBe('Vendedor');
     logado = engProduto;
@@ -117,7 +120,7 @@ describe('proposta Ferkoda e documentos do cliente', () => {
   describe('aceite do desenho do cliente', () => {
     const desenhoDoCliente = () =>
       new RepositorioAnexosSqlite(db).inserir({
-        id: 'cli1', avId, secao: 'comercial', nomeArquivo: 'cliente.pdf', nomeArmazenado: 'cliente.pdf',
+        id: 'cli1', avId, secao: 'comercial', desenho: '', nomeArquivo: 'cliente.pdf', nomeArmazenado: 'cliente.pdf',
         tipoMime: 'application/pdf', tamanhoBytes: 10, usuarioId: 'com', criadoEm: new Date('2026-12-10T12:00:00Z'),
       });
 

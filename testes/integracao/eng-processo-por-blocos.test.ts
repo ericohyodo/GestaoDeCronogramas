@@ -68,6 +68,13 @@ describe('Eng. Processo por blocos', () => {
 
   afterEach(() => db.close());
 
+  it('salvar sem o prazo de produção (fora da tela desde a 0.24.0) mantém o guardado', async () => {
+    const base = { avId: 'av1', operacoes: [], investimentos: [] };
+    await salvar.executar({ ...base, prazoProducaoDias: 60 });
+    expect((await salvar.executar(base)).prazoProducaoDias).toBe(60);
+    expect((await salvar.executar({ ...base, prazoProducaoDias: null })).prazoProducaoDias).toBeNull();
+  });
+
   it('grava blocos, operações com eficiência e investimentos, e soma por categoria e pagador', async () => {
     await salvar.executar({
       avId: 'av1',
@@ -107,6 +114,7 @@ describe('Eng. Processo por blocos', () => {
 
     const secao = await obter.executar('av1');
     expect(secao.prazoProducaoDias).toBe(60);
+
     // Bloco sem nada próprio (raiz) não vira linha.
     expect(secao.blocos).toEqual([
       { chave: 'cod:A33127701', codigoFerkoda: '27651', croqui: CROQUI, baseOrigem: 'Item SUPORTE D27651 (SAFER)' },

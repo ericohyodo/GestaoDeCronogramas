@@ -23,6 +23,7 @@ import { AbaEngProduto } from './AbaEngProduto';
 import { AbaMapaCusto } from './AbaMapaCusto';
 import { AbaPcp } from './AbaPcp';
 import { AbaResumo } from './AbaResumo';
+import { AlteradoPorOutro } from './AlteradoPorOutro';
 import { AbasDaAv, type AbaAv } from './AbasDaAv';
 import { RecarregarAbaContexto, RegistroDaAbaContexto, type RegistroDaAba } from './alteracoes-da-aba';
 import { DeclinarModal } from './DeclinarModal';
@@ -76,6 +77,8 @@ export function AvDetalhe({ av, abaInicial = null }: { av: AvDetalheDTO; abaInic
   const [abaPendente, setAbaPendente] = useState<AbaAv | null>(null);
   // Incrementado para remontar a aba (reler o banco) depois de um conflito de edição.
   const [recarga, setRecarga] = useState(0);
+  // Muda a cada gravação: relê quem alterou a aba sem ser o responsável.
+  const [gravacoes, setGravacoes] = useState(0);
   const recarregarAba = useCallback(() => setRecarga((n) => n + 1), []);
   // Quantas outras AVs abertas do grupo receberiam os dados; `null` = sem pergunta em andamento.
   const [perguntaGrupo, setPerguntaGrupo] = useState<number | null>(null);
@@ -104,9 +107,9 @@ export function AvDetalhe({ av, abaInicial = null }: { av: AvDetalheDTO; abaInic
   const etapa = av.etapaAtual;
   const portfolio = av.tipo === 'portfolio';
   const ehAbaDeArea = abaAtiva !== 'resumo';
-  // Mesma regra do servidor: só o responsável pela área (ou o administrador) grava a aba.
+  // Mesma regra do servidor: grava a aba o responsável, quem tem a atribuição da área ou o administrador.
   const responsavelDaAba = ehAbaDeArea ? av.membros[abaAtiva] : undefined;
-  const somenteLeitura = ehAbaDeArea && meuPerfil !== null && !podeEditarAreaDaAv(meuPerfil, responsavelDaAba?.id, ehAbaDeArea ? abaAtiva : undefined);
+  const somenteLeitura = ehAbaDeArea && meuPerfil !== null && !podeEditarAreaDaAv(meuPerfil, responsavelDaAba?.id, abaAtiva);
   const podeLiberar =
     !etapa.terminal &&
     etapa.area === abaAtiva &&
@@ -116,7 +119,9 @@ export function AvDetalhe({ av, abaInicial = null }: { av: AvDetalheDTO; abaInic
 
   const salvar = async (): Promise<boolean> => {
     const registro = abaRegistrada.current;
-    return registro ? registro.salvar() : true;
+    const salvou = registro ? await registro.salvar() : true;
+    setGravacoes((n) => n + 1);
+    return salvou;
   };
 
   const salvarAba = async () => {
@@ -356,11 +361,19 @@ export function AvDetalhe({ av, abaInicial = null }: { av: AvDetalheDTO; abaInic
             <div key={`${abaAtiva}-${recarga}`} className="flex flex-col gap-5">
               {somenteLeitura && (
                 <p className="etiqueta tom-info rounded-xl px-3.5 py-2.5 text-sm">
-                  Somente leitura: esta aba é editada por{' '}
-                  <span className="font-semibold">{responsavelDaAba?.nome ?? 'o responsável pela área'}</span> (ou pelo
-                  administrador).
+                  Somente leitura: esta aba é editada{' '}
+                  {responsavelDaAba ? (
+                    <>
+                      por <span className="font-semibold">{responsavelDaAba.nome}</span>
+                    </>
+                  ) : (
+                    'pelo responsável pela área'
+                  )}
+                  , por quem
+                  tem a atribuição desta área ou pelo administrador.
                 </p>
               )}
+              {ehAbaDeArea && <AlteradoPorOutro avId={av.id} area={abaAtiva} recarga={gravacoes} />}
               {portfolio ? (
                 // AV de Item de Portfólio: as mesmas áreas, mas cada uma confere o item-modelo.
                 <>

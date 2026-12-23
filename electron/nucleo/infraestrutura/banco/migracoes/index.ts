@@ -76,6 +76,9 @@ import { migracao0074 } from './0074-operacao-indireta-e-oee-vigente';
 import { migracao0075 } from './0075-etapa-finalizacao-comercial';
 import { migracao0076 } from './0076-exclusao-de-av-e-cenarios-de-markup';
 import { migracao0077 } from './0077-mensagens';
+import { migracao0078 } from './0078-avs-tipos-de-composicao';
+import { migracao0079 } from './0079-avs-desenhos-por-codigo';
+import { migracao0080 } from './0080-avs-alteracoes-de-outros';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -155,4 +158,7 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0075,
   migracao0076,
   migracao0077,
+  migracao0078,
+  migracao0079,
+  migracao0080,
 ];

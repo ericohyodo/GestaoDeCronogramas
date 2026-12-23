@@ -78,9 +78,40 @@ export const COMPETENCIA_DA_AREA: Record<AreaEquipeAvDTO, AreaAvDTO> = {
 /** AV completa ou de Item de Portfólio (versão light, termina na proposta, sem SD). */
 export type TipoAvDTO = 'completa' | 'portfolio';
 
+/** Item único, vários produtos com o mesmo roteiro, ou um conjunto com roteiro por componente. */
+export const COMPOSICOES_AV = ['unico', 'multiplo', 'conjunto'] as const;
+export type ComposicaoAvDTO = (typeof COMPOSICOES_AV)[number];
+
+/** Limites da AV de múltiplos itens (o servidor confere de novo). */
+export const MINIMO_DE_ITENS_DA_AV = 2;
+export const MAXIMO_DE_ITENS_DA_AV = 50;
+
+/** Produto de uma AV de múltiplos itens. */
+export interface ItemDaAvDTO {
+  id: string;
+  codigo: string;
+  descricao: string;
+  volumeAnual: number | null;
+}
+
+/** `id` só nos itens já gravados; sem ele, é item novo. */
+export interface ItemDaAvEntrada {
+  id?: string | null;
+  codigo: string;
+  descricao: string;
+  volumeAnual?: number | null;
+}
+
+/** Componente informado na abertura de uma AV de conjunto: já entra na árvore, com quantidade 1. */
+export interface ComponenteDoConjuntoEntrada {
+  codigo: string;
+  descricao: string;
+}
+
 export interface AvResumoDTO {
   id: string;
   tipo: TipoAvDTO;
+  composicao: ComposicaoAvDTO;
   /** Só na AV de portfólio: o item escolhido na abertura. */
   itemPortfolioId: string | null;
   numero: string;
@@ -101,6 +132,8 @@ export interface AvResumoDTO {
 }
 
 export interface AvDetalheDTO extends AvResumoDTO {
+  /** Produtos da AV de múltiplos itens, na ordem; vazio nas demais. */
+  itens: ItemDaAvDTO[];
   /** Pasta da AV no Windows; `null` enquanto não foi criada. */
   pasta: string | null;
   codigo: string | null;
@@ -136,6 +169,13 @@ export interface CriarAvEntrada {
   /** Padrão: completa. Na de portfólio, `itemPortfolioId` é obrigatório e a descrição vem do item. */
   tipo?: TipoAvDTO;
   itemPortfolioId?: string | null;
+  /** Padrão: item único. A tela obriga a escolher. */
+  composicao?: ComposicaoAvDTO;
+  /** Obrigatório em múltiplos itens (de 2 a 50): código e volume da AV vêm daqui. */
+  itens?: ItemDaAvEntrada[];
+  /** Obrigatório em conjunto (ao menos um). */
+  componentes?: ComponenteDoConjuntoEntrada[];
+  volumeAnual?: number | null;
   descricao: string;
   cliente?: string | null;
   codigo?: string | null;
@@ -149,6 +189,11 @@ export interface AtualizarComercialEntrada {
   avId: string;
   /** Versão que a tela leu; se outro usuário gravou depois, o salvamento é recusado. */
   versaoEsperada?: number | null;
+  /**
+   * Produtos da AV de múltiplos itens (a lista inteira). Enviado numa AV de item único, separa a AV em itens.
+   * Item que sai da lista leva junto a árvore, a embalagem e os materiais dele.
+   */
+  itens?: ItemDaAvEntrada[];
   cliente?: string | null;
   codigo?: string | null;
   descricao?: string;
@@ -252,6 +297,13 @@ export interface HistoricoAvItemDTO {
   data: string;
 }
 
+/** Última alteração de alguém que não é o responsável da área ("Alterado por Fulano, em…"). */
+export interface AlteracaoDeOutroDTO {
+  area: AreaEquipeAvDTO;
+  usuarioNome: string;
+  alteradoEm: string;
+}
+
 export interface ContagemPorEtapaDTO {
   etapa: EtapaAvDTO;
   quantidade: number;
@@ -298,6 +350,10 @@ export interface ItemCustoMaterialDTO {
   unidadeMedida: string | null;
   custoUnitario: number | null;
   custoTotal: number | null;
+  /** Múltiplos itens: o produto a que o material pertence. */
+  itemId: string | null;
+  /** Conjunto: a peça a que o material pertence (chave dos blocos da Eng. Processo). */
+  bloco: string | null;
 }
 
 export interface ItemCustoProcessoDTO {
@@ -311,7 +367,12 @@ export interface ItemCustoProcessoDTO {
   taxaMod: number | null;
   taxaMoi: number | null;
   taxaGgf: number | null;
+  /** Custo por peça ou, no conjunto, por conjunto (já multiplicado por `quantidade`). */
   custoTotal: number | null;
+  /** Conjunto: a peça a que a operação pertence. */
+  bloco: string | null;
+  /** Conjunto: peças do componente em cada conjunto (1 nas demais). */
+  quantidade: number;
 }
 
 export interface SecaoCustoDTO {
@@ -333,6 +394,8 @@ export interface ItemCustoMaterialEntrada {
   unidadeMedida?: string | null;
   custoUnitario?: number | null;
   custoTotal?: number | null;
+  itemId?: string | null;
+  bloco?: string | null;
 }
 
 export interface ItemCustoProcessoEntrada {
@@ -345,6 +408,8 @@ export interface ItemCustoProcessoEntrada {
   taxaMoi?: number | null;
   taxaGgf?: number | null;
   custoTotal?: number | null;
+  bloco?: string | null;
+  quantidade?: number | null;
 }
 
 export interface AtualizarSecaoCustoEntrada {
@@ -469,6 +534,8 @@ export interface NoEstruturaDTO {
   pecasPorEmbalagem: number | null;
   /** Só embalagens: quantas embalagens levam as `pecasPorEmbalagem` peças (quantidade = embalagens/peças). `null` = 1. */
   qtdEmbalagens: number | null;
+  /** Múltiplos itens: o produto dono da árvore (`null` nas demais). */
+  itemId?: string | null;
 }
 
 /** Bloco Embalagem: só as embalagens (a chave do pai é o id de um item já gravado, ou `null` na raiz). */
@@ -490,6 +557,8 @@ export interface NoEstruturaEntrada {
   pecasPorEmbalagem?: number | null;
   /** Só embalagens: quantidade de embalagens para as peças informadas (padrão 1). */
   qtdEmbalagens?: number | null;
+  /** Múltiplos itens: o produto dono do item; quem tem pai herda o do pai. */
+  itemId?: string | null;
 }
 
 // --- Eng. Produto ---
@@ -560,8 +629,8 @@ export interface SecaoProdutoDTO {
   prazoPrototipoDias: number | null;
   /** A peça é parecida com itens já existentes: a Eng. de Processo puxa as operações deles. */
   itemSimilar: boolean | null;
-  /** Itens similares indicados pela Eng. de Produto (código/descrição), um por linha. */
-  itensSimilares: string[];
+  /** Itens similares indicados pela Eng. de Produto. */
+  itensSimilares: ItemSimilarDTO[];
   /** Alta, Média ou Baixa (avaliada pela Engenharia de Produto). */
   complexidade: string | null;
   /** Um de `MATERIAIS_PRINCIPAIS` (ou `null`). */
@@ -576,6 +645,17 @@ export interface SecaoProdutoDTO {
   versao: number;
 }
 
+/** Item já existente parecido com um produto da AV. */
+export interface ItemSimilarDTO {
+  texto: string;
+  /** Chave do desenho da AV (`DesenhoDaAvDTO.chave`) a que se refere; `null` = todos ou não informado. */
+  desenho: string | null;
+}
+
+/**
+ * Campos ausentes que saíram da tela na 0.24.0 (descritivo, desenho 2D, interfaces, garantia, links das evidências,
+ * recursos, prazo do protótipo, complexidade, material e processo principal) mantêm o valor já guardado.
+ */
 export interface AtualizarSecaoProdutoEntrada {
   avId: string;
   /** Versão que a tela leu; se outro usuário gravou depois, o salvamento é recusado. */
@@ -616,7 +696,7 @@ export interface AtualizarSecaoProdutoEntrada {
   infoComplementar?: string | null;
   prazoPrototipoDias?: number | null;
   itemSimilar?: boolean | null;
-  itensSimilares?: string[];
+  itensSimilares?: ItemSimilarDTO[];
   complexidade?: string | null;
   materialPrincipal?: string | null;
   processoPrincipal?: string | null;
@@ -840,6 +920,8 @@ export interface EficienciaMaquinaDTO {
 export interface AnexoAvDTO {
   id: string;
   secao: AreaAvDTO;
+  /** Chave do desenho (código) a que o arquivo pertence; vazio = a AV, o conjunto ou ainda sem código definido. */
+  desenho: string;
   nomeArquivo: string;
   tipoMime: string | null;
   tamanhoBytes: number;
@@ -863,6 +945,14 @@ export interface CopiarAnexosDeOutraAvEntrada {
 export interface SelecionarEAnexarEntrada {
   avId: string;
   secao: AreaAvDTO;
+  /** Código a que os arquivos pertencem; ausente = a AV. */
+  desenho?: string;
+}
+
+/** Indica o código de um desenho já anexado. */
+export interface DefinirDesenhoDoAnexoEntrada {
+  anexoId: string;
+  desenho: string;
 }
 
 // --- Dados de exemplo ---
@@ -1069,8 +1159,27 @@ export interface PropostaDesignDTO {
   desenhoAceitoPorNome: string | null;
 }
 
+/** Desenho da AV: um por item (múltiplos itens), o do conjunto e um por componente (conjunto), ou um só (item único). */
+export interface DesenhoDaAvDTO {
+  /** Vazio para a AV de item único e para o próprio conjunto. */
+  chave: string;
+  papel: 'unico' | 'item' | 'conjunto' | 'componente';
+  codigo: string | null;
+  descricao: string;
+  /** Aceite do desenho do cliente e proposta Ferkoda deste código. */
+  proposta: PropostaDesignDTO;
+}
+
+export interface EnviarPropostaDesignEntrada {
+  avId: string;
+  /** Chave do desenho; ausente = o da AV. */
+  desenho?: string;
+}
+
 export interface SalvarPropostaDesignEntrada {
   avId: string;
+  /** Chave do desenho; ausente = o da AV. */
+  desenho?: string;
   haProposta: boolean;
   justificativa?: string | null;
   /** Aceite do desenho do cliente; ausente = não mexe. */
@@ -1079,6 +1188,8 @@ export interface SalvarPropostaDesignEntrada {
 
 export interface DecidirPropostaDesignEntrada {
   avId: string;
+  /** Chave do desenho; ausente = o da AV. */
+  desenho?: string;
   aprovar: boolean;
   /** Obrigatório para reprovar. */
   motivo?: string | null;

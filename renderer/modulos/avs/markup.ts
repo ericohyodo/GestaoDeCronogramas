@@ -35,3 +35,22 @@ export function simularMarkup(
     faturamentoAnual: volumeAnual ? preco * volumeAnual : null,
   };
 }
+
+/**
+ * Faturamento anual de um cenário na AV de múltiplos itens: soma de preço × volume de cada item.
+ * @param itens custo e volume de cada item
+ * @param markup percentual sobre o custo, o mesmo para todos
+ * @returns a soma, ou `null` se faltar custo ou volume de algum item (a soma parcial enganaria)
+ */
+export function faturamentoDosItens(
+  itens: readonly { custo: number; volumeAnual: number | null }[],
+  markup: number | null,
+): number | null {
+  let total = 0;
+  for (const item of itens) {
+    const faturamento = simularMarkup(item.custo, markup, item.volumeAnual)?.faturamentoAnual ?? null;
+    if (faturamento === null) return null;
+    total += faturamento;
+  }
+  return itens.length > 0 ? total : null;
+}

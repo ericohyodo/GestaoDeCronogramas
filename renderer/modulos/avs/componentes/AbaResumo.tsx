@@ -23,8 +23,10 @@ import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { useAvsStore } from '../store/use-avs-store';
 import { ROTULO_AREA, ROTULO_CLASSIFICACAO_INVESTIMENTO, ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
+import { custosPorGrupo, grupoDaLinha, gruposDoCusto } from '../custo-por-composicao';
 import { AlertasJustificados } from './AlertasJustificados';
 import { CenariosDeMarkup } from './CenariosDeMarkup';
+import { CustosPorGrupo } from './CustosPorGrupo';
 import { EnvioDaProposta } from './EnvioDaProposta';
 import { SecaoAv, TituloSecao } from './SecaoAv';
 
@@ -95,6 +97,15 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
   const custoPorPeca =
     custoPorSecao('materia_prima') + custoPorSecao('outros_insumos') + custoPorSecao('embalagem') + custoMaoDeObra;
 
+  // Múltiplos itens: um custo por item. Conjunto: um custo por componente, com a soma embaixo.
+  const multiplo = av.composicao === 'multiplo';
+  const comGrupo = (linhas: readonly { itemId?: string | null; bloco?: string | null; custoTotal: number | null }[]) =>
+    linhas.map((linha) => ({ grupo: grupoDaLinha(av, linha), custoTotal: linha.custoTotal }));
+  const materiaisComGrupo = comGrupo(dados.custo.materiais);
+  const processoComGrupo = comGrupo(dados.custo.processo);
+  const grupos = gruposDoCusto(av, dados.produto.estrutura, [...materiaisComGrupo, ...processoComGrupo].map((linha) => linha.grupo));
+  const custosDosGrupos = custosPorGrupo(av, grupos, materiaisComGrupo, processoComGrupo);
+
   const naFinalizacao = etapa.chave === 'proposta_enviada';
   const podeFinalizar = naFinalizacao && av.propostaEnviada && !dados.sd;
 
@@ -151,16 +162,19 @@ export function AbaResumo({ av }: { av: AvDetalheDTO }) {
               ) : null;
             })}
           </Bloco>
-          <Bloco titulo="Custo / Pç" total={custoPorPeca}>
+          {!multiplo && (
+          <Bloco titulo={av.composicao === 'conjunto' ? 'Custo / conjunto' : 'Custo / Pç'} total={custoPorPeca}>
             <Linha rotulo={ROTULO_SECAO_CUSTO_MATERIAL.materia_prima} valor={custoPorSecao('materia_prima')} />
             <Linha rotulo={ROTULO_SECAO_CUSTO_MATERIAL.outros_insumos} valor={custoPorSecao('outros_insumos')} />
             <Linha rotulo={ROTULO_SECAO_CUSTO_MATERIAL.embalagem} valor={custoPorSecao('embalagem')} />
             <Linha rotulo="Mão de obra" valor={custoMaoDeObra} />
           </Bloco>
+          )}
         </div>
+        {grupos.length > 0 && <CustosPorGrupo av={av} linhas={custosDosGrupos} />}
       </SecaoAv>
 
-      <CenariosDeMarkup av={av} custoPorPeca={custoPorPeca} />
+      <CenariosDeMarkup av={av} custoPorPeca={multiplo ? null : custoPorPeca} itens={multiplo ? custosDosGrupos : []} />
 
       <EnvioDaProposta av={av} />
 

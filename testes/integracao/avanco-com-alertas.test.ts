@@ -185,8 +185,8 @@ describe('avanço com alertas', () => {
 
   it('alerta info não trava', async () => {
     await levarAte(3);
-    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 120, eficiencia: 65, eficienciaOrigem: 'padrao' })]);
-    expect((await verificar.executar({ avId, secao: 'processo' })).alertas.map((a) => [a.regra, a.gravidade])).toEqual([['P2', 'info']]);
+    await gravarProcesso(avId, [operacao('Estampar', 'PR-004', { pecasHora: 120, eficiencia: 90 })]);
+    expect((await verificar.executar({ avId, secao: 'processo' })).alertas.map((a) => [a.regra, a.gravidade])).toEqual([['P1b', 'info']]);
     await avancar.executar({ avId });
     expect(etapa()).toBe(4);
   });

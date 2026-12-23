@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  BLOCO_PROCESSO_RAIZ,
   INCOTERMS,
   SECOES_CUSTO_MATERIAL,
   type AvDetalheDTO,
@@ -9,6 +10,7 @@ import {
   type ItemCatalogoMaterialDTO,
   type ItemCustoMaterialEntrada,
   type ItemCustoProcessoEntrada,
+  type NoEstruturaDTO,
   type OperacaoDTO,
   type SecaoCustoDTO,
   type SecaoCustoMaterialDTO,
@@ -25,6 +27,7 @@ import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
 import { ROTULO_SECAO_CUSTO_MATERIAL } from '../rotulos';
 import { estruturaDeDto } from './ArvoreDeEstrutura';
 import { itensDaEstruturaParaCusto, mesclarItensDaEstrutura, type ItemDaEstruturaParaCusto } from '../estrutura-para-custo';
+import { custosPorGrupo, grupoDaLinha, gruposDoCusto, quantidadesPorBloco } from '../custo-por-composicao';
 import { casarComOperacoes } from '../casar-operacoes';
 import { BarraDeTemplates } from './BarraDeTemplates';
 import { calcularCustoTotal, novaLinhaMaterial, TabelaDeMateriais, type LinhaMaterialEditavel } from './TabelaDeMateriais';
@@ -35,6 +38,7 @@ import {
   novaLinhaProcesso,
   type LinhaProcessoEditavel,
 } from '../linha-de-processo';
+import { CustosPorGrupo } from './CustosPorGrupo';
 import { TabelaDeProcesso } from './TabelaDeProcesso';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { estadosDosBlocos, preenchido, tabelaObrigatoriaCompleta, tabelaOpcionalCompleta } from '../blocos';
@@ -65,7 +69,7 @@ const TOM_MATERIAL: Record<SecaoCustoMaterialDTO, TomSecao> = {
 let contador = 0;
 const chaveLocal = () => `local-${Date.now()}-${contador++}`;
 
-function paraLinhasMateriais(secao: SecaoCustoDTO, filtro: SecaoCustoMaterialDTO): LinhaMaterialEditavel[] {
+function paraLinhasMateriais(av: AvDetalheDTO, secao: SecaoCustoDTO, filtro: SecaoCustoMaterialDTO): LinhaMaterialEditavel[] {
   return secao.materiais
     .filter((item) => item.secao === filtro)
     .map((item) => ({
@@ -77,10 +81,11 @@ function paraLinhasMateriais(secao: SecaoCustoDTO, filtro: SecaoCustoMaterialDTO
       unidadeMedida: item.unidadeMedida ?? '',
       custoUnitario: item.custoUnitario != null ? String(item.custoUnitario) : '',
       custoTotal: item.custoTotal != null ? String(item.custoTotal) : '',
+      grupo: grupoDaLinha(av, item),
     }));
 }
 
-function paraLinhasProcesso(itens: (ItemCustoProcessoEntrada & { id: string })[]): LinhaProcessoEditavel[] {
+function paraLinhasProcesso(av: AvDetalheDTO, itens: (ItemCustoProcessoEntrada & { id: string })[]): LinhaProcessoEditavel[] {
   return itens.map((item) => {
     const linha = {
       chave: item.id,
@@ -93,6 +98,8 @@ function paraLinhasProcesso(itens: (ItemCustoProcessoEntrada & { id: string })[]
       taxaMoi: item.taxaMoi != null ? String(item.taxaMoi) : '',
       taxaGgf: item.taxaGgf != null ? String(item.taxaGgf) : '',
       custoTotal: item.custoTotal != null ? String(item.custoTotal) : '',
+      // Só o conjunto separa as operações por peça; em múltiplos itens elas valem para todos.
+      ...(av.composicao === 'conjunto' ? { grupo: grupoDaLinha(av, item), quantidade: String(item.quantidade ?? 1) } : {}),
     };
     // Custo salvo diferente da soma das taxas foi digitado à mão: continua assim até ser apagado.
     return { ...linha, custoManual: custoEhManual(linha) };
@@ -116,9 +123,23 @@ function linhaDeProcessoComOperacao(chave: string, operacao: OperacaoDTO, base?:
 /** Traz a sequência da Eng. Processo: cada operação atualiza a linha de mesma operação + máquina (senão a próxima livre;
  * colaboradores = operadores da Eng. Processo; preserva taxas e custo já digitados) e as que ainda não têm linha entram
  * ao final. Mão de obra indireta (rateio) não entra no custo da peça: a linha dela sai (ver casarComOperacoes). */
-function aplicarOperacoes(linhas: LinhaProcessoEditavel[], todas: OperacaoDTO[]): LinhaProcessoEditavel[] {
-  const { pares, sobras } = casarComOperacoes(linhas, todas, (linha) => ({ operacao: linha.processo, maquina: linha.maquina }));
-  const atualizadas = pares.map(({ operacao, base }) => linhaDeProcessoComOperacao(chaveLocal(), operacao, base));
+function aplicarOperacoes(
+  linhas: LinhaProcessoEditavel[],
+  todas: OperacaoDTO[],
+  /** Conjunto: peças de cada componente por conjunto. `null` nas demais AVs. */
+  quantidades: ReadonlyMap<string, number> | null,
+): LinhaProcessoEditavel[] {
+  const { pares, sobras } = casarComOperacoes(linhas, todas, (linha) => ({
+    operacao: linha.processo,
+    maquina: linha.maquina,
+    ...(quantidades ? { bloco: linha.grupo } : {}),
+  }));
+  const atualizadas = pares.map(({ operacao, base }) => {
+    const linha = linhaDeProcessoComOperacao(chaveLocal(), operacao, base);
+    if (!quantidades) return linha;
+    // A quantidade muda o custo automático da linha (o digitado à mão fica).
+    return alterarLinhaProcesso({ ...linha, grupo: operacao.bloco }, 'quantidade', String(quantidades.get(operacao.bloco) ?? 1));
+  });
   return [...atualizadas, ...sobras];
 }
 
@@ -133,6 +154,8 @@ function paraItensProcesso(linhas: LinhaProcessoEditavel[]): ItemCustoProcessoEn
     taxaMoi: paraNumeroOuNull(linha.taxaMoi),
     taxaGgf: paraNumeroOuNull(linha.taxaGgf),
     custoTotal: paraNumeroOuNull(linha.custoTotal),
+    // Sem peça na AV de item único e na de múltiplos itens (o servidor também ignora).
+    ...(linha.grupo ? { bloco: linha.grupo, quantidade: paraNumeroOuNull(linha.quantidade ?? '') ?? 1 } : {}),
   }));
 }
 
@@ -184,6 +207,8 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
     embalagem: [],
   });
   const [operacoesDaEngenharia, setOperacoesDaEngenharia] = useState<OperacaoDTO[]>([]);
+  const [estrutura, setEstrutura] = useState<NoEstruturaDTO[]>([]);
+  const conjunto = av.composicao === 'conjunto';
   // As indiretas (rateio) não entram no custo da peça.
   const operacoesDiretas = operacoesDaEngenharia.filter((op) => !op.indireta);
   const [avisoImportacao, setAvisoImportacao] = useState<string | null>(null);
@@ -219,12 +244,13 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         const arvore = estruturaDeDto(secaoProduto.estrutura);
         const daEstrutura = {} as Record<SecaoCustoMaterialDTO, ComponenteDaEstrutura[]>;
         for (const secaoAtual of SECOES_CUSTO_MATERIAL) {
-          daEstrutura[secaoAtual] = itensDaEstruturaParaCusto(arvore, TIPOS_DA_ESTRUTURA_POR_SECAO[secaoAtual]);
+          daEstrutura[secaoAtual] = itensDaEstruturaParaCusto(arvore, TIPOS_DA_ESTRUTURA_POR_SECAO[secaoAtual], av.composicao);
         }
         setItensDaEstrutura(daEstrutura);
+        setEstrutura(secaoProduto.estrutura);
         // Seção sem itens salvos já nasce com o que a Eng. Produto especificou na estrutura, nas quantidades da árvore.
         const inicial = (secaoAtual: SecaoCustoMaterialDTO) => {
-          const salvas = paraLinhasMateriais(secao, secaoAtual);
+          const salvas = paraLinhasMateriais(av, secao, secaoAtual);
           return salvas.length === 0 && daEstrutura[secaoAtual].length > 0
             ? mesclarComponentes([], daEstrutura[secaoAtual])
             : salvas;
@@ -236,8 +262,8 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         // Sem custo de processo salvo, a tabela já nasce com a sequência definida pela Eng. Processo.
         setProcesso(
           secao.processo.length === 0 && secaoProcesso.operacoes.length > 0
-            ? aplicarOperacoes([], secaoProcesso.operacoes)
-            : paraLinhasProcesso(secao.processo),
+            ? aplicarOperacoes([], secaoProcesso.operacoes, av.composicao === 'conjunto' ? quantidadesPorBloco(secaoProduto.estrutura) : null)
+            : paraLinhasProcesso(av, secao.processo),
         );
         setOperacoes(catalogo.operacoes);
         setMaquinas(catalogo.maquinas);
@@ -246,6 +272,7 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
       })
       .catch((falha: unknown) => setErroCarregamento(mensagemDeErro(falha)))
       .finally(() => setCarregando(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carrega uma vez por AV (ver comentário da função)
   }, [av.id]);
 
   const totaisPorSecao: Record<SecaoCustoMaterialDTO, LinhaMaterialEditavel[]> = {
@@ -272,6 +299,13 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
       0,
     ) || 0;
 
+  // Itens (múltiplos itens) ou peças (conjunto) em que as tabelas são separadas; vazio na AV de item único.
+  const linhasDeMaterial = [...materiaPrima, ...outrosInsumos, ...embalagem];
+  const grupos = gruposDoCusto(av, estrutura, [...linhasDeMaterial, ...processo].map((linha) => linha.grupo ?? ''));
+  const paraCusto = (linhas: readonly { grupo?: string; custoTotal: string }[]) =>
+    linhas.map((linha) => ({ grupo: linha.grupo ?? '', custoTotal: Number(linha.custoTotal) || 0 }));
+  const custosDosGrupos = custosPorGrupo(av, grupos, paraCusto(linhasDeMaterial), paraCusto(processo));
+
   const { sujo, marcarLimpo } = useAlteracoes({ incoterm, observacoes, materiaPrima, outrosInsumos, embalagem, processo }, !carregando);
 
   /**
@@ -285,9 +319,13 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
     const tocadas = new Set(sugeridas);
     if (materiais.length > 0) {
       const { porSecao, sugeridas: novas } = aceitarMateriais(totaisPorSecao, materiais, chaveLocal);
-      setMateriaPrima(porSecao.materia_prima);
-      setOutrosInsumos(porSecao.outros_insumos);
-      setEmbalagem(porSecao.embalagem);
+      // Material novo da IA entra no 1º item (a IA trabalha sobre ele) ou na montagem do conjunto.
+      const grupoPadrao = conjunto ? BLOCO_PROCESSO_RAIZ : av.itens[0]?.id;
+      const comGrupo = (linhas: LinhaMaterialEditavel[]) =>
+        linhas.map((linha) => (grupoPadrao && !linha.grupo ? { ...linha, grupo: grupoPadrao } : linha));
+      setMateriaPrima(comGrupo(porSecao.materia_prima));
+      setOutrosInsumos(comGrupo(porSecao.outros_insumos));
+      setEmbalagem(comGrupo(porSecao.embalagem));
       for (const chave of novas.keys()) tocadas.add(chave);
     }
     if (taxas.length > 0) {
@@ -313,6 +351,8 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
             unidadeMedida: linha.unidadeMedida || null,
             custoUnitario: paraNumeroOuNull(linha.custoUnitario),
             custoTotal: paraNumeroOuNull(linha.custoTotal),
+            itemId: av.composicao === 'multiplo' ? linha.grupo : null,
+            bloco: conjunto ? linha.grupo : null,
           })),
       );
 
@@ -377,7 +417,8 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
       await clienteDesktop.avs.exportarMapaCustoExcel(
         montarExportacaoDoMapaDeCusto({
           avId: av.id,
-          av: { codigo: av.codigo, descricao: av.descricao },
+          av,
+          grupos,
           incoterm,
           observacoes,
           materiais: totaisPorSecao,
@@ -539,8 +580,10 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
             idCatalogo={`av-catalogo-materiais-${secaoAtual}`}
             catalogo={catalogoPorSecao[secaoAtual]}
             linhas={totaisPorSecao[secaoAtual]}
-            aoAdicionar={() =>
-              setPorSecao[secaoAtual]((atual) => [...atual, novaLinhaMaterial(chaveLocal())])
+            grupos={grupos}
+            semTotal={av.composicao === 'multiplo'}
+            aoAdicionar={(grupo) =>
+              setPorSecao[secaoAtual]((atual) => [...atual, novaLinhaMaterial(chaveLocal(), grupo)])
             }
             aoRemover={(chave) =>
               setPorSecao[secaoAtual]((atual) => atual.filter((linha) => linha.chave !== chave))
@@ -587,7 +630,9 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
                       : undefined
                   }
                   onClick={() => {
-                    setProcesso((atual) => aplicarOperacoes(atual, operacoesDaEngenharia));
+                    setProcesso((atual) =>
+                      aplicarOperacoes(atual, operacoesDaEngenharia, conjunto ? quantidadesPorBloco(estrutura) : null),
+                    );
                     setAvisoImportacao(
                       `${operacoesDiretas.length} operações da Eng. Processo trazidas. Salve o mapa para gravar.`,
                     );
@@ -598,16 +643,22 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
               </div>
               <BarraDeTemplates
                 tipo="custo_processo"
-                itens={() => paraItensProcesso(processo)}
+                // O modelo vale para qualquer AV: a peça e a quantidade desta não vão junto.
+                itens={() => paraItensProcesso(processo).map((item) => ({ ...item, bloco: undefined, quantidade: undefined }))}
                 aoCarregar={(itens) =>
-                  setProcesso(paraLinhasProcesso(itens.map((item) => ({ id: chaveLocal(), ...item }))))
+                  setProcesso(paraLinhasProcesso(
+                      av,
+                      itens.map((item) => ({ id: chaveLocal(), ...item, bloco: BLOCO_PROCESSO_RAIZ, quantidade: 1 })),
+                    ),
+                  )
                 }
               />
               {avisoImportacao && <p className="text-xs text-texto-secundario">{avisoImportacao}</p>}
               <SeloSugerido origem={seloDaTabela(processo, sugeridas)} />
             </div>
           }
-          aoAdicionar={() => setProcesso((atual) => [...atual, novaLinhaProcesso(chaveLocal())])}
+          grupos={conjunto ? grupos : []}
+          aoAdicionar={(grupo) => setProcesso((atual) => [...atual, novaLinhaProcesso(chaveLocal(), grupo)])}
           aoRemover={(chave) => setProcesso((atual) => atual.filter((linha) => linha.chave !== chave))}
           aoMudar={(chave, campo, valor) =>
             setProcesso((atual) =>
@@ -617,6 +668,12 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
+      {grupos.length > 0 && (
+        <SecaoAv tom="azul" className="p-5">
+          <CustosPorGrupo av={av} linhas={custosDosGrupos} />
+        </SecaoAv>
+      )}
+
       <ModalAplicarCustoNasIguais
         proposta={propostaDeCusto}
         aoAplicar={aplicarPropostaDeCusto}
@@ -624,9 +681,14 @@ export function AbaMapaCusto({ av }: { av: AvDetalheDTO }) {
       />
 
       <div className="flex items-center justify-between">
-        <p className="text-sm">
-          Total geral: <span className="font-semibold">{formatarMoeda(totalGeral)}</span>
-        </p>
+        {/* Em múltiplos itens não há total geral: cada item tem o seu custo, na tabela acima. */}
+        {av.composicao === 'multiplo' ? (
+          <span />
+        ) : (
+          <p className="text-sm">
+            Total geral: <span className="font-semibold">{formatarMoeda(totalGeral)}</span>
+          </p>
+        )}
         <ErroDaAba erro={erroSalvar} />
       </div>
     </form>

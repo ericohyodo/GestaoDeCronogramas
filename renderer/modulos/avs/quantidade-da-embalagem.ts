@@ -62,6 +62,7 @@ export interface EmbalagemDaTela {
   unidade: string;
   pecasPorEmbalagem: string;
   qtdEmbalagens: string;
+  itemId?: string | null;
 }
 
 /**
@@ -87,6 +88,7 @@ export function embalagensParaEnvio(embalagens: readonly EmbalagemDaTela[]): NoE
         unidade: no.unidade.trim() || null,
         pecasPorEmbalagem: pecas,
         qtdEmbalagens: pecas !== null ? (pecasValidas(no.qtdEmbalagens) ?? 1) : null,
+        ...(no.itemId ? { itemId: no.itemId } : {}),
       };
     });
 }

@@ -5,6 +5,8 @@ export interface Anexo {
   id: string;
   avId: string;
   secao: Area;
+  /** Chave do desenho (código) a que o arquivo pertence; vazio = a AV, o conjunto ou ainda sem código definido. */
+  desenho: string;
   nomeArquivo: string;
   nomeArmazenado: string;
   tipoMime: string | null;

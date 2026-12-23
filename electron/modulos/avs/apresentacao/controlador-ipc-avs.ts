@@ -3,6 +3,8 @@ import {
   AREAS_AV,
   AREAS_COM_PADRAO_AV,
   AREAS_EQUIPE_AV,
+  COMPOSICOES_AV,
+  MAXIMO_DE_ITENS_DA_AV,
   CLASSIFICACOES_INVESTIMENTO,
   PAGADORES_INVESTIMENTO,
   SECOES_APLICAVEIS_AO_GRUPO,
@@ -38,6 +40,7 @@ import type { DeclinarAv } from '../aplicacao/casos-de-uso/declinar-av';
 import type { ExcluirAv, ListarExclusoesAv, RestaurarAv } from '../aplicacao/casos-de-uso/excluir-av';
 import type { ObterCenariosMarkup, SalvarCenariosMarkup } from '../aplicacao/casos-de-uso/cenarios-markup';
 import type { AbrirAnexo } from '../aplicacao/casos-de-uso/abrir-anexo';
+import type { DefinirDesenhoDoAnexo } from '../aplicacao/casos-de-uso/definir-desenho-do-anexo';
 import type { ExcluirAnexo } from '../aplicacao/casos-de-uso/excluir-anexo';
 import type {
   AplicarAoGrupo,
@@ -54,12 +57,13 @@ import type {
 } from '../aplicacao/casos-de-uso/templates-av';
 import type { ListarAnexos } from '../aplicacao/casos-de-uso/listar-anexos';
 import type { ListarAvs } from '../aplicacao/casos-de-uso/listar-avs';
+import type { ListarAlteracoesDeOutros } from '../aplicacao/casos-de-uso/alteracoes-de-outros';
 import type { ListarHistoricoAv } from '../aplicacao/casos-de-uso/listar-historico';
 import type { SalvarEmbalagens } from '../aplicacao/casos-de-uso/salvar-embalagens';
 import type {
   DecidirPropostaDesign,
   EnviarPropostaDesign,
-  ObterPropostaDesign,
+  ListarDesenhosDaAv,
   SalvarPropostaDesign,
 } from '../aplicacao/casos-de-uso/proposta-design';
 import type { ListarMembros } from '../aplicacao/casos-de-uso/listar-membros';
@@ -107,7 +111,7 @@ export interface CasosDeUsoAvs {
   listar: ListarAvs;
   obter: ObterAv;
   criar: CriarAv;
-  atualizarComercial: AtualizarComercial;
+  atualizarComercial: Pick<AtualizarComercial, 'executar'>;
   atualizarEquipe: AtualizarEquipe;
   listarMembros: ListarMembros;
   listarCandidatosDaEquipe: ListarCandidatosDaEquipe;
@@ -127,11 +131,11 @@ export interface CasosDeUsoAvs {
   listarArquivosDaPasta: ListarArquivosDaPasta;
   abrirDaPasta: AbrirDaPasta;
   listarDocumentosDoCliente: ListarDocumentosDoCliente;
-  obterPropostaDesign: ObterPropostaDesign;
-  salvarPropostaDesign: SalvarPropostaDesign;
-  enviarPropostaDesign: EnviarPropostaDesign;
+  listarDesenhos: ListarDesenhosDaAv;
+  salvarPropostaDesign: Pick<SalvarPropostaDesign, 'executar'>;
+  enviarPropostaDesign: Pick<EnviarPropostaDesign, 'executar'>;
   decidirPropostaDesign: DecidirPropostaDesign;
-  anexarDocumentosDoCliente: AnexarDocumentosDoCliente;
+  anexarDocumentosDoCliente: Pick<AnexarDocumentosDoCliente, 'executar'>;
   avancarEtapa: Pick<AvancarEtapa, 'executar'>;
   declinar: DeclinarAv;
   excluir: Pick<ExcluirAv, 'executar'>;
@@ -140,15 +144,16 @@ export interface CasosDeUsoAvs {
   obterCenariosMarkup: Pick<ObterCenariosMarkup, 'executar'>;
   salvarCenariosMarkup: Pick<SalvarCenariosMarkup, 'executar'>;
   listarHistorico: ListarHistoricoAv;
+  listarAlteracoesDeOutros: ListarAlteracoesDeOutros;
   obterCatalogoCusto: ObterCatalogoCusto;
   obterSecaoCusto: ObterSecaoCusto;
-  salvarSecaoCusto: SalvarSecaoCusto;
+  salvarSecaoCusto: Pick<SalvarSecaoCusto, 'executar'>;
   exportarMapaCustoExcel: ExportarMapaCustoExcel;
   obterSecaoProduto: ObterSecaoProduto;
-  salvarSecaoProduto: SalvarSecaoProduto;
-  salvarEmbalagens: SalvarEmbalagens;
+  salvarSecaoProduto: Pick<SalvarSecaoProduto, 'executar'>;
+  salvarEmbalagens: Pick<SalvarEmbalagens, 'executar'>;
   obterSecaoProcesso: ObterSecaoProcesso;
-  salvarSecaoProcesso: SalvarSecaoProcesso;
+  salvarSecaoProcesso: Pick<SalvarSecaoProcesso, 'executar'>;
   obterSaferConfig: ObterSaferConfig;
   salvarSaferConfig: SalvarSaferConfig;
   buscarItemSimilar: BuscarItemSimilar;
@@ -163,10 +168,11 @@ export interface CasosDeUsoAvs {
   abrirCaminho: AbrirCaminho;
   selecionarCaminho: SelecionarCaminho;
   listarAnexos: ListarAnexos;
-  selecionarEAnexar: SelecionarEAnexar;
-  copiarAnexosDeOutraAv: CopiarAnexosDeOutraAv;
+  selecionarEAnexar: Pick<SelecionarEAnexar, 'executar'>;
+  definirDesenhoDoAnexo: Pick<DefinirDesenhoDoAnexo, 'executar'>;
+  copiarAnexosDeOutraAv: Pick<CopiarAnexosDeOutraAv, 'executar'>;
   obterConteudoAnexo: ObterConteudoAnexo;
-  excluirAnexo: ExcluirAnexo;
+  excluirAnexo: Pick<ExcluirAnexo, 'executar'>;
   abrirAnexo: AbrirAnexo;
   gerarExemplos: GerarAvsExemplo;
   finalizarECriarPreSd: Pick<FinalizarECriarPreSd, 'executar'>;
@@ -176,9 +182,9 @@ export interface CasosDeUsoAvs {
   aplicarAoGrupo: AplicarAoGrupo;
   relatorio: ObterRelatorioAvs;
   obterSecaoPcp: ObterSecaoPcp;
-  salvarSecaoPcp: SalvarSecaoPcp;
+  salvarSecaoPcp: Pick<SalvarSecaoPcp, 'executar'>;
   obterContatos: ObterContatosAv;
-  salvarContatos: SalvarContatosAv;
+  salvarContatos: Pick<SalvarContatosAv, 'executar'>;
   listarTemplates: ListarTemplatesAv;
   salvarTemplate: SalvarTemplateAv;
   excluirTemplate: ExcluirTemplateAv;
@@ -187,11 +193,30 @@ export interface CasosDeUsoAvs {
   obterMeuPerfil: ObterMeuPerfilAv;
 }
 
+/** Chave de um desenho da AV: vazia, id do item ou `cod:…`/`desc:…` (código ou descrição do componente). */
+const esquemaChaveDoDesenho = z.string().max(600);
+
 const esquemaVersao = z.number().int().positive().nullish();
 
 const esquemaMembros = z.object(Object.fromEntries(AREAS_EQUIPE_AV.map((area) => [area, z.string().nullish()])));
 
+/** Produtos da AV de múltiplos itens: quantidade mínima, repetidos e vazios são conferidos no domínio. */
+const esquemaItensDaAv = z
+  .array(
+    z.object({
+      id: z.string().max(100).nullish(),
+      codigo: z.string().max(200),
+      descricao: z.string().max(400),
+      volumeAnual: z.number().finite().nullish(),
+    }),
+  )
+  .max(MAXIMO_DE_ITENS_DA_AV);
+
 const esquemaCriar = z.object({
+  composicao: z.enum(COMPOSICOES_AV).optional(),
+  itens: esquemaItensDaAv.optional(),
+  componentes: z.array(z.object({ codigo: z.string().max(200), descricao: z.string().max(400) })).max(100).optional(),
+  volumeAnual: z.number().finite().nullish(),
   tipo: z.enum(['completa', 'portfolio']).optional(),
   itemPortfolioId: z.string().min(1).nullish(),
   descricao: z.string(),
@@ -205,6 +230,7 @@ const esquemaCriar = z.object({
 
 const esquemaAtualizarComercial = z.object({
   avId: esquemaId,
+  itens: esquemaItensDaAv.optional(),
   versaoEsperada: esquemaVersao,
   cliente: z.string().nullish(),
   codigo: z.string().nullish(),
@@ -273,6 +299,8 @@ const esquemaItemMaterial = z.object({
   unidadeMedida: z.string().nullish(),
   custoUnitario: z.number().nullish(),
   custoTotal: z.number().nullish(),
+  itemId: z.string().max(100).nullish(),
+  bloco: z.string().max(300).nullish(),
 });
 
 const esquemaItemProcesso = z.object({
@@ -285,6 +313,8 @@ const esquemaItemProcesso = z.object({
   taxaMoi: z.number().nullish(),
   taxaGgf: z.number().nullish(),
   custoTotal: z.number().nullish(),
+  bloco: z.string().max(300).nullish(),
+  quantidade: z.number().positive().max(1_000_000).nullish(),
 });
 
 const esquemaSalvarSecaoCusto = z.object({
@@ -331,6 +361,7 @@ const esquemaNoEstrutura = z.object({
   unidade: z.string().nullish(),
   pecasPorEmbalagem: z.number().int().min(1).max(10_000_000).nullish(),
   qtdEmbalagens: z.number().int().min(1).max(10_000_000).nullish(),
+  itemId: z.string().max(100).nullish(),
 });
 
 const esquemaSalvarSecaoProduto = z.object({
@@ -372,7 +403,10 @@ const esquemaSalvarSecaoProduto = z.object({
   infoComplementar: z.string().nullish(),
   prazoPrototipoDias: z.number().nullish(),
   itemSimilar: z.boolean().nullish(),
-  itensSimilares: z.array(z.string().max(200)).max(50).optional(),
+  itensSimilares: z
+    .array(z.object({ texto: z.string().max(200), desenho: esquemaChaveDoDesenho.nullable() }))
+    .max(50)
+    .optional(),
   complexidade: z.string().nullish(),
   // A lista é conferida no caso de uso (mensagem em português para a tela).
   materialPrincipal: z.string().max(100).nullish(),
@@ -450,6 +484,7 @@ const esquemaSaferConfig = z.object({
 const esquemaSelecionarEAnexar = z.object({
   avId: esquemaId,
   secao: z.enum(AREAS_AV),
+  desenho: esquemaChaveDoDesenho.optional(),
 });
 
 const esquemaCopiarAnexosDeOutraAv = z.object({
@@ -503,18 +538,29 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.criarPasta, 'tarefas', esquemaId, (avId) => casos.criarPasta.executar(avId));
   ipc.registrar(CANAIS.avs.salvarAnexosNaPasta, 'tarefas', esquemaId, (avId) => casos.salvarAnexosNaPasta.executar(avId));
-  ipc.registrar(CANAIS.avs.obterPropostaDesign, 'leitura', esquemaId, (avId) => casos.obterPropostaDesign.executar(avId));
+  ipc.registrar(CANAIS.avs.listarDesenhos, 'leitura', esquemaId, (avId) => casos.listarDesenhos.executar(avId));
   ipc.registrar(
     CANAIS.avs.salvarPropostaDesign,
     'tarefas',
-    z.object({ avId: esquemaId, haProposta: z.boolean(), justificativa: z.string().max(4000).nullish(), desenhoAceito: z.boolean().optional() }),
+    z.object({
+      avId: esquemaId,
+      desenho: esquemaChaveDoDesenho.optional(),
+      haProposta: z.boolean(),
+      justificativa: z.string().max(4000).nullish(),
+      desenhoAceito: z.boolean().optional(),
+    }),
     (entrada) => casos.salvarPropostaDesign.executar(entrada),
   );
-  ipc.registrar(CANAIS.avs.enviarPropostaDesign, 'tarefas', esquemaId, (avId) => casos.enviarPropostaDesign.executar(avId));
+  ipc.registrar(
+    CANAIS.avs.enviarPropostaDesign,
+    'tarefas',
+    z.object({ avId: esquemaId, desenho: esquemaChaveDoDesenho.optional() }),
+    (entrada) => casos.enviarPropostaDesign.executar(entrada),
+  );
   ipc.registrar(
     CANAIS.avs.decidirPropostaDesign,
     'tarefas',
-    z.object({ avId: esquemaId, aprovar: z.boolean(), motivo: z.string().max(1000).nullish() }),
+    z.object({ avId: esquemaId, desenho: esquemaChaveDoDesenho.optional(), aprovar: z.boolean(), motivo: z.string().max(1000).nullish() }),
     (entrada) => casos.decidirPropostaDesign.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.listarDocumentosDoCliente, 'leitura', esquemaId, (avId) =>
@@ -570,6 +616,9 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.listarHistorico, 'leitura', esquemaId, (avId) =>
     casos.listarHistorico.executar(avId),
+  );
+  ipc.registrar(CANAIS.avs.listarAlteracoesDeOutros, 'leitura', esquemaId, (avId) =>
+    casos.listarAlteracoesDeOutros.executar(avId),
   );
   ipc.registrar(CANAIS.avs.obterCatalogoCusto, 'leitura', esquemaSemEntrada, () =>
     casos.obterCatalogoCusto.executar(),
@@ -675,6 +724,12 @@ export function registrarIpcAvs(ipc: RegistradorIpc, casos: CasosDeUsoAvs): void
   );
   ipc.registrar(CANAIS.avs.selecionarEAnexar, 'tarefas', esquemaSelecionarEAnexar, (entrada) =>
     casos.selecionarEAnexar.executar(entrada),
+  );
+  ipc.registrar(
+    CANAIS.avs.definirDesenhoDoAnexo,
+    'tarefas',
+    z.object({ anexoId: esquemaId, desenho: esquemaChaveDoDesenho }),
+    (entrada) => casos.definirDesenhoDoAnexo.executar(entrada),
   );
   ipc.registrar(CANAIS.avs.copiarAnexosDeOutraAv, 'tarefas', esquemaCopiarAnexosDeOutraAv, (entrada) =>
     casos.copiarAnexosDeOutraAv.executar(entrada),

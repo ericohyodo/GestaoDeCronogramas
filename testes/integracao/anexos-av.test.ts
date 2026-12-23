@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AutorizacaoAv } from '../../electron/modulos/avs/aplicacao/autorizacao';
 import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
 import { SelecionarEAnexar } from '../../electron/modulos/avs/aplicacao/casos-de-uso/selecionar-e-anexar';
+import { ConsultaDeDesenhos } from '../../electron/modulos/avs/aplicacao/desenhos-da-av';
+import { RepositorioPropostaDesignSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-proposta-design-sqlite';
+import { RepositorioSecaoProdutoSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-secao-produto-sqlite';
 import { CopiarAnexosDeOutraAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/copiar-anexos-de-outra-av';
 import type {
   ArmazenamentoDeArquivos,
@@ -114,6 +117,7 @@ describe('SelecionarEAnexar', () => {
       relogio,
       ids,
       consulta,
+      new ConsultaDeDesenhos(new RepositorioSecaoProdutoSqlite(db), new RepositorioPropostaDesignSqlite(db)),
     );
     outraAvId = (await new CriarAv(avs, relogio, ids, consulta, autorizacao).executar({ descricao: 'Item novo' })).id;
     copiar = new CopiarAnexosDeOutraAv(avs, new RepositorioAnexosSqlite(db), autorizacao, armazenamento, relogio, ids, consulta);

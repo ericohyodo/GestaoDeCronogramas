@@ -9,6 +9,8 @@ import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
 import { construirMapaDeNomes } from '../mapeador-dto';
 import type { ArmazenamentoDeArquivos, ConsultaDeUsuarios, SeletorDeArquivos } from '../portas';
+import { ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
+import { type ConsultaDeDesenhos, DESENHO_DA_AV } from '../desenhos-da-av';
 import { paraAnexoDTO } from './listar-anexos';
 
 export class SelecionarEAnexar
@@ -23,6 +25,7 @@ export class SelecionarEAnexar
     private readonly relogio: Relogio,
     private readonly geradorDeId: GeradorDeId,
     private readonly usuarios: ConsultaDeUsuarios,
+    private readonly desenhos: Pick<ConsultaDeDesenhos, 'listar'>,
   ) {}
 
   async executar(entrada: SelecionarEAnexarEntrada): Promise<AnexoAvDTO[] | null> {
@@ -30,6 +33,11 @@ export class SelecionarEAnexar
     if (!av) throw new ErroNaoEncontrado('AV');
 
     const usuario = await this.autorizacao.exigirEdicaoDaArea(av, entrada.secao);
+
+    const desenho = entrada.desenho ?? DESENHO_DA_AV;
+    if (desenho !== DESENHO_DA_AV && !(await this.desenhos.listar(av)).some((item) => item.chave === desenho)) {
+      throw new ErroDeValidacao('Este código não está mais na AV. Feche e abra a AV para atualizar a lista.');
+    }
 
     const arquivos = await this.seletor.escolher();
     if (!arquivos) return null;
@@ -44,6 +52,7 @@ export class SelecionarEAnexar
         id: this.geradorDeId.gerar(),
         avId: av.id,
         secao: entrada.secao,
+        desenho,
         nomeArquivo: arquivo.nomeArquivo,
         nomeArmazenado: armazenado.nomeArmazenado,
         tipoMime: armazenado.tipoMime,

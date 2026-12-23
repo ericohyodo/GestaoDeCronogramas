@@ -95,7 +95,11 @@ export class SalvarSecaoProcesso implements CasoDeUso<AtualizarSecaoProcessoEntr
     const dados: DadosSecaoProcesso = {
       secao: {
         avId: av.id,
-        prazoProducaoDias: entrada.prazoProducaoDias ?? null,
+        // Saiu da tela na 0.24.0: ausente na entrada, o valor já guardado continua no banco.
+        prazoProducaoDias:
+          entrada.prazoProducaoDias === undefined
+            ? ((await this.repositorio.obter(av.id))?.secao.prazoProducaoDias ?? null)
+            : entrada.prazoProducaoDias,
         layoutSemAlteracoes: entrada.layoutSemAlteracoes ?? false,
         atualizadoEm: agora,
         atualizadoPor: usuario.id,

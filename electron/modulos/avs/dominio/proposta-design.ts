@@ -13,6 +13,8 @@ export const TAMANHO_MAXIMO_JUSTIFICATIVA = 4000;
 
 export interface PropostaDesign {
   avId: string;
+  /** Chave do desenho (código) tratado; vazio na AV de item único e no próprio conjunto. */
+  desenho: string;
   /** Há proposta Ferkoda (o desenho do cliente foi alterado)? Sem proposta, o fluxo segue normal. */
   haProposta: boolean;
   justificativa: string | null;
@@ -29,14 +31,16 @@ export interface PropostaDesign {
 }
 
 export interface RepositorioPropostaDesign {
-  obter(avId: string): Promise<PropostaDesign | null>;
+  /** Propostas e aceites da AV, um por desenho já tratado. */
+  listar(avId: string): Promise<PropostaDesign[]>;
   salvar(proposta: PropostaDesign): Promise<void>;
 }
 
-/** Proposta vazia (AV que ainda não marcou nada). */
-export function propostaVazia(avId: string, agora: Date): PropostaDesign {
+/** Proposta vazia (desenho que ainda não foi tratado). */
+export function propostaVazia(avId: string, desenho: string, agora: Date): PropostaDesign {
   return {
     avId,
+    desenho,
     haProposta: false,
     justificativa: null,
     status: 'rascunho',

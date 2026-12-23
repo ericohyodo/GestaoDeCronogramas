@@ -36,11 +36,14 @@ export function montarEstrutura(
   gerarId: () => string,
   /** Ids já gravados nesta AV: um item que volta com a chave igual ao id mantém o id (o bloco Embalagem aponta para ele). */
   idsExistentes: ReadonlySet<string> = new Set(),
+  /** Produtos da AV de múltiplos itens; vazio nas demais (o dono do item é ignorado). */
+  itensDaAv: readonly { id: string }[] = [],
 ): NoEstrutura[] {
   if (entrada.length > LIMITE_DE_ITENS_DA_ESTRUTURA) {
     throw new ErroDeValidacao(`A estrutura pode ter no máximo ${LIMITE_DE_ITENS_DA_ESTRUTURA} itens.`);
   }
   const porChave = new Map<string, NoEstrutura>();
+  const donos = new Set(itensDaAv.map((item) => item.id));
 
   return entrada.map((item, ordem) => {
     if (!(TIPOS_NO_ESTRUTURA as readonly string[]).includes(item.tipo)) {
@@ -71,6 +74,12 @@ export function montarEstrutura(
     // Com as peças informadas, o servidor é quem calcula a quantidade (a tela não é a fonte da verdade).
     const quantidade = pecasPorEmbalagem !== null ? quantidadeDaEmbalagem(pecasPorEmbalagem, qtdEmbalagens ?? 1) : (item.quantidade ?? null);
 
+    // Quem está dentro de outro item é do mesmo produto que ele.
+    const itemId = donos.size === 0 ? null : (pai ? pai.itemId : item.itemId) ?? null;
+    if (donos.size > 0 && (itemId === null || !donos.has(itemId))) {
+      throw new ErroDeValidacao('Um item da estrutura não indica de qual produto é. Recarregue a aba e tente de novo.');
+    }
+
     const no: NoEstrutura = {
       id: idsExistentes.has(item.chave) ? item.chave : gerarId(),
       avId,
@@ -83,6 +92,7 @@ export function montarEstrutura(
       unidade: normalizarTextoOpcional(item.unidade),
       pecasPorEmbalagem,
       qtdEmbalagens,
+      itemId,
     };
     porChave.set(item.chave, no);
     return no;
@@ -104,6 +114,7 @@ export function paraEntradas(nos: readonly NoEstrutura[]): NoEstruturaEntrada[] 
     unidade: no.unidade,
     pecasPorEmbalagem: no.pecasPorEmbalagem,
     qtdEmbalagens: no.qtdEmbalagens,
+    itemId: no.itemId,
   }));
 }
 

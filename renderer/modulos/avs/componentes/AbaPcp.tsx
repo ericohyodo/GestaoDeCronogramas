@@ -31,6 +31,7 @@ import {
 } from './TabelaDeCustosLogisticos';
 import { PainelDeVerificacao } from './PainelDeVerificacao';
 import { casarComOperacoes } from '../casar-operacoes';
+import { quantidadesPorBloco } from '../custo-por-composicao';
 import { comOeeVigente, useOeeVigente } from '../oee-vigente';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 
@@ -42,11 +43,20 @@ const textoDe = (valor: number | null | undefined) => (valor != null ? String(va
 
 /** Traz a sequência da Eng. Processo: cada operação atualiza a linha de mesma operação + máquina (senão a
  * próxima livre), mantendo as cargas já digitadas; as sem linha entram ao final e as linhas a mais continuam.
- * Mão de obra indireta (rateio) não entra na Carga Máquina: a linha dela sai (ver casarComOperacoes). */
-function aplicarOperacoes(linhas: LinhaCargaEditavel[], todas: OperacaoDTO[]): LinhaCargaEditavel[] {
+ * Mão de obra indireta (rateio) não entra na Carga Máquina: a linha dela sai (ver casarComOperacoes).
+ * No conjunto, a linha nova já nasce com a conversão do componente: 2 peças por conjunto = 0,5 conjunto por peça. */
+function aplicarOperacoes(
+  linhas: LinhaCargaEditavel[],
+  todas: OperacaoDTO[],
+  quantidades: ReadonlyMap<string, number>,
+): LinhaCargaEditavel[] {
   const { pares, sobras } = casarComOperacoes(linhas, todas, (linha) => ({ operacao: linha.operacao, maquina: linha.maquina }));
   const atualizadas = pares.map(({ operacao, base: existente }) => {
-    const base = existente ?? novaLinhaCarga(chaveLocal());
+    const porConjunto = quantidades.get(operacao.bloco) ?? 1;
+    const base = existente ?? {
+      ...novaLinhaCarga(chaveLocal()),
+      ...(porConjunto > 0 && porConjunto !== 1 ? { conversao: String(Math.round((1 / porConjunto) * 1e6) / 1e6) } : {}),
+    };
     const maquina = operacao.maquina ?? '';
     // Máquina diferente: o OEE gravado na linha era o da outra máquina.
     const mesmaMaquina = normalizarNome(base.maquina) === normalizarNome(maquina);
@@ -129,6 +139,8 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
   const [custosSemAlteracoes, setCustosSemAlteracoes] = useState(false);
   const [observacoesSemAlteracoes, setObservacoesSemAlteracoes] = useState(false);
   const [operacoesDaEngenharia, setOperacoesDaEngenharia] = useState<OperacaoDTO[]>([]);
+  // Conjunto: peças de cada componente por conjunto; vazio nas demais AVs.
+  const [quantidades, setQuantidades] = useState<ReadonlyMap<string, number>>(new Map());
   const [sugestoesOperacao, setSugestoesOperacao] = useState<string[]>([]);
   const [sugestoesMaquina, setSugestoesMaquina] = useState<string[]>([]);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -148,8 +160,11 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
       clienteDesktop.avs.obterSecaoProcesso(av.id),
       clienteDesktop.avs.obterCatalogoCusto(),
       clienteDesktop.avs.obterCapacidadeConfig(),
+      av.composicao === 'conjunto' ? clienteDesktop.avs.obterSecaoProduto(av.id) : null,
     ])
-      .then(([secao, processo, catalogo, parametros]) => {
+      .then(([secao, processo, catalogo, parametros, produto]) => {
+        const porConjunto = produto ? quantidadesPorBloco(produto.estrutura) : new Map<string, number>();
+        setQuantidades(porConjunto);
         setCapacidade(parametros);
         setVersao(secao.versao);
         setObservacoes(secao.observacoes ?? '');
@@ -178,14 +193,14 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
         }
         // Sem carga salva, já nasce com as operações definidas pela Eng. Processo.
         const diretas = processo.operacoes.filter((op) => !op.indireta);
-        setCargas(salvas.length === 0 && diretas.length > 0 ? aplicarOperacoes([], diretas) : salvas);
+        setCargas(salvas.length === 0 && diretas.length > 0 ? aplicarOperacoes([], diretas, porConjunto) : salvas);
         setMaquinasIniciais([...processo.operacoes.map((op) => op.maquina ?? ''), ...secao.cargas.map((c) => c.maquina ?? '')]);
         setSugestoesOperacao(catalogo.operacoes);
         setSugestoesMaquina(catalogo.maquinas);
       })
       .catch((falha: unknown) => setErroCarregamento(mensagemDeErro(falha)))
       .finally(() => setCarregando(false));
-  }, [av.id]);
+  }, [av.id, av.composicao]);
 
   // Máquinas em aquisição e eficiências da Eng. Processo (o servidor usa a mesma regra ao salvar).
   const referencia = useMemo(() => referenciaDaEngenharia(operacoesDaEngenharia), [operacoesDaEngenharia]);
@@ -297,7 +312,7 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
                   }
                   onClick={() => {
                     setCargas((atual) => {
-                      const novas = aplicarOperacoes(atual, operacoesDaEngenharia);
+                      const novas = aplicarOperacoes(atual, operacoesDaEngenharia, quantidades);
                       return oeeLido ? novas.map((linha) => comOeeVigente(linha, oeeLido)) : novas;
                     });
                     setAviso(`${operacoesDiretas.length} operações da Eng. Processo trazidas. Salve a aba para gravar.`);
@@ -306,6 +321,17 @@ export function AbaPcp({ av }: { av: AvDetalheDTO }) {
                   Trazer operações da Eng. Processo
                 </Botao>
               </div>
+              {av.composicao === 'multiplo' && (
+                <p className="text-xs text-texto-secundario">
+                  A carga usa a soma dos volumes dos {av.itens.length} itens: as operações são as mesmas para todos.
+                </p>
+              )}
+              {av.composicao === 'conjunto' && (
+                <p className="text-xs text-texto-secundario">
+                  O volume é o do conjunto. Componente com 2 peças por conjunto entra com conversão 0,5. Confira a conversão das
+                  linhas já gravadas se a quantidade mudar na estrutura.
+                </p>
+              )}
               {aviso && <p className="text-xs text-texto-secundario">{aviso}</p>}
             </div>
           }

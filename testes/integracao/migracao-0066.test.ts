@@ -1,16 +1,11 @@
 /** Migração 0066: layout do PCP vai para a Eng. Processo, colunas novas do PCP e categoria "alerta" no e-mail. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
-import { AutorizacaoAv } from '../../electron/modulos/avs/aplicacao/autorizacao';
-import type { ConsultaDeUsuarios } from '../../electron/modulos/avs/aplicacao/portas';
-import { RepositorioAvsSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-avs-sqlite';
-import { RepositorioPerfisAvSqlite } from '../../electron/modulos/avs/infraestrutura/repositorio-perfis-av-sqlite';
 import { Usuario } from '../../electron/modulos/usuarios/dominio/usuario';
 import { RepositorioUsuariosSqlite } from '../../electron/modulos/usuarios/infraestrutura/repositorio-usuarios-sqlite';
 import { abrirConexao, type BancoDeDados } from '../../electron/nucleo/infraestrutura/banco/conexao-sqlite';
 import { executarMigracoes } from '../../electron/nucleo/infraestrutura/banco/migrador';
 import { MIGRACOES } from '../dubles/migracoes-de-teste';
-import { GeradorDeIdSequencial, RelogioFixo } from '../dubles/dubles';
+import { RelogioFixo } from '../dubles/dubles';
 
 describe('migração 0066', () => {
   let db: BancoDeDados;
@@ -24,16 +19,14 @@ describe('migração 0066', () => {
     await new RepositorioUsuariosSqlite(db).salvar(
       Usuario.criar({ id: 'u1', nome: 'Erico', login: 'erico', senhaHash: 'h', perfil: 'administrador', agora: relogio.agora() }),
     );
-    const consulta: ConsultaDeUsuarios = {
-      usuarioAtual: () => ({ id: 'u1', nome: 'Erico', perfil: 'administrador' }),
-      listarAtivos: async () => [{ id: 'u1', nome: 'Erico' }],
-      obterPerfilGlobal: async () => 'administrador',
-    };
-    const avs = new RepositorioAvsSqlite(db);
-    const autorizacao = new AutorizacaoAv(consulta, new RepositorioPerfisAvSqlite(db));
-    const criar = new CriarAv(avs, relogio, new GeradorDeIdSequencial('m'), consulta, autorizacao);
-    avSemProcesso = (await criar.executar({ descricao: 'Sem processo' })).id;
-    avComProcesso = (await criar.executar({ descricao: 'Com processo' })).id;
+    // SQL direto: o repositório de hoje usa colunas que ainda não existem na versão 65.
+    const inserirAv = db.prepare(
+      "INSERT INTO av (id, numero, sequencial, ano, descricao, criado_por, criado_em) VALUES (?, ?, ?, 2026, ?, 'u1', '2026-12-01')",
+    );
+    avSemProcesso = 'av-sem';
+    avComProcesso = 'av-com';
+    inserirAv.run(avSemProcesso, '26-001', 1, 'Sem processo');
+    inserirAv.run(avComProcesso, '26-002', 2, 'Com processo');
 
     db.prepare('INSERT INTO av_secao_pcp (av_id, layout_sem_alteracoes) VALUES (?, 1)').run(avSemProcesso);
     db.prepare('INSERT INTO av_secao_pcp (av_id, layout_sem_alteracoes) VALUES (?, 1)').run(avComProcesso);

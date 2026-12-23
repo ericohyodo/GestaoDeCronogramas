@@ -29,21 +29,19 @@ export function PaginaAvs({ acoesExtras }: { acoesExtras?: ReactNode }) {
 
   return (
     <div className="flex flex-col gap-6 p-6">
-      <CabecalhoPagina
-        titulo="Análises de Viabilidade"
-        descricao="Do intake comercial até a proposta, uma etapa de cada vez."
-        acoes={
-          <>
-            {acoesExtras}
-            <Botao icone={Layers} onClick={() => setGerenciandoGrupos(true)}>
-              Grupos de AVs
-            </Botao>
-            <Botao variante="primario" icone={Plus} onClick={() => setCriando(true)}>
-              Nova AV
-            </Botao>
-          </>
-        }
-      />
+      <div className="flex flex-col gap-4">
+        <CabecalhoPagina titulo="Análises de Viabilidade" descricao="Do intake comercial até a proposta, uma etapa de cada vez." />
+        {/* Ações à esquerda, logo acima da lista, com a principal primeiro. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Botao variante="primario" icone={Plus} onClick={() => setCriando(true)}>
+            Nova AV
+          </Botao>
+          {acoesExtras}
+          <Botao icone={Layers} onClick={() => setGerenciandoGrupos(true)}>
+            Grupos de AVs
+          </Botao>
+        </div>
+      </div>
 
       {erro && <MensagemErro mensagem={erro} aoFechar={limparErro} />}
 

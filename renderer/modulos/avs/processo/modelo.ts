@@ -3,6 +3,7 @@ import {
   CATEGORIAS_INVESTIMENTO_OPERACAO,
   type BlocoProcessoDTO,
   type CategoriaInvestimentoOperacaoDTO,
+  type ComposicaoAvDTO,
   type EficienciaMaquinaDTO,
   type NoEstruturaDTO,
   type OperacaoDTO,
@@ -108,14 +109,16 @@ export function chaveDoNo(no: Pick<NoEstruturaDTO, 'codigo' | 'descricao'>): str
  */
 export function definirBlocos(
   estrutura: readonly NoEstruturaDTO[],
-  av: { codigo: string | null; descricao: string },
+  av: { codigo: string | null; descricao: string; composicao?: ComposicaoAvDTO },
   chavesComDados: Iterable<string>,
 ): DefinicaoDeBloco[] {
   const blocos: DefinicaoDeBloco[] = [];
   const vistas = new Set<string>();
   let componentes = 0;
   let conjuntos = 0;
-  for (const no of estrutura) {
+  // Múltiplos itens: um roteiro só, que vale para todos. Componente dentro de um item é material.
+  const multiplo = av.composicao === 'multiplo';
+  for (const no of multiplo ? [] : estrutura) {
     if (no.tipo !== 'componente' && no.tipo !== 'conjunto') continue;
     const chave = chaveDoNo(no);
     if (vistas.has(chave)) continue;
@@ -132,7 +135,7 @@ export function definirBlocos(
   const raiz: DefinicaoDeBloco = {
     chave: BLOCO_PROCESSO_RAIZ,
     tipo: 'raiz',
-    titulo: blocos.length > 0 ? 'Conjunto · montagem final' : 'Peça',
+    titulo: multiplo ? 'Todos os itens' : blocos.length > 0 ? 'Conjunto · montagem final' : 'Peça',
     codigoCliente: av.codigo,
     descricao: av.descricao,
   };

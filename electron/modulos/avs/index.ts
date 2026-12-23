@@ -5,7 +5,8 @@
 import type { GeradorDeId } from '../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../nucleo/aplicacao/portas/relogio';
 import type { BancoDeDados } from '../../nucleo/infraestrutura/banco/conexao-sqlite';
-import { transacional } from '../../nucleo/aplicacao/caso-de-uso';
+import type { AreaEquipe } from './dominio/area';
+import { type CasoDeUso, transacional } from '../../nucleo/aplicacao/caso-de-uso';
 import { type Notificador, semNotificacao } from '../../nucleo/aplicacao/portas/notificador';
 import { ControleDeVersaoSqlite } from '../../nucleo/infraestrutura/banco/controle-de-versao-sqlite';
 import { UnidadeDeTrabalhoSqlite } from '../../nucleo/infraestrutura/banco/unidade-de-trabalho-sqlite';
@@ -39,6 +40,8 @@ import {
   RepositorioChecagensPortfolioSqlite,
   RepositorioPortfolioSqlite,
 } from './infraestrutura/repositorio-portfolio-sqlite';
+import { DefinirDesenhoDoAnexo } from './aplicacao/casos-de-uso/definir-desenho-do-anexo';
+import { ConsultaDeDesenhos } from './aplicacao/desenhos-da-av';
 import { ExcluirAnexo } from './aplicacao/casos-de-uso/excluir-anexo';
 import {
   AplicarAoGrupo,
@@ -59,7 +62,7 @@ import {
   DecidirPropostaDesign,
   type DependenciasPropostaDesign,
   EnviarPropostaDesign,
-  ObterPropostaDesign,
+  ListarDesenhosDaAv,
   SalvarPropostaDesign,
 } from './aplicacao/casos-de-uso/proposta-design';
 import { RepositorioPropostaDesignSqlite } from './infraestrutura/repositorio-proposta-design-sqlite';
@@ -129,6 +132,8 @@ import type { ConsultaDeUsuarios, CriadorDePreSd } from './aplicacao/portas';
 import { registrarIpcAvs } from './apresentacao/controlador-ipc-avs';
 import { AbridorDeCaminhoElectron } from './infraestrutura/abridor-de-caminho-electron';
 import { ArmazenamentoDeArquivosFs } from './infraestrutura/armazenamento-de-arquivos-fs';
+import { RepositorioAlteracoesDeOutrosSqlite } from './infraestrutura/repositorio-alteracoes-de-outros-sqlite';
+import { ListarAlteracoesDeOutros, MarcadorDeAlteracoes } from './aplicacao/casos-de-uso/alteracoes-de-outros';
 import { RepositorioAnexosSqlite } from './infraestrutura/repositorio-anexos-sqlite';
 import { RepositorioAvsSqlite } from './infraestrutura/repositorio-avs-sqlite';
 import { RepositorioCatalogoCustoSqlite } from './infraestrutura/repositorio-catalogo-custo-sqlite';
@@ -255,6 +260,15 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
   const notificador = deps.notificador ?? semNotificacao;
   const transacao = new UnidadeDeTrabalhoSqlite(deps.db);
 
+  // "Alterado por Fulano": só o que é gravado pelas telas é assinalado (os dados de exemplo usam os casos de uso crus).
+  const alteracoesDeOutros = new RepositorioAlteracoesDeOutrosSqlite(deps.db);
+  const marcador = new MarcadorDeAlteracoes(repositorio, alteracoesDeOutros, deps.consultaDeUsuarios, deps.relogio);
+  /** AV e área de um anexo, para assinalar a alteração feita nele. */
+  const areaDoAnexo = async (anexoId: string) => {
+    const anexo = await repositorioAnexos.obterPorId(anexoId);
+    return anexo && { avId: anexo.avId, area: anexo.secao };
+  };
+
   const repositorioPortfolio = new RepositorioPortfolioSqlite(deps.db);
   const depsSafer: DependenciasSafer = {
     config: new RepositorioConfigSaferSqlite(deps.db),
@@ -287,6 +301,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     depsPasta,
     repositorioEquipePadrao,
     repositorioPerfis,
+    repositorioSecaoProduto,
   );
   const depsPortfolio: DependenciasPortfolio = {
     repositorio: repositorioPortfolio,
@@ -309,7 +324,10 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     obterConteudoDesenho: new ObterConteudoDesenhoPortfolio(depsPortfolio),
     abrirDesenho: new AbrirDesenhoPortfolio(depsPortfolio),
     obterDaAv: new ObterPortfolioDaAv(depsPortfolio),
-    salvarChecagem: new SalvarChecagemPortfolio(depsPortfolio),
+    salvarChecagem: transacional(
+      marcador.marcar(new SalvarChecagemPortfolio(depsPortfolio), { alvo: ({ avId, area }) => ({ avId, area }) }),
+      transacao,
+    ),
     concluirAv: new ConcluirAvPortfolio(
       repositorio,
       repositorioHistorico,
@@ -321,7 +339,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
       notificador,
     ),
   });
-  const atualizarComercial = new AtualizarComercial(repositorio, autorizacao, deps.consultaDeUsuarios, versoes, repositorioEquipePadrao);
+  const atualizarComercial = new AtualizarComercial(repositorio, autorizacao, deps.consultaDeUsuarios, versoes, repositorioEquipePadrao, deps.geradorDeId);
   const salvarSecaoCusto = new SalvarSecaoCusto(
     repositorio,
     repositorioSecaoCusto,
@@ -347,10 +365,12 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     versoes,
   );
   const repositorioPropostaDesign = new RepositorioPropostaDesignSqlite(deps.db);
+  const desenhos = new ConsultaDeDesenhos(repositorioSecaoProduto, repositorioPropostaDesign);
   const depsProposta: DependenciasPropostaDesign = {
     avs: repositorio,
     propostas: repositorioPropostaDesign,
     anexos: repositorioAnexos,
+    desenhos,
     autorizacao,
     usuarios: deps.consultaDeUsuarios,
     relogio: deps.relogio,
@@ -391,7 +411,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     versoes,
     notificador,
     repositorioPrazos,
-    repositorioPropostaDesign,
+    desenhos,
   );
   // O avanço pela tela trava com alerta de atenção sem justificativa. A trava roda dentro da transação
   // (BEGIN IMMEDIATE no banco da rede): não consulta o SAFER, que leva segundos; a tela verifica com SAFER antes.
@@ -405,7 +425,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     versoes,
     notificador,
     repositorioPrazos,
-    repositorioPropostaDesign,
+    desenhos,
     new VerificarAv({ ...depsVerificacao, safer: null }),
   );
   const declinarAv = new DeclinarAv(
@@ -507,11 +527,28 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     deps.avancarSdDeExemplo,
   );
 
+  const obterAv = new ObterAv(repositorio, deps.consultaDeUsuarios, versoes);
+  const obterSecaoProduto = new ObterSecaoProduto(repositorioSecaoProduto, versoes);
+  const obterSecaoProcesso = new ObterSecaoProcesso(repositorioSecaoProcesso, versoes);
+  const obterSecaoPcp = new ObterSecaoPcp(repositorioSecaoPcp, versoes);
+  const obterSecaoCusto = new ObterSecaoCusto(repositorioSecaoCusto, versoes);
+  const obterContatos = new ObterContatosAv(repositorioContatos, autorizacao);
+  /** Gravação de uma aba pela tela: assinala a alteração de quem não é o responsável, na mesma transação. */
+  const gravacaoDaAba = <Entrada extends { avId: string }, Saida>(
+    area: AreaEquipe,
+    casoDeUso: CasoDeUso<Entrada, Saida>,
+    leitura: CasoDeUso<string, unknown>,
+  ) =>
+    transacional(
+      marcador.marcar(casoDeUso, { alvo: ({ avId }) => ({ avId, area }), conteudo: (avId) => leitura.executar(avId) }),
+      transacao,
+    );
+
   registrarIpcAvs(deps.ipc, {
     listar: new ListarAvs(repositorio, deps.consultaDeUsuarios),
-    obter: new ObterAv(repositorio, deps.consultaDeUsuarios, versoes),
+    obter: obterAv,
     criar: criarAv,
-    atualizarComercial: atualizarComercial,
+    atualizarComercial: gravacaoDaAba('comercial', atualizarComercial, obterAv),
     atualizarEquipe: new AtualizarEquipe(repositorio, autorizacao, deps.consultaDeUsuarios, versoes, notificador, repositorioPerfis),
     listarMembros: new ListarMembros(deps.consultaDeUsuarios),
     listarCandidatosDaEquipe: new ListarCandidatosDaEquipe(deps.consultaDeUsuarios, repositorioPerfis),
@@ -537,11 +574,14 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     listarArquivosDaPasta: new ListarArquivosDaPasta(depsPasta),
     abrirDaPasta: new AbrirDaPasta(depsPasta),
     listarDocumentosDoCliente: new ListarDocumentosDoCliente(depsPasta),
-    obterPropostaDesign: new ObterPropostaDesign(depsProposta),
-    salvarPropostaDesign: new SalvarPropostaDesign(depsProposta),
-    enviarPropostaDesign: new EnviarPropostaDesign(depsProposta),
+    listarDesenhos: new ListarDesenhosDaAv(depsProposta),
+    salvarPropostaDesign: marcador.marcar(new SalvarPropostaDesign(depsProposta), { alvo: ({ avId }) => ({ avId, area: 'produto' }) }),
+    enviarPropostaDesign: marcador.marcar(new EnviarPropostaDesign(depsProposta), { alvo: ({ avId }) => ({ avId, area: 'produto' }) }),
     decidirPropostaDesign: new DecidirPropostaDesign(depsProposta),
-    anexarDocumentosDoCliente: new AnexarDocumentosDoCliente(depsPasta),
+    anexarDocumentosDoCliente: marcador.marcar(new AnexarDocumentosDoCliente(depsPasta), {
+      alvo: ({ avId }) => ({ avId, area: 'comercial' }),
+      conteudo: (avId) => new ListarDocumentosDoCliente(depsPasta).executar(avId),
+    }),
     avancarEtapa: transacional(avancarEtapaComTrava, transacao),
     obterConfigVerificacao: new ObterConfigVerificacao(repositorioVerificacoes),
     salvarConfigVerificacao: new SalvarConfigVerificacao(repositorioVerificacoes, deps.consultaDeUsuarios, deps.relogio),
@@ -554,9 +594,10 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     obterCenariosMarkup: new ObterCenariosMarkup(depsCenarios),
     salvarCenariosMarkup: transacional(new SalvarCenariosMarkup(depsCenarios), transacao),
     listarHistorico: new ListarHistoricoAv(repositorioHistorico, deps.consultaDeUsuarios),
+    listarAlteracoesDeOutros: new ListarAlteracoesDeOutros(alteracoesDeOutros),
     obterCatalogoCusto: new ObterCatalogoCusto(repositorioCatalogoCusto),
-    obterSecaoCusto: new ObterSecaoCusto(repositorioSecaoCusto, versoes),
-    salvarSecaoCusto: salvarSecaoCusto,
+    obterSecaoCusto,
+    salvarSecaoCusto: gravacaoDaAba('custo', salvarSecaoCusto, obterSecaoCusto),
     exportarMapaCustoExcel: new ExportarMapaCustoExcel(
       repositorio,
       autorizacao,
@@ -570,11 +611,15 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
         prefixoDoLog: '[avs]',
       }),
     ),
-    obterSecaoProduto: new ObterSecaoProduto(repositorioSecaoProduto, versoes),
-    salvarSecaoProduto: salvarSecaoProduto,
-    salvarEmbalagens: new SalvarEmbalagens(repositorio, repositorioSecaoProduto, autorizacao, deps.geradorDeId),
-    obterSecaoProcesso: new ObterSecaoProcesso(repositorioSecaoProcesso, versoes),
-    salvarSecaoProcesso: salvarSecaoProcesso,
+    obterSecaoProduto,
+    salvarSecaoProduto: gravacaoDaAba('produto', salvarSecaoProduto, obterSecaoProduto),
+    salvarEmbalagens: gravacaoDaAba(
+      'embalagem',
+      new SalvarEmbalagens(repositorio, repositorioSecaoProduto, autorizacao, deps.geradorDeId),
+      obterSecaoProduto,
+    ),
+    obterSecaoProcesso,
+    salvarSecaoProcesso: gravacaoDaAba('processo', salvarSecaoProcesso, obterSecaoProcesso),
     obterSaferConfig: new ObterSaferConfig(depsSafer),
     salvarSaferConfig: new SalvarSaferConfig(depsSafer),
     buscarItemSimilar: new BuscarItemSimilar(depsSafer),
@@ -585,27 +630,43 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     abrirCaminho: new AbrirCaminho(abridorDeCaminho),
     selecionarCaminho: new SelecionarCaminho(seletorDeArquivos),
     listarAnexos: new ListarAnexos(repositorioAnexos, deps.consultaDeUsuarios),
-    selecionarEAnexar: new SelecionarEAnexar(
-    repositorio,
-    repositorioAnexos,
-    autorizacao,
-    seletorDeArquivos,
-    armazenamentoDeArquivos,
-    deps.relogio,
-    deps.geradorDeId,
-    deps.consultaDeUsuarios,
+    // Anexos: fora da transação, porque abrem janela de escolha ou copiam arquivos pela rede.
+    selecionarEAnexar: marcador.marcar(
+      new SelecionarEAnexar(
+        repositorio,
+        repositorioAnexos,
+        autorizacao,
+        seletorDeArquivos,
+        armazenamentoDeArquivos,
+        deps.relogio,
+        deps.geradorDeId,
+        deps.consultaDeUsuarios,
+        desenhos,
+      ),
+      { alvo: ({ avId, secao }) => ({ avId, area: secao }), gravou: (anexos) => anexos !== null },
     ),
-    copiarAnexosDeOutraAv: new CopiarAnexosDeOutraAv(
-      repositorio,
-      repositorioAnexos,
-      autorizacao,
-      armazenamentoDeArquivos,
-      deps.relogio,
-      deps.geradorDeId,
-      deps.consultaDeUsuarios,
+    definirDesenhoDoAnexo: marcador.marcar(new DefinirDesenhoDoAnexo(repositorio, repositorioAnexos, autorizacao, desenhos), {
+      alvo: ({ anexoId }) => areaDoAnexo(anexoId),
+    }),
+    copiarAnexosDeOutraAv: marcador.marcar(
+      new CopiarAnexosDeOutraAv(
+        repositorio,
+        repositorioAnexos,
+        autorizacao,
+        armazenamentoDeArquivos,
+        deps.relogio,
+        deps.geradorDeId,
+        deps.consultaDeUsuarios,
+      ),
+      {
+        alvo: ({ avIdDestino, secao }) => ({ avId: avIdDestino, area: secao }),
+        conteudo: (avId) => repositorioAnexos.listar(avId),
+      },
     ),
     obterConteudoAnexo: new ObterConteudoAnexo(repositorioAnexos, armazenamentoDeArquivos),
-    excluirAnexo: new ExcluirAnexo(repositorio, repositorioAnexos, autorizacao, armazenamentoDeArquivos),
+    excluirAnexo: marcador.marcar(new ExcluirAnexo(repositorio, repositorioAnexos, autorizacao, armazenamentoDeArquivos), {
+      alvo: areaDoAnexo,
+    }),
     abrirAnexo: new AbrirAnexo(repositorioAnexos, armazenamentoDeArquivos),
     gerarExemplos,
     listarGrupos: new ListarGruposAv(repositorioGrupos, repositorio, autorizacao),
@@ -615,10 +676,10 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
     ),
     aplicarAoGrupo: new AplicarAoGrupo(repositorio, autorizacao, repositorioContatos, deps.geradorDeId, versoes, notificador),
     relatorio,
-    obterSecaoPcp: new ObterSecaoPcp(repositorioSecaoPcp, versoes),
-    salvarSecaoPcp,
-    obterContatos: new ObterContatosAv(repositorioContatos, autorizacao),
-    salvarContatos,
+    obterSecaoPcp,
+    salvarSecaoPcp: gravacaoDaAba('pcp', salvarSecaoPcp, obterSecaoPcp),
+    obterContatos,
+    salvarContatos: gravacaoDaAba('comercial', salvarContatos, obterContatos),
     finalizarECriarPreSd: transacional(finalizar, transacao),
     informarEnvioDaProposta,
     listarTemplates: new ListarTemplatesAv(repositorioTemplates, autorizacao),
@@ -691,7 +752,7 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
       },
       relatorio: () => relatorio.executar(),
       pendenciasDoDia: (hoje) =>
-        pendenciasDeAvsNoDia({ avs: repositorio, prazos: repositorioPrazos, propostas: repositorioPropostaDesign }, hoje),
+        pendenciasDeAvsNoDia({ avs: repositorio, prazos: repositorioPrazos, desenhos }, hoje),
       contextoDeSugestao: (avId, secao) => montarContextoDeSugestao.executar({ avId, secao }),
     },
   };

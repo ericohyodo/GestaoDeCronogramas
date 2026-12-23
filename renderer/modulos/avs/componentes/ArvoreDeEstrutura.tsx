@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { NoEstruturaDTO, NoEstruturaEntrada, TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
@@ -26,6 +26,7 @@ export function estruturaDeDto(nos: NoEstruturaDTO[]): NoEditavel[] {
     unidade: no.unidade ?? '',
     pecasPorEmbalagem: no.pecasPorEmbalagem != null ? String(no.pecasPorEmbalagem) : '',
     qtdEmbalagens: no.qtdEmbalagens != null ? String(no.qtdEmbalagens) : '',
+    itemId: no.itemId ?? null,
   }));
 }
 
@@ -65,6 +66,7 @@ export function estruturaParaEnvio(nos: readonly NoEditavel[]): NoEstruturaEntra
       pecasPorEmbalagem: no.tipo === 'embalagem' ? pecasValidas(no.pecasPorEmbalagem) : null,
       qtdEmbalagens:
         no.tipo === 'embalagem' && pecasValidas(no.pecasPorEmbalagem) !== null ? (pecasValidas(no.qtdEmbalagens) ?? 1) : null,
+      itemId: no.itemId ?? null,
     });
     for (const filho of filhos.get(no.chave) ?? []) visitar(filho);
   };
@@ -85,8 +87,14 @@ export function ArvoreDeEstrutura({
   aoRemover,
   aoLimpar,
   tipos,
+  titulo = 'Estrutura do produto',
+  acoes,
 }: {
   nos: NoEditavel[];
+  /** Título da árvore (na AV de múltiplos itens, o item). */
+  titulo?: string;
+  /** Botões extras ao lado do "Limpar Campos". */
+  acoes?: ReactNode;
   /** Tipos que podem ser incluídos pelo "Inserir item" (padrão: todos). */
   tipos?: readonly TipoNoEstruturaDTO[];
   /** Nome automático do conjunto principal (número do desenho do cliente). */
@@ -220,13 +228,16 @@ export function ArvoreDeEstrutura({
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <TituloSecao>Estrutura do produto</TituloSecao>
+          <TituloSecao>{titulo}</TituloSecao>
           <Ajuda texto="Composição do produto em árvore. O conjunto principal usa o código do cliente (aba Comercial) como nome. Use 'Inserir item' para adicionar conjuntos, componentes, matérias-primas, embalagens e insumos, escolhendo o nível: 1º nível entra direto no conjunto; 2º nível entra dentro de um item de 1º nível. A quantidade de cada item fica à direita; nas embalagens, informe as peças por embalagem (1/50 = 0,02 por peça). Os componentes e as matérias-primas vão para as matérias-primas do Mapa de Custo." />
         </div>
-        <BotaoLimparCampos aoLimpar={aoLimpar} disabled={nos.length === 0} />
+        <div className="flex items-center gap-2">
+          {acoes}
+          <BotaoLimparCampos aoLimpar={aoLimpar} disabled={nos.length === 0} />
+        </div>
       </div>
 
-      <ul role="tree" aria-label="Estrutura do produto" className="flex flex-col rounded-lg border border-borda/60 bg-superficie-solida/60 p-2">
+      <ul role="tree" aria-label={titulo} className="flex flex-col rounded-lg border border-borda/60 bg-superficie-solida/60 p-2">
         <li role="treeitem" aria-selected={selecionada === RAIZ} aria-expanded={itensDoPrimeiroNivel.length > 0 ? !recolhidos.has(RAIZ) : undefined}>
           <div
             onClick={() => setSelecionada(RAIZ)}

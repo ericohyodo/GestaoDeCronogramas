@@ -65,14 +65,21 @@ export class MontarContextoDeSugestao {
     if (!av) throw new ErroNaoEncontrado('AV');
     await this.deps.autorizacao.exigirEdicaoDaArea(av, entrada.secao);
 
-    const [detalhe, produto, processo, catalogo, similares] = await Promise.all([
+    const [detalhe, produtoCompleto, processo, catalogo, similares] = await Promise.all([
       this.deps.obterAv.executar(av.id),
       this.deps.produto.executar(av.id),
       this.deps.processo.executar(av.id),
       this.deps.catalogo.executar(),
       this.deps.similares.executar(av.id, Number.POSITIVE_INFINITY),
     ]);
-    const custo = entrada.secao === 'custo' ? await this.deps.custo.executar(av.id) : null;
+    // Múltiplos itens são parecidos entre si: a IA trabalha sobre o primeiro, e a tela copia para os outros.
+    const primeiroItem = av.itens[0]?.id ?? null;
+    const produto = soDoItem(produtoCompleto, primeiroItem);
+    const custoCompleto = entrada.secao === 'custo' ? await this.deps.custo.executar(av.id) : null;
+    const custo =
+      custoCompleto && primeiroItem !== null
+        ? { ...custoCompleto, materiais: custoCompleto.materiais.filter((item) => item.itemId === primeiroItem) }
+        : custoCompleto;
 
     return {
       secao: entrada.secao,
@@ -130,6 +137,15 @@ export class MontarContextoDeSugestao {
   }
 }
 
+/**
+ * Seção do Produto só com a árvore de um item (AV de múltiplos itens).
+ * @param produto seção completa
+ * @param itemId item escolhido; `null` nas demais AVs (nada muda)
+ */
+function soDoItem(produto: SecaoProdutoDTO, itemId: string | null): SecaoProdutoDTO {
+  return itemId === null ? produto : { ...produto, estrutura: produto.estrutura.filter((no) => no.itemId === itemId) };
+}
+
 /** Corta um texto livre no limite (ou `null` se vazio). */
 function texto(valor: string | null | undefined): string | null {
   const limpo = valor?.trim();
@@ -182,7 +198,8 @@ function paraProduto(produto: SecaoProdutoDTO): ProdutoParaSugestaoDTO {
 function pecasDoProcesso(estrutura: readonly NoEstruturaDTO[], av: AvDetalheDTO): PecaParaSugestaoDTO[] {
   const pecas: PecaParaSugestaoDTO[] = [];
   const vistas = new Set<string>();
-  for (const no of estrutura) {
+  // Múltiplos itens: um roteiro só, para todos.
+  for (const no of av.composicao === 'multiplo' ? [] : estrutura) {
     if (no.tipo !== 'componente' && no.tipo !== 'conjunto') continue;
     const chave = chaveDoNo(no);
     if (vistas.has(chave)) continue;

@@ -62,15 +62,21 @@ export function verificarCusto(ctx: ContextoDeVerificacao): Alerta[] {
 
   // C1: matéria-prima da Estrutura sem linha de matéria-prima no custo.
   const materiasPrimas = dados.materiais.filter((m) => m.secao === 'materia_prima');
+  const codigoDoItem = new Map((ctx.itens ?? []).map((item) => [item.id, item.codigo]));
   for (const no of ctx.produto?.estrutura ?? []) {
     if (no.tipo !== 'materia_prima') continue;
     const codigo = normalizarTexto(no.codigo);
     const descricao = normalizarTexto(no.descricao);
     const achou = materiasPrimas.some(
-      (m) => (codigo !== '' && normalizarTexto(m.codigoItem) === codigo) || normalizarTexto(m.descricao) === descricao,
+      (m) =>
+        (m.itemId ?? null) === (no.itemId ?? null) &&
+        ((codigo !== '' && normalizarTexto(m.codigoItem) === codigo) || normalizarTexto(m.descricao) === descricao),
     );
     if (!achou) {
-      alertas.adicionar('C1', 'atencao', chaveDoNo(no), `A matéria-prima "${no.descricao}" da Estrutura não tem linha no custo.`, no.descricao, [], {
+      // Em múltiplos itens, o mesmo material pode faltar em mais de um: a chave e o texto dizem em qual.
+      const produto = codigoDoItem.get(no.itemId ?? '');
+      const chave = produto ? `${normalizarTexto(produto)}|${chaveDoNo(no)}` : chaveDoNo(no);
+      alertas.adicionar('C1', 'atencao', chave, `A matéria-prima "${no.descricao}" da Estrutura${produto ? ` do item ${produto}` : ''} não tem linha no custo.`, no.descricao, [], {
         ausente: true,
       });
     }
@@ -80,7 +86,8 @@ export function verificarCusto(ctx: ContextoDeVerificacao): Alerta[] {
   const operacoes = ctx.processo?.operacoes ?? [];
   for (const linha of dados.processo) {
     const chave = chaveOperacaoMaquina(linha.processo, linha.maquina);
-    const op = operacoes.find((o) => chaveOperacaoMaquina(o.descricao, o.maquina) === chave);
+    // No conjunto, a mesma operação e máquina podem estar em duas peças, com pç/h diferentes.
+    const op = operacoes.find((o) => chaveOperacaoMaquina(o.descricao, o.maquina) === chave && (!linha.bloco || o.bloco === linha.bloco));
     if (!op) continue;
     const diferencas: string[] = [];
     if (linha.pecasHora != null && op.pecasHora != null && linha.pecasHora !== op.pecasHora) {
@@ -91,7 +98,7 @@ export function verificarCusto(ctx: ContextoDeVerificacao): Alerta[] {
     }
     if (diferencas.length) {
       const nome = linha.maquina ? `${linha.processo ?? ''} · ${linha.maquina}` : (linha.processo ?? '');
-      alertas.adicionar('C2', 'atencao', chave, `"${nome}" no custo com ${diferencas.join(' e ')}.`, nome, [], {
+      alertas.adicionar('C2', 'atencao', linha.bloco ? `${linha.bloco}|${chave}` : chave, `"${nome}" no custo com ${diferencas.join(' e ')}.`, nome, [], {
         pecasHora: linha.pecasHora,
         colaboradores: linha.qtdeColaboradores,
         pecasHoraProcesso: op.pecasHora,
@@ -160,7 +167,7 @@ export function verificarCusto(ctx: ContextoDeVerificacao): Alerta[] {
         'C5',
         'atencao',
         'total',
-        `Custo por peça ${moeda(total)}; similares: mediana ${moeda(ref.meio)} (${ref.numeros.join(', ')}).`,
+        `Custo por peça ${ctx.composicao === 'multiplo' ? '(média dos itens) ' : ''}${moeda(total)}; similares: mediana ${moeda(ref.meio)} (${ref.numeros.join(', ')}).`,
         'Custo por peça',
         ref.numeros,
         { total },

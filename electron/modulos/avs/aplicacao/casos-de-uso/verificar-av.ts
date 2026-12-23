@@ -92,6 +92,8 @@ export class VerificarAv {
     }
 
     const ctx: ContextoDeVerificacao = {
+      composicao: av.composicao,
+      itens: av.itens,
       volumeAnual: av.volumeAnual,
       produto,
       processo,

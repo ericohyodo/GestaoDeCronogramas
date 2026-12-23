@@ -156,7 +156,7 @@ export function BlocoDeProcesso({
             {bloco.baseOrigem && <p className="text-[11px] text-texto-secundario">Base: {bloco.baseOrigem}</p>}
             {bloco.operacoes.length === 0 ? (
               <p className="py-2 text-xs text-texto-secundario">
-                Nenhuma operação ainda. Inclua uma por vez, carregue um template por família ou busque um item similar.
+                Nenhuma operação ainda. Inclua uma por vez, carregue um modelo salvo ou copie de um item existente.
               </p>
             ) : (
               // Tabela com colunas fixas (títulos alinhados com os campos); o Enter desce para a mesma coluna.

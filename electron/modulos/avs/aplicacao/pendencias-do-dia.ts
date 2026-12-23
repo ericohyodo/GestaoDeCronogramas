@@ -1,7 +1,7 @@
 import { obterEtapaAv } from '../dominio/etapa-av';
 import type { RepositorioPrazosArea } from '../dominio/prazo-area';
-import type { RepositorioPropostaDesign } from '../dominio/proposta-design';
 import type { RepositorioAvs } from '../dominio/repositorio-avs';
+import { type ConsultaDeDesenhos, nomeDoDesenho } from './desenhos-da-av';
 
 // =====================================================================================================
 // Pendências de AV de cada pessoa no dia (resumo diário por e-mail): a AV cuja etapa atual é da área dela,
@@ -39,7 +39,7 @@ export async function pendenciasDeAvsNoDia(
   deps: {
     avs: Pick<RepositorioAvs, 'listar'>;
     prazos: Pick<RepositorioPrazosArea, 'obterAberto'>;
-    propostas: Pick<RepositorioPropostaDesign, 'obter'>;
+    desenhos: Pick<ConsultaDeDesenhos, 'comProposta'>;
   },
   hoje: string,
 ): Promise<Map<string, PendenciasDeAv>> {
@@ -58,12 +58,13 @@ export async function pendenciasDeAvsNoDia(
       const prazo = (await deps.prazos.obterAberto(av.id, etapa.numero))?.dataLimite ?? null;
       da(responsavel).avs.push({ numero: av.numero, cliente: av.cliente, etapa: etapa.nome, prazo, ...situacaoNoDia(prazo, hoje) });
     }
-    const proposta = await deps.propostas.obter(av.id);
     const aprovador = av.membros.comercial ?? av.criadoPor;
-    if (proposta?.haProposta && proposta.status === 'pendente' && aprovador) {
+    if (!aprovador) continue;
+    for (const desenho of await deps.desenhos.comProposta(av, (proposta) => proposta.haProposta && proposta.status === 'pendente')) {
+      const codigo = desenho.papel === 'unico' ? '' : ` (${nomeDoDesenho(desenho)})`;
       da(aprovador).aprovacoes.push({
         numero: av.numero,
-        texto: 'Proposta Ferkoda de design enviada pela Eng. Produto. A AV está parada até a sua aprovação.',
+        texto: `Proposta Ferkoda de design${codigo} enviada pela Eng. Produto. A AV está parada até a sua aprovação.`,
       });
     }
   }

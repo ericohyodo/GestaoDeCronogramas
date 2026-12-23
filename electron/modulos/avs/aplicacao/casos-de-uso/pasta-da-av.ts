@@ -274,6 +274,18 @@ export interface DependenciasSalvarAnexosNaPasta extends DependenciasPastaDaAv {
  * no formato original. Nunca sobrescreve: um nome já existente vira "nome (2).ext". Um arquivo com problema
  * não interrompe os demais; ele volta em `falhas`. Qualquer pessoa que edite alguma área da AV pode usar.
  */
+/**
+ * Subpasta do código a que o anexo pertence.
+ * @param desenho chave do desenho
+ * @param itens itens da AV de múltiplos itens
+ * @returns nome seguro da pasta, ou `null` quando o anexo é da AV inteira, do conjunto ou sem código definido
+ */
+function pastaDoDesenho(desenho: string, itens: readonly { id: string; codigo: string }[]): string | null {
+  const nome = desenho.replace(/^(cod|desc):/, '');
+  const codigo = nome === desenho ? itens.find((item) => item.id === desenho)?.codigo : nome;
+  return codigo ? nomeSeguroDeArquivo(codigo.replace(/[\\/]/g, '_')) : null;
+}
+
 export class SalvarAnexosNaPasta {
   constructor(private readonly deps: DependenciasSalvarAnexosNaPasta) {}
 
@@ -297,7 +309,8 @@ export class SalvarAnexosNaPasta {
     for (const anexo of await this.deps.anexos.listar(av.id)) {
       copias.push({
         nome: anexo.nomeArquivo,
-        subpasta: SUBPASTAS_DE_ANEXOS_POR_AREA[anexo.secao],
+        // Desenhos por código: uma subpasta para cada item ou componente.
+        subpasta: [SUBPASTAS_DE_ANEXOS_POR_AREA[anexo.secao], pastaDoDesenho(anexo.desenho, av.itens)].filter(Boolean).join('\\'),
         origem: this.deps.armazenamento.caminhoDoArquivo(av.id, anexo.nomeArmazenado),
       });
     }

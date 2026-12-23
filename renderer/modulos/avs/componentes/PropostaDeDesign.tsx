@@ -21,13 +21,9 @@ const SITUACAO: Record<PropostaDesignDTO['status'], { texto: string; classe: str
   reprovada: { texto: 'Reprovada pelo Comercial', classe: 'tom-perigo' },
 };
 
-/** Proposta pronta para liberar a aba (sem proposta, ou aprovada). */
-export function propostaLiberada(proposta: PropostaDesignDTO | null): boolean {
-  return !proposta?.haProposta || proposta.status === 'aprovada';
-}
-
 export function PropostaDeDesign({
   avId,
+  desenho,
   proposta,
   aoMudar,
   podeEditar,
@@ -35,6 +31,8 @@ export function PropostaDeDesign({
   qtdDesenhosFerkoda,
 }: {
   avId: string;
+  /** Chave do desenho (código) desta proposta. */
+  desenho: string;
   proposta: PropostaDesignDTO;
   /** Estado local (marcação e texto) e o que o servidor devolveu depois de gravar. */
   aoMudar: (proposta: PropostaDesignDTO) => void;
@@ -67,12 +65,12 @@ export function PropostaDeDesign({
   };
 
   const gravar = () =>
-    clienteDesktop.avs.salvarPropostaDesign({ avId, haProposta: proposta.haProposta, justificativa: proposta.justificativa });
+    clienteDesktop.avs.salvarPropostaDesign({ avId, desenho, haProposta: proposta.haProposta, justificativa: proposta.justificativa });
 
   const enviar = () =>
     executar(async () => {
       await gravar();
-      return clienteDesktop.avs.enviarPropostaDesign(avId);
+      return clienteDesktop.avs.enviarPropostaDesign({ avId, desenho });
     });
 
   const situacao = SITUACAO[proposta.status];
@@ -143,7 +141,7 @@ export function PropostaDeDesign({
                       icone={X}
                       disabled={operando || !motivo.trim()}
                       onClick={() =>
-                        void executar(() => clienteDesktop.avs.decidirPropostaDesign({ avId, aprovar: false, motivo })).then((ok) => ok && setReprovando(false))
+                        void executar(() => clienteDesktop.avs.decidirPropostaDesign({ avId, desenho, aprovar: false, motivo })).then((ok) => ok && setReprovando(false))
                       }
                     >
                       Confirmar reprovação
@@ -159,7 +157,7 @@ export function PropostaDeDesign({
                       variante="primario"
                       icone={Check}
                       disabled={operando}
-                      onClick={() => void executar(() => clienteDesktop.avs.decidirPropostaDesign({ avId, aprovar: true }))}
+                      onClick={() => void executar(() => clienteDesktop.avs.decidirPropostaDesign({ avId, desenho, aprovar: true }))}
                     >
                       Aprovar proposta
                     </Botao>

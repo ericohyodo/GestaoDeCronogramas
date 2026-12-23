@@ -91,8 +91,8 @@ describe('VerificarAv', () => {
     });
   });
 
-  it('máquina das 3 similares ausente gera P3 com as 3 AVs nas referências; pç/h longe da mediana não alerta', async () => {
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-009', { pecasHora: 360 })]);
+  it('operação das 3 similares ausente gera P3 com as 3 AVs nas referências; pç/h longe da mediana não alerta', async () => {
+    await gravarProcesso('alvo', [operacao('Dobrar', 'PR-004', { pecasHora: 360 })]);
     const resultado = await verificar.executar({ avId: 'alvo', secao: 'processo' });
     const p3 = resultado.alertas.find((a) => a.regra === 'P3');
     expect(p3).toMatchObject({ gravidade: 'atencao', referencias: ['AV 26-004', 'AV 26-003', 'AV 26-002'], justificativa: null });
@@ -108,7 +108,7 @@ describe('VerificarAv', () => {
       criarAv(`vazia${i}`, 20 + i, 11, 'Venturi');
       db.prepare('UPDATE av SET descricao = ? WHERE id = ?').run('Descalvo', `vazia${i}`);
     }
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-009', { pecasHora: 360 })]);
+    await gravarProcesso('alvo', [operacao('Dobrar', 'PR-004', { pecasHora: 360 })]);
     const resultado = await verificar.executar({ avId: 'alvo', secao: 'processo' });
     expect(resultado.referenciasPorSecao.processo).toBe(3);
     expect(resultado.alertas.map((a) => a.regra)).toContain('P3');
@@ -118,15 +118,15 @@ describe('VerificarAv', () => {
     await gravarProcesso('sozinha', [operacao('Estampar', 'PR-004', { pecasHora: 9999 })]);
     const resultado = await verificar.executar({ avId: 'sozinha' });
     expect(resultado.referenciasPorSecao.processo).toBe(0);
-    expect(resultado.alertas.filter((a) => ['P3', 'P5'].includes(a.regra))).toEqual([]);
+    expect(resultado.alertas.filter((a) => a.regra === 'P3')).toEqual([]);
   });
 
-  it('SAFER lança erro → saferDisponivel false e sem P1b/P2', async () => {
+  it('SAFER lança erro → saferDisponivel false e sem P1b', async () => {
     safer = Object.assign(safer, { fora: true });
-    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 500, eficiencia: 10 })]);
+    await gravarProcesso('alvo', [operacao('Estampar', 'PR-004', { pecasHora: 500, eficiencia: 99 })]);
     const resultado = await verificar.executar({ avId: 'alvo', secao: 'processo' });
     expect(resultado.saferDisponivel).toBe(false);
-    expect(resultado.alertas.filter((a) => a.regra === 'P1b' || a.regra === 'P2')).toEqual([]);
+    expect(resultado.alertas.filter((a) => a.regra === 'P1b')).toEqual([]);
   });
 
   it('SAFER no ar: pç/h acima do padrão gera P1b', async () => {

@@ -10,7 +10,20 @@ import type { RepositorioAvs } from '../../dominio/repositorio-avs';
 import type { AutorizacaoAv } from '../autorizacao';
 import { construirMapaDeNomes } from '../mapeador-dto';
 import type { ArmazenamentoDeArquivos, ConsultaDeUsuarios } from '../portas';
+import type { Av } from '../../dominio/av';
+import { DESENHO_DA_AV } from '../desenhos-da-av';
 import { paraAnexoDTO } from './listar-anexos';
+
+/**
+ * Código do destino que recebe um anexo clonado: o item na mesma posição, ou o componente de mesma chave.
+ * @returns a chave, ou vazio (sem código definido) quando os tipos das duas AVs são diferentes
+ */
+function desenhoNoDestino(desenho: string, origem: Av, destino: Av): string {
+  if (origem.composicao !== destino.composicao) return DESENHO_DA_AV;
+  if (destino.composicao !== 'multiplo') return desenho;
+  const posicao = origem.itens.findIndex((item) => item.id === desenho);
+  return destino.itens[posicao]?.id ?? DESENHO_DA_AV;
+}
 
 /**
  * "Clonar de AV anterior": copia os anexos de uma seção da AV de origem para a mesma seção da AV de destino.
@@ -53,6 +66,7 @@ export class CopiarAnexosDeOutraAv implements CasoDeUso<CopiarAnexosDeOutraAvEnt
         id: this.geradorDeId.gerar(),
         avId: destino.id,
         secao: entrada.secao,
+        desenho: desenhoNoDestino(original.desenho, origem, destino),
         nomeArquivo: original.nomeArquivo,
         nomeArmazenado: armazenado.nomeArmazenado,
         tipoMime: armazenado.tipoMime,

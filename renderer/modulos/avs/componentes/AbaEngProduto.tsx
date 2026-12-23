@@ -1,25 +1,27 @@
 'use client';
 
-import { FolderOpen, Search } from 'lucide-react';
+import { Copy } from 'lucide-react';
+import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 import {
+  COMPETENCIA_DA_AREA,
   type AvDetalheDTO,
   type AvResumoDTO,
-  type ClassificacaoInvestimentoDTO,
   type InvestimentoEntrada,
-  MATERIAIS_PRINCIPAIS,
-  PROCESSOS_PRINCIPAIS,
+  type ItemDaAvDTO,
+  type DesenhoDaAvDTO,
+  type ItemSimilarDTO,
   type PropostaDesignDTO,
   type SecaoProdutoDTO,
 } from '@contratos/avs.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
-import { AreaTexto, Selecao } from '@/compartilhado/ui/Campos';
-import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
-import { BotaoIcone } from '@/compartilhado/ui/Botao';
+import { AreaTexto } from '@/compartilhado/ui/Campos';
+import { Botao } from '@/compartilhado/ui/Botao';
+import { DialogoConfirmacao } from '@/compartilhado/ui/DialogoConfirmacao';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
+import { adaptarEstruturaClonada, copiarEstrutura, nosDoItem } from '../estrutura-por-item';
 import { ITENS_CHECKLIST_PRODUTO } from '../rotulos';
-import { AnexosGaleria } from './AnexosGaleria';
 import { ItensSimilares } from './ItensSimilares';
 import { ClonarDeAv } from './ClonarDeAv';
 import {
@@ -33,16 +35,21 @@ import {
   novaLinhaInvestimento,
   semValor,
   TabelaDeInvestimentos,
-  type LinhaInvestimentoEditavel,
 } from './TabelaDeInvestimentos';
-import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
 import { useAlteracoes, useRegistrarAba, ErroDaAba } from './alteracoes-da-aba';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
+import {
+  comValorInformado,
+  investimentosAoAbrir,
+  investimentosAposSalvar,
+  mudarInvestimento,
+  type LinhaInvestimentoEditavel,
+} from '../investimentos-do-produto';
 import { estadosDosBlocos, investimentosCompletos, preenchido, todosPreenchidos } from '../blocos';
 import { CabecalhoDaSecao, SecaoAv, ProgressoDaAba } from './SecaoAv';
 import { BlocoEmbalagem, embalagemCompleta } from './BlocoEmbalagem';
-import { PropostaDeDesign, propostaLiberada } from './PropostaDeDesign';
-import { AceiteDoDesenho } from './AceiteDoDesenho';
+import { TratativaDosDesenhos } from './TratativaDosDesenhos';
+import { desenhoTratado, propostaLiberada } from '../desenhos-da-av';
 import { podeEditarAreaDaAv } from '../store/use-meu-perfil-av';
 import { useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { TIPOS_NO_ESTRUTURA } from '@contratos/avs.contrato';
@@ -73,25 +80,6 @@ type Checklist = Record<
   `${ChaveChecklist}Existente` | `${ChaveChecklist}Disponivel` | `${ChaveChecklist}NaoAplica`,
   boolean
 >;
-type Links = Record<`${ChaveChecklist}Link`, string>;
-
-const CATALOGO_PADRAO: { descricao: string; classificacao: ClassificacaoInvestimentoDTO }[] = [
-  { descricao: 'Projeto do Produto', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Análises Virtuais', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Testes de Projeto', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Ferramental de Protótipo', classificacao: 'sup_des_ou_cliente' },
-  { descricao: 'Protótipos', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Montagem e Análise de Protótipos', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Meios de Validação', classificacao: 'capex' },
-  { descricao: 'Testes de Protótipo', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Corrida Piloto - Materiais', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Ferramental/Dispositivos de Cliente', classificacao: 'cliente' },
-  { descricao: 'Embalagem de Propriedade do Cliente', classificacao: 'cliente' },
-  { descricao: 'Engenharia Produto/CAD/Teste (h)', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Viagens', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Envios de Amostras', classificacao: 'suporte_desenvolvimento' },
-  { descricao: 'Treinamentos', classificacao: 'suporte_desenvolvimento' },
-];
 
 function checklistInicial(secao: SecaoProdutoDTO | null): Checklist {
   const resultado = {} as Checklist;
@@ -103,31 +91,26 @@ function checklistInicial(secao: SecaoProdutoDTO | null): Checklist {
   return resultado;
 }
 
-function linksIniciais(secao: SecaoProdutoDTO | null): Links {
-  const resultado = {} as Links;
-  for (const { chave } of ITENS_CHECKLIST_PRODUTO) {
-    const valor = secao?.[`${chave}Link` as keyof SecaoProdutoDTO];
-    resultado[`${chave}Link`] = typeof valor === 'string' ? valor : '';
-  }
-  return resultado;
-}
-
-function linhasIniciais(secao: SecaoProdutoDTO | null): LinhaInvestimentoEditavel[] {
-  if (secao && secao.investimentos.length > 0) {
-    return secao.investimentos.map((item) => ({
-      chave: item.id,
-      descricao: item.descricao,
-      classificacao: item.classificacao ?? '',
-      valor: item.valor != null ? String(item.valor) : '',
-    }));
-  }
-  // Primeira vez que a seção é aberta: pré-preenche com o catálogo da planilha da Ferkoda.
-  return CATALOGO_PADRAO.map((item) => novaLinhaInvestimento(chaveLocal(), item.descricao, item.classificacao));
-}
 
 function paraNumeroOuNull(texto: string): number | null {
   const limpo = texto.trim();
   return limpo ? Number(limpo) : null;
+}
+
+/** Aceite e proposta como a pessoa os vê: o que decide se há algo a gravar. */
+const conteudoDaProposta = ({ haProposta, justificativa, desenhoAceito }: PropostaDesignDTO) =>
+  JSON.stringify([haProposta, justificativa?.trim() ?? '', desenhoAceito]);
+
+/**
+ * Itens similares de uma AV clonada: cada um passa para o item desta que ocupa a mesma posição.
+ * @param itensDaOrigem ids dos itens da AV clonada
+ * @param itensDoDestino ids dos itens desta AV
+ */
+function similaresClonados(similares: readonly ItemSimilarDTO[], itensDaOrigem: readonly string[], itensDoDestino: readonly string[]) {
+  return similares.map((similar) => {
+    const posicao = itensDaOrigem.indexOf(similar.desenho ?? '');
+    return { ...similar, desenho: posicao === -1 ? similar.desenho : (itensDoDestino[posicao] ?? null) };
+  });
 }
 
 /** O estado inicial só é recalculado ao montar: depende de `AvDetalhe` estar montado com
@@ -137,24 +120,21 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
   const [checklist, setChecklist] = useState<Checklist>(() => checklistInicial(null));
-  const [links, setLinks] = useState<Links>(() => linksIniciais(null));
-  const [erroLink, setErroLink] = useState<string | null>(null);
   const [escopoTecnico, setEscopoTecnico] = useState('');
   const [riscosProjeto, setRiscosProjeto] = useState('');
   const [premissasProjeto, setPremissasProjeto] = useState('');
-  const [recursosProjeto, setRecursosProjeto] = useState('');
   const [restricoesProjeto, setRestricoesProjeto] = useState('');
   const [infoComplementar, setInfoComplementar] = useState('');
-  const [prazoPrototipoDias, setPrazoPrototipoDias] = useState('');
-  const [complexidade, setComplexidade] = useState('');
-  const [materialPrincipal, setMaterialPrincipal] = useState('');
-  const [processoPrincipal, setProcessoPrincipal] = useState('');
   const [itemSimilar, setItemSimilar] = useState(false);
-  const [itensSimilares, setItensSimilares] = useState<string[]>([]);
+  const [itensSimilares, setItensSimilares] = useState<ItemSimilarDTO[]>([]);
   const [investimentos, setInvestimentos] = useState<LinhaInvestimentoEditavel[]>([]);
   const [estrutura, setEstrutura] = useState<NoEditavel[]>([]);
   // Bloco Embalagem: parte da estrutura, com responsável e gravação próprios.
   const [embalagens, setEmbalagens] = useState<NoEditavel[]>([]);
+  // "Copiar para os outros itens" à espera de confirmação (algum outro item já tem estrutura).
+  const [copiandoEstrutura, setCopiandoEstrutura] = useState<ItemDaAvDTO | null>(null);
+  const copiarParaOsOutros = (item: ItemDaAvDTO) =>
+    setEstrutura((atual) => copiarEstrutura(atual, item.id, av.itens.map(({ id }) => id), chaveLocal));
   // Estrutura como está gravada (ids reais): é onde a embalagem pode entrar. Atualiza ao carregar e a cada
   // salvamento, para o item novo aparecer no "Entra em" logo depois de salvar a aba.
   const [estruturaGravada, setEstruturaGravada] = useState<NoEditavel[]>([]);
@@ -163,15 +143,16 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const podeEditarEmbalagem =
     !!meuPerfil &&
     meuPerfil.papelAv !== 'visualizador' &&
-    (meuPerfil.administrador || meuPerfil.usuarioId === responsavelEmbalagem?.id);
+    (meuPerfil.administrador ||
+      meuPerfil.competencias.includes(COMPETENCIA_DA_AREA.embalagem) ||
+      meuPerfil.usuarioId === responsavelEmbalagem?.id);
 
   const [erroSalvar, setErroSalvar] = useState<unknown>(null);
-  // Anexos já gravados na seção (o bloco de anexos conta como completo com ao menos um).
-  const [qtdAnexos, setQtdAnexos] = useState(0);
-  /** Anexos da aba Comercial (desenho do cliente): sem eles, não há o que aceitar. */
-  const [qtdDesenhosDoCliente, setQtdDesenhosDoCliente] = useState(0);
-  // Proposta Ferkoda de design (gravação própria; a liberação depende da aprovação do Comercial).
-  const [proposta, setProposta] = useState<PropostaDesignDTO | null>(null);
+  // Desenhos da AV por código, com o aceite e a proposta Ferkoda de cada um (gravação própria; a liberação
+  // depende da aprovação do Comercial).
+  const [desenhos, setDesenhos] = useState<DesenhoDaAvDTO[] | null>(null);
+  /** Desenhos Ferkoda anexados por código. */
+  const [qtdFerkoda, setQtdFerkoda] = useState<Readonly<Record<string, number>>>({});
   // Versão lida ao abrir a aba (gravação otimista); avança a cada salvamento bem-sucedido.
   const [versao, setVersao] = useState<number | null>(null);
   // "Sugerir com IA": resposta no painel e o que foi aceito e ainda não gravado (selo sob o campo).
@@ -180,23 +161,23 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
   const [avisoSugestao, setAvisoSugestao] = useState<string | null>(null);
 
   /** Preenche o formulário com uma seção (a desta AV ao abrir, ou a de outra AV ao clonar). */
-  const aplicarSecao = (secao: SecaoProdutoDTO) => {
+  const aplicarSecao = (secao: SecaoProdutoDTO, itensDaOrigem?: readonly string[]) => {
         setChecklist(checklistInicial(secao));
-        setLinks(linksIniciais(secao));
         setEscopoTecnico(secao.escopoTecnico ?? '');
         setRiscosProjeto(secao.riscosProjeto ?? '');
         setPremissasProjeto(secao.premissasProjeto ?? '');
-        setRecursosProjeto(secao.recursosProjeto ?? '');
         setRestricoesProjeto(secao.restricoesProjeto ?? '');
         setInfoComplementar(secao.infoComplementar ?? '');
-        setPrazoPrototipoDias(secao.prazoPrototipoDias != null ? String(secao.prazoPrototipoDias) : '');
-        setComplexidade(secao.complexidade ?? '');
-        setMaterialPrincipal(secao.materialPrincipal ?? '');
-        setProcessoPrincipal(secao.processoPrincipal ?? '');
         setItemSimilar(secao.itemSimilar === true);
-        setItensSimilares(secao.itensSimilares);
-        setInvestimentos(linhasIniciais(secao));
-        const nos = estruturaDeDto(secao.estrutura);
+        setItensSimilares(
+          itensDaOrigem
+            ? similaresClonados(secao.itensSimilares, itensDaOrigem, av.itens.map((item) => item.id))
+            : secao.itensSimilares,
+        );
+        setInvestimentos(investimentosAoAbrir(secao.investimentos, av.etapaAtual.numero, chaveLocal));
+        const lidos = estruturaDeDto(secao.estrutura);
+        // Clonada de outra AV: cada árvore vai para o item desta que ocupa a mesma posição.
+        const nos = itensDaOrigem ? adaptarEstruturaClonada(lidos, itensDaOrigem, av.itens.map((item) => item.id)) : lidos;
         setEstrutura(nos.filter((no) => no.tipo !== 'embalagem'));
         setEstruturaGravada(nos.filter((no) => no.tipo !== 'embalagem'));
         setEmbalagens(nos.filter((no) => no.tipo === 'embalagem'));
@@ -207,8 +188,11 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
 
   /** Clonar de AV anterior: substitui o formulário e copia os desenhos (anexos) da AV escolhida. */
   const clonarDe = async (origem: AvResumoDTO) => {
-    const secao = await clienteDesktop.avs.obterSecaoProduto(origem.id);
-    aplicarSecao(secao);
+    const [secao, detalhe] = await Promise.all([
+      clienteDesktop.avs.obterSecaoProduto(origem.id),
+      clienteDesktop.avs.obter(origem.id),
+    ]);
+    aplicarSecao(secao, detalhe.itens.map((item) => item.id));
     // O conteúdo agora é o da AV clonada: sugestões pedidas antes e selos não valem mais.
     setSugestoes(null);
     setSugeridos(new Map());
@@ -219,24 +203,9 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
 
   useEffect(() => {
     clienteDesktop.avs
-      .obterPropostaDesign(av.id)
-      .then(setProposta)
-      // Sem a proposta (falha de leitura), a aba segue como "sem proposta"; o servidor confere ao liberar.
-      .catch(() =>
-        setProposta({
-          haProposta: false,
-          justificativa: null,
-          status: 'rascunho',
-          enviadaEm: null,
-          enviadaPorNome: null,
-          decididaEm: null,
-          decididaPorNome: null,
-          motivoReprovacao: null,
-          desenhoAceito: false,
-          desenhoAceitoEm: null,
-          desenhoAceitoPorNome: null,
-        }),
-      );
+      .listarDesenhos(av.id)
+      .then(setDesenhos)
+      .catch((falha: unknown) => setErroCarregamento(mensagemDeErro(falha)));
     clienteDesktop.avs
       .obterSecaoProduto(av.id)
       .then((secao) => {
@@ -245,9 +214,27 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       })
       .catch((falha: unknown) => setErroCarregamento(mensagemDeErro(falha)))
       .finally(() => setCarregando(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- carrega uma vez por AV; aplicarSecao só preenche os campos
   }, [av.id]);
 
-  const { sujo, marcarLimpo } = useAlteracoes({ checklist, links, escopoTecnico, riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, infoComplementar, prazoPrototipoDias, complexidade, materialPrincipal, processoPrincipal, itemSimilar, itensSimilares, investimentos, estrutura, proposta: proposta && { marcada: proposta.haProposta, texto: proposta.justificativa ?? '', aceito: proposta.desenhoAceito } }, !carregando && proposta !== null);
+  const { sujo, marcarLimpo } = useAlteracoes(
+    {
+      checklist,
+      escopoTecnico,
+      riscosProjeto,
+      premissasProjeto,
+      restricoesProjeto,
+      infoComplementar,
+      itemSimilar,
+      itensSimilares,
+      // Linha sem valor não é gravada: não conta como alteração.
+      investimentos: comValorInformado(investimentos),
+      estrutura,
+      // Só o que a pessoa muda: componente novo sem tratativa não conta como alteração.
+      desenhos: desenhos?.filter(({ proposta }) => proposta.haProposta || proposta.justificativa || proposta.desenhoAceito).map((desenho) => [desenho.chave, conteudoDaProposta(desenho.proposta)]),
+    },
+    !carregando && desenhos !== null,
+  );
 
   /**
    * Aceite de sugestões: textos só nos campos vazios; a estrutura só se ainda não houver nenhum item (as
@@ -280,17 +267,45 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           setAvisoSugestao('A estrutura já tem itens: a estrutura sugerida não foi aplicada (limpe a estrutura antes, se quiser usá-la).');
           continue;
         }
-        setEstrutura(estruturaDaSugestao(item.sugestao.itens, chaveLocal));
+        // Em múltiplos itens, a sugestão entra no primeiro; a pessoa confere e copia para os outros.
+        const itemId = av.itens[0]?.id ?? null;
+        setEstrutura(estruturaDaSugestao(item.sugestao.itens, chaveLocal).map((no) => ({ ...no, itemId })));
         novos.set('estrutura', rotuloDaOrigem(item.sugestao.origem));
       }
     }
     setSugeridos(novos);
   };
 
+  /**
+   * Grava o aceite e a proposta dos códigos alterados. A lista vem do servidor depois de salvar a estrutura: na AV de
+   * conjunto, os componentes podem ter mudado. Proposta com o Comercial não é tocada.
+   */
+  const salvarTratativas = async () => {
+    const atualizados: DesenhoDaAvDTO[] = [];
+    for (const gravado of await clienteDesktop.avs.listarDesenhos(av.id)) {
+      const local = desenhos?.find((desenho) => desenho.chave === gravado.chave)?.proposta;
+      const mudou = local && conteudoDaProposta(local) !== conteudoDaProposta(gravado.proposta);
+      if (!mudou || gravado.proposta.status === 'pendente') {
+        atualizados.push(gravado);
+        continue;
+      }
+      const { haProposta, justificativa, desenhoAceito } = local;
+      const proposta = await clienteDesktop.avs.salvarPropostaDesign({
+        avId: av.id,
+        desenho: gravado.chave,
+        haProposta,
+        justificativa,
+        desenhoAceito,
+      });
+      atualizados.push({ ...gravado, proposta });
+    }
+    setDesenhos(atualizados);
+  };
+
   const salvar = async (): Promise<boolean> => {
     setErroSalvar(null);
     try {
-      const itensInvestimento: InvestimentoEntrada[] = investimentos
+      const itensInvestimento: InvestimentoEntrada[] = comValorInformado(investimentos)
         .filter((linha) => linha.descricao.trim())
         .map((linha) => ({
           descricao: linha.descricao,
@@ -302,36 +317,22 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         avId: av.id,
         versaoEsperada: versao,
         ...checklist,
-        ...links,
         escopoTecnico: escopoTecnico || null,
         riscosProjeto: riscosProjeto || null,
         premissasProjeto: premissasProjeto || null,
-        recursosProjeto: recursosProjeto || null,
         restricoesProjeto: restricoesProjeto || null,
         infoComplementar: infoComplementar || null,
-        prazoPrototipoDias: paraNumeroOuNull(prazoPrototipoDias),
-        complexidade: complexidade || null,
-        materialPrincipal: materialPrincipal || null,
-        processoPrincipal: processoPrincipal || null,
         itemSimilar,
-        itensSimilares: itemSimilar ? itensSimilares.map((item) => item.trim()).filter(Boolean) : [],
+        itensSimilares: itemSimilar ? itensSimilares.filter((item) => item.texto.trim()) : [],
         investimentos: itensInvestimento,
         estrutura: estruturaParaEnvio(estrutura),
       });
       setVersao(salva.versao);
+      setInvestimentos(investimentosAposSalvar);
       setEstruturaGravada(estruturaDeDto(salva.estrutura).filter((no) => no.tipo !== 'embalagem'));
       setSugeridos(new Map());
       setAvisoSugestao(null);
-      if (proposta && proposta.status !== 'pendente') {
-        setProposta(
-          await clienteDesktop.avs.salvarPropostaDesign({
-            avId: av.id,
-            haProposta: proposta.haProposta,
-            justificativa: proposta.justificativa,
-            desenhoAceito: proposta.desenhoAceito,
-          }),
-        );
-      }
+      await salvarTratativas();
       marcarLimpo();
       return true;
     } catch (falha) {
@@ -340,56 +341,42 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
     }
   };
 
+  // Em múltiplos itens, cada um precisa da sua árvore e da sua embalagem.
+  const temEmTodosOsItens = (nos: readonly NoEditavel[]) =>
+    nos.length > 0 && av.itens.every((item) => nos.some((no) => no.itemId === item.id));
+  const embalagemPronta = temEmTodosOsItens(embalagens) && embalagens.every(embalagemCompleta);
+  const semAprovacao = desenhos?.filter((desenho) => !propostaLiberada(desenho.proposta)) ?? [];
   // A embalagem é obrigatória para liberar o Produto (outro responsável pode estar devendo só ela).
   const pendenciasParaLiberar = () => [
-    ...(embalagens.length > 0 && embalagens.every(embalagemCompleta)
+    ...(embalagemPronta
       ? []
       : [`a embalagem (responsável: ${responsavelEmbalagem?.nome ?? 'ninguém designado'})`]),
-    ...(propostaLiberada(proposta) ? [] : ['a aprovação da proposta Ferkoda de design pelo Comercial']),
+    ...(semAprovacao.length === 0
+      ? []
+      : [`a aprovação da proposta Ferkoda de design pelo Comercial${av.composicao === 'unico' ? '' : ` (${semAprovacao.map((desenho) => desenho.codigo ?? desenho.descricao).join(', ')})`}`]),
   ];
   useRegistrarAba({ sujo, salvar, pendenciasParaLiberar });
-
-  const procurarArquivo = async (chave: ChaveChecklist) => {
-    setErroLink(null);
-    try {
-      const caminho = await clienteDesktop.avs.selecionarCaminho();
-      if (caminho) setLinks((atual) => ({ ...atual, [`${chave}Link`]: caminho }));
-    } catch (falha) {
-      setErroLink(mensagemDeErro(falha));
-    }
-  };
-
-  const abrirLink = async (caminho: string) => {
-    if (!caminho.trim()) return;
-    setErroLink(null);
-    try {
-      await clienteDesktop.avs.abrirCaminho(caminho);
-    } catch (falha) {
-      setErroLink(mensagemDeErro(falha));
-    }
-  };
 
   if (carregando) return <PainelVidro className="p-5 text-sm text-texto-secundario">Carregando…</PainelVidro>;
   if (erroCarregamento) return <MensagemErro mensagem={erroCarregamento} />;
 
   // Liberação fracionada: Dados de entrada → Desenhos (cliente, Ferkoda e proposta) → Estrutura → Embalagem → Riscos e premissas → Investimentos.
-  // Dados de entrada: cada item precisa ser "visto" (Existente, Disponível ou N/A); Disponível pede o link.
+  // Dados de entrada: cada item precisa ser "visto" (Existente, Disponível ou N/A).
   const pendenciasDadosDeEntrada = [
     ...ITENS_CHECKLIST_PRODUTO.flatMap(({ chave, rotulo }) => {
       if (checklist[`${chave}NaoAplica`]) return [];
       if (!checklist[`${chave}Existente`] && !checklist[`${chave}Disponivel`]) return [`marcar ${rotulo}`];
-      if (checklist[`${chave}Disponivel`] && !preenchido(links[`${chave}Link`])) return [`link de ${rotulo}`];
       return [];
     }),
     ...(preenchido(escopoTecnico) ? [] : ['escopo técnico']),
   ];
   const estadosBlocos = estadosDosBlocos([
     pendenciasDadosDeEntrada.length === 0,
-    // Desenho Ferkoda anexado ou desenho do cliente aceito como veio (e a proposta, se houver, aprovada).
-    (qtdAnexos > 0 || proposta?.desenhoAceito === true) && propostaLiberada(proposta),
-    estrutura.length > 0,
-    embalagens.length > 0 && embalagens.every(embalagemCompleta),
-    todosPreenchidos(riscosProjeto, premissasProjeto, recursosProjeto, restricoesProjeto, prazoPrototipoDias, complexidade),
+    // Cada código: desenho Ferkoda anexado ou desenho do cliente aceito (e a proposta, se houver, aprovada).
+    !!desenhos && desenhos.every((desenho) => desenhoTratado(desenho, qtdFerkoda[desenho.chave] ?? 0)),
+    temEmTodosOsItens(estrutura),
+    embalagemPronta,
+    todosPreenchidos(riscosProjeto, premissasProjeto, restricoesProjeto),
     investimentosCompletos(investimentos),
   ]);
 
@@ -445,14 +432,12 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       <SecaoAv estado={estadosBlocos[0]} tom="azul" className="flex flex-col gap-3 p-5">
         <CabecalhoDaSecao
           titulo="Dados de Entrada Técnica"
-          ajuda="Levantamento do que já existe de informação técnica sobre o item. Para cada linha: marque 'Existente' se o documento existe, 'Disponível' se a engenharia já tem acesso a ele, e informe onde ficam as evidências (pasta de rede ou link). A lupa busca o arquivo no computador; a pasta abre o local informado."
+          ajuda="Levantamento do que já existe de informação técnica sobre o item. Para cada linha: marque 'Existente' se o documento existe, 'Disponível' se a engenharia já tem acesso a ele, ou 'N/A' se não se aplica. Os arquivos ficam na pasta da AV."
           aoLimpar={() => {
             setChecklist(checklistInicial(null));
-            setLinks(linksIniciais(null));
             setEscopoTecnico('');
           }}
         />
-        {erroLink && <MensagemErro mensagem={erroLink} aoFechar={() => setErroLink(null)} />}
         {pendenciasDadosDeEntrada.length > 0 && (
           <p className="text-xs text-texto-secundario">
             Para completar este bloco, falta: {pendenciasDadosDeEntrada.join('; ')}. Marque N/A nos itens que não se
@@ -519,26 +504,6 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
                     N/A
                   </label>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    className={`${CLASSE_CELULA_EDITAVEL} w-56`}
-                    value={links[`${chave}Link`]}
-                    onChange={(e) => setLinks((atual) => ({ ...atual, [`${chave}Link`]: e.target.value }))}
-                    placeholder={checklist[`${chave}NaoAplica`] ? 'Não se aplica' : 'Pasta de evidências ou link'}
-                    disabled={checklist[`${chave}NaoAplica`]}
-                  />
-                  <BotaoIcone
-                    icone={Search}
-                    rotulo={`Procurar arquivo de ${rotulo}`}
-                    onClick={() => void procurarArquivo(chave)}
-                  />
-                  <BotaoIcone
-                    icone={FolderOpen}
-                    rotulo={`Abrir evidências de ${rotulo}`}
-                    onClick={() => void abrirLink(links[`${chave}Link`])}
-                    disabled={!links[`${chave}Link`].trim()}
-                  />
-                </div>
               </div>
             </div>
           ))}
@@ -553,59 +518,29 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
       </SecaoAv>
 
       <SecaoAv estado={estadosBlocos[1]} tom="verde" className="flex flex-col gap-5 p-5">
-        {/* Em cima o desenho que o cliente mandou (aba Comercial), embaixo a versão Ferkoda e a justificativa. */}
-        <AnexosGaleria
-          avId={av.id}
-          secao="comercial"
-          titulo="Desenho do cliente (aba Comercial)"
-          somenteLeitura
-          aoMudarQuantidade={setQtdDesenhosDoCliente}
-          textoVazio="O Comercial ainda não anexou o desenho do cliente."
-          ajuda="Desenho recebido do cliente, anexado na aba Comercial. Só para consulta aqui."
-        />
-        {proposta && (
-          <AceiteDoDesenho
-            proposta={proposta}
-            podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.produto?.id, 'produto')}
-            qtdDesenhosDoCliente={qtdDesenhosDoCliente}
-            // Exclusivo com a proposta: aceitar desmarca a proposta (o texto da justificativa fica guardado).
-            aoMudar={(aceito) =>
-              setProposta((atual) =>
-                atual && {
-                  ...atual,
-                  desenhoAceito: aceito,
-                  haProposta: aceito ? false : atual.haProposta,
-                  desenhoAceitoEm: aceito ? atual.desenhoAceitoEm : null,
-                  desenhoAceitoPorNome: aceito ? atual.desenhoAceitoPorNome : null,
-                },
-              )
+        {desenhos && (
+          <TratativaDosDesenhos
+            key={versaoDaGaleria}
+            av={av}
+            desenhos={desenhos}
+            quantidades={qtdFerkoda}
+            aoContar={(chave, quantidade) =>
+              setQtdFerkoda((atual) => (atual[chave] === quantidade ? atual : { ...atual, [chave]: quantidade }))
             }
-          />
-        )}
-        <AnexosGaleria
-          key={versaoDaGaleria}
-          aoMudarQuantidade={setQtdAnexos}
-          avId={av.id}
-          secao="produto"
-          titulo="Desenho Ferkoda"
-          ajuda="A versão Ferkoda do desenho (e fotos ou PDFs que ajudam a entender o produto). Se ela altera o desenho do cliente, marque abaixo e justifique: a AV só segue com a aprovação do Comercial. Aceita PDF, JPG, JPEG, TIFF, PNG e BMP."
-        />
-        {proposta && (
-          <PropostaDeDesign
-            avId={av.id}
-            proposta={proposta}
-            // Marcar a proposta derruba o aceite do desenho do cliente (são exclusivos).
-            aoMudar={(nova) =>
-              setProposta(nova.haProposta ? { ...nova, desenhoAceito: false, desenhoAceitoEm: null, desenhoAceitoPorNome: null } : nova)
+            aoMudar={(chave, mudar) =>
+              setDesenhos(
+                (atual) =>
+                  atual?.map((desenho) => (desenho.chave === chave ? { ...desenho, proposta: mudar(desenho.proposta) } : desenho)) ?? null,
+              )
             }
             podeEditar={podeEditarAreaDaAv(meuPerfil, av.membros.produto?.id, 'produto')}
             podeDecidir={podeEditarAreaDaAv(meuPerfil, av.membros.comercial?.id, 'comercial')}
-            qtdDesenhosFerkoda={qtdAnexos}
           />
         )}
         <ItensSimilares
           marcado={itemSimilar}
           itens={itensSimilares}
+          desenhos={desenhos ?? []}
           aoMudar={(marcado, itens) => {
             setItemSimilar(marcado);
             setItensSimilares(itens);
@@ -613,16 +548,37 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
         />
       </SecaoAv>
 
-      <SecaoAv estado={estadosBlocos[2]} tom="rosa" className="flex flex-col gap-2 p-5">
+      <SecaoAv estado={estadosBlocos[2]} tom="rosa" className={clsx('flex flex-col p-5', av.itens.length > 0 ? 'gap-6' : 'gap-2')}>
         <SeloSugerido origem={sugeridos.get('estrutura')} />
+        {av.itens.length > 0 && (
+          <p className="text-xs text-texto-secundario">
+            Uma árvore por item. As operações da Eng. Processo são as mesmas para todos: aqui entra só o que muda de um item
+            para o outro (matérias-primas, insumos e componentes).
+          </p>
+        )}
+        {(av.itens.length > 0 ? av.itens : [null]).map((item) => (
         <ArvoreDeEstrutura
-          nos={estrutura}
+          key={item?.id ?? 'unica'}
+          nos={item ? nosDoItem(estrutura, item.id) : estrutura}
+          titulo={item ? `Estrutura do item ${item.codigo}` : undefined}
+          acoes={
+            item && (
+              <Botao
+                tamanho="xs"
+                icone={Copy}
+                disabled={!estrutura.some((no) => no.itemId === item.id)}
+                onClick={() => (estrutura.some((no) => no.itemId !== item.id) ? setCopiandoEstrutura(item) : copiarParaOsOutros(item))}
+              >
+                Copiar para os outros itens
+              </Botao>
+            )
+          }
           // O conjunto principal se chama pelo número do desenho do cliente (o código do cliente da aba Comercial).
-          nomeDoConjunto={av.codigo?.trim() || av.descricao}
+          nomeDoConjunto={item ? `${item.codigo} — ${item.descricao}` : av.codigo?.trim() || av.descricao}
           // Embalagens ficam no bloco Embalagem, logo abaixo.
           tipos={TIPOS_DOS_MATERIAIS}
-          aoLimpar={() => setEstrutura([])}
-          aoAdicionar={(dados) => setEstrutura((atual) => [...atual, { chave: chaveLocal(), ...dados }])}
+          aoLimpar={() => setEstrutura((atual) => (item ? atual.filter((no) => no.itemId !== item.id) : []))}
+          aoAdicionar={(dados) => setEstrutura((atual) => [...atual, { chave: chaveLocal(), ...dados, itemId: item?.id ?? null }])}
           aoRemover={(chave) =>
             setEstrutura((atual) => {
               const removidos = chavesDoRamo(atual, chave);
@@ -632,6 +588,19 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           aoMudar={(chave, campo, valor) =>
             setEstrutura((atual) => atual.map((no) => (no.chave === chave ? { ...no, [campo]: valor } : no)))
           }
+        />
+        ))}
+        <DialogoConfirmacao
+          aberto={copiandoEstrutura !== null}
+          titulo="Copiar estrutura"
+          mensagem={`A estrutura dos outros itens será substituída pela do item ${copiandoEstrutura?.codigo ?? ''}. Nada é gravado até salvar a aba.`}
+          rotuloConfirmar="Copiar"
+          rotuloProcessando="Copiando…"
+          variante="primario"
+          aoConfirmar={async () => {
+            if (copiandoEstrutura) copiarParaOsOutros(copiandoEstrutura);
+          }}
+          aoFechar={() => setCopiandoEstrutura(null)}
         />
       </SecaoAv>
 
@@ -643,6 +612,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           aoMudar={setEmbalagens}
           podeEditar={podeEditarEmbalagem}
           responsavel={responsavelEmbalagem?.nome ?? null}
+          itens={av.itens}
           nomeDoConjunto={av.codigo?.trim() || av.descricao}
         />
       </SecaoAv>
@@ -654,13 +624,8 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           aoLimpar={() => {
             setRiscosProjeto('');
             setPremissasProjeto('');
-            setRecursosProjeto('');
             setRestricoesProjeto('');
             setInfoComplementar('');
-            setPrazoPrototipoDias('');
-            setComplexidade('');
-            setMaterialPrincipal('');
-            setProcessoPrincipal('');
           }}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -684,14 +649,6 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           </div>
           <div className="flex flex-col gap-1">
             <AreaTexto
-              rotulo="Recursos do Projeto"
-              ajuda="Pessoas, equipamentos, laboratórios e serviços externos necessários para desenvolver o item."
-              value={recursosProjeto}
-              onChange={(e) => setRecursosProjeto(e.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <AreaTexto
               rotulo="Restrições e Barreiras"
               ajuda="Limitações que restringem a solução: calendário do cliente, normas, capacidade, materiais indisponíveis, patentes."
               value={restricoesProjeto}
@@ -706,48 +663,6 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           value={infoComplementar}
           onChange={(e) => setInfoComplementar(e.target.value)}
         />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <CampoNumero
-            rotulo="Prazo do protótipo (dias)"
-            ajuda="Quantos dias corridos a engenharia precisa para entregar o protótipo, contados a partir da liberação da AV."
-            valor={prazoPrototipoDias}
-            aoMudar={(v) => setPrazoPrototipoDias(v)}
-          />
-          <Selecao
-            rotulo="Complexidade"
-            ajuda="Avaliação da Engenharia de Produto sobre o esforço e o risco técnico do item: Alta (tecnologia nova ou muitas interfaces), Média (adaptação de algo existente) ou Baixa (similar a um item já produzido)."
-            value={complexidade}
-            onChange={(e) => setComplexidade(e.target.value)}
-            opcoes={[
-              { valor: '', rotulo: '— selecione —' },
-              ...['Alta', 'Média', 'Baixa'].map((nivel) => ({ valor: nivel, rotulo: nivel })),
-              // Valor antigo digitado à mão continua visível em vez de sumir da lista.
-              ...(complexidade && !['Alta', 'Média', 'Baixa'].includes(complexidade)
-                ? [{ valor: complexidade, rotulo: complexidade }]
-                : []),
-            ]}
-          />
-          <Selecao
-            rotulo="Material principal"
-            ajuda="Material predominante da peça. Junto com a família e o processo principal, é o que o app usa para achar AVs de produtos parecidos e comparar pç/h, custos e itens."
-            value={materialPrincipal}
-            onChange={(e) => setMaterialPrincipal(e.target.value)}
-            opcoes={[
-              { valor: '', rotulo: '— selecione —' },
-              ...MATERIAIS_PRINCIPAIS.map((material) => ({ valor: material, rotulo: material })),
-            ]}
-          />
-          <Selecao
-            rotulo="Processo principal"
-            ajuda="Processo de fabricação que define a peça (o mais importante da sequência). Usado para achar AVs de produtos parecidos."
-            value={processoPrincipal}
-            onChange={(e) => setProcessoPrincipal(e.target.value)}
-            opcoes={[
-              { valor: '', rotulo: '— selecione —' },
-              ...PROCESSOS_PRINCIPAIS.map((processo) => ({ valor: processo, rotulo: processo })),
-            ]}
-          />
-        </div>
       </SecaoAv>
 
       <SecaoAv estado={estadosBlocos[5]} tom="lilas" className="p-5">
@@ -759,7 +674,7 @@ export function AbaEngProduto({ av }: { av: AvDetalheDTO }) {
           aoRemover={(chave) => setInvestimentos((atual) => atual.filter((linha) => linha.chave !== chave))}
           aoMudar={(chave, campo, valor) =>
             setInvestimentos((atual) =>
-              atual.map((linha) => (linha.chave === chave ? { ...linha, [campo]: valor } : linha)),
+              atual.map((linha) => (linha.chave === chave ? mudarInvestimento(linha, campo, valor) : linha)),
             )
           }
         />

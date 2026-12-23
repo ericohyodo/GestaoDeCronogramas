@@ -192,7 +192,7 @@ export function BarraDeTemplates<T extends TipoTemplateAvDTO>({
 export function AcaoComAjuda({ ajuda, children }: { ajuda?: string; children: ReactNode }) {
   if (!ajuda) return <>{children}</>;
   return (
-    <div className="flex w-48 flex-col items-start gap-1">
+    <div className="flex w-56 flex-col items-start gap-1">
       {children}
       <p className="text-[11px] leading-snug text-texto-sutil">{ajuda}</p>
     </div>

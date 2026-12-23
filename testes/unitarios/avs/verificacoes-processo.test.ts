@@ -7,7 +7,6 @@ import {
   maquinaNoSafer,
   no,
   operacao,
-  operacaoComMaquinaNova,
   processo,
   produto,
   referencia,
@@ -42,47 +41,51 @@ describe('verificarProcesso', () => {
     const safer = new Map([['pr-004', maquinaNoSafer({ pecasHora: 200 })]]);
     const acima = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 250 })]) });
     const abaixo = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 150 })]) });
-    expect(verificarProcesso(acima).find((a) => a.regra === 'P1b')).toMatchObject({ gravidade: 'atencao', referencias: ['SAFER'] });
+    expect(verificarProcesso(acima).find((a) => a.regra === 'P1b')).toMatchObject({ gravidade: 'info', referencias: ['SAFER'] });
     expect(regras(verificarProcesso(abaixo))).not.toContain('P1b');
   });
 
-  it('P1b e P2 mostram o mês do OEE vigente do SAFER', () => {
+  it('produtividade: um aviso só por operação, com pç/h, eficiência e o mês do OEE vigente', () => {
     const safer = new Map([['pr-004', maquinaNoSafer({ pecasHora: 200, eficiencia: 80, referencia: '2026-07' })]]);
-    const ctx = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 250, eficiencia: 60 })]) });
-    const alertas = verificarProcesso(ctx);
-    expect(alertas.find((a) => a.regra === 'P1b')?.mensagem).toContain('(200 a 100%, OEE vigente 07/2026)');
-    expect(alertas.find((a) => a.regra === 'P2')?.mensagem).toContain('SAFER: 80% (OEE vigente 07/2026)');
+    const ctx = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 250, eficiencia: 85 })]) });
+    expect(verificarProcesso(ctx)).toMatchObject([
+      {
+        regra: 'P1b',
+        gravidade: 'info',
+        mensagem: '"Estampar · PR-004" acima do SAFER: pç/h 250 (SAFER: 200 a 100%) e eficiência 85% (SAFER: 80%), OEE vigente 07/2026.',
+      },
+    ]);
   });
 
-  it('P2: eficiência manual longe da do SAFER é atenção; perto não alerta', () => {
-    const safer = new Map([['pr-004', maquinaNoSafer({ eficiencia: 80 })]]);
-    const longe = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { eficiencia: 60 })]) });
-    const perto = contexto({ safer, processo: processo([operacao('Estampar', 'PR-004', { eficiencia: 75 })]) });
-    expect(verificarProcesso(longe).find((a) => a.regra === 'P2')).toMatchObject({ gravidade: 'atencao' });
-    expect(regras(verificarProcesso(perto))).not.toContain('P2');
-  });
-
-  it('eficiência padrao gera P2 info, nunca atenção', () => {
-    const safer = new Map([['pr-004', maquinaNoSafer({ eficiencia: 90 })]]);
+  it('eficiência abaixo da do SAFER, trazida dele ou sem referência robusta não avisa', () => {
+    const safer = new Map([
+      ['pr-004', maquinaNoSafer({ eficiencia: 80 })],
+      ['pr-005', maquinaNoSafer({ eficiencia: 65, eficienciaOrigem: 'padrao' })],
+    ]);
     const ctx = contexto({
       safer,
-      processo: processo([operacao('Estampar', 'PR-004', { eficiencia: 65, eficienciaOrigem: 'padrao' })]),
+      processo: processo([
+        operacao('Estampar', 'PR-004', { eficiencia: 30 }),
+        operacao('Dobrar', 'PR-004', { eficiencia: 90, eficienciaOrigem: 'safer' }),
+        operacao('Furar', 'PR-005', { eficiencia: 90 }),
+        operacao('Lavar', 'PR-005', { eficiencia: 65, eficienciaOrigem: 'padrao' }),
+      ]),
     });
-    expect(verificarProcesso(ctx).filter((a) => a.regra === 'P2').map((a) => a.gravidade)).toEqual(['info']);
+    expect(verificarProcesso(ctx)).toEqual([]);
   });
 
-  it('P1b e P2 de atenção não rodam com safer = null (SAFER indisponível)', () => {
+  it('P1b não roda com safer = null (SAFER indisponível)', () => {
     const ctx = contexto({ processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 9999, eficiencia: 5 })]) });
-    expect(verificarProcesso(ctx).filter((a) => a.regra === 'P1b' || (a.regra === 'P2' && a.gravidade === 'atencao'))).toEqual([]);
+    expect(verificarProcesso(ctx).filter((a) => a.regra === 'P1b')).toEqual([]);
   });
 
-  it('P3: máquina usada na maioria das similares e ausente nesta AV', () => {
+  it('P3: operação da maioria das similares e ausente nesta AV', () => {
     const sem = contexto({ referencias: TRES_SIMILARES, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 })]) });
     const com = contexto({
       referencias: TRES_SIMILARES,
       processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 }), operacao('Lavar', 'Lavadora')]),
     });
-    expect(verificarProcesso(sem).find((a) => a.regra === 'P3')).toMatchObject({ chave: 'P3:lavadora', gravidade: 'atencao' });
+    expect(verificarProcesso(sem).find((a) => a.regra === 'P3')).toMatchObject({ chave: 'P3:lav', gravidade: 'atencao' });
     expect(regras(verificarProcesso(com))).not.toContain('P3');
   });
 
@@ -113,38 +116,35 @@ describe('verificarProcesso', () => {
     expect(verificarProcesso(ctx)).toEqual([]);
   });
 
-  it('P5: máquina que nenhuma similar usa (info)', () => {
+  it('a mesma operação em outra máquina, ou com outro nome, não é ausência', () => {
     const ctx = contexto({
       referencias: TRES_SIMILARES,
-      processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 }), operacao('Lavar', 'Lavadora'), operacao('Gravar', 'Laser')]),
+      processo: processo([operacao('Estampar blank', 'PR-099'), operacao('Lavagem', 'ML-05'), operacao('Gravar', 'Laser')]),
     });
-    expect(verificarProcesso(ctx).filter((a) => a.regra === 'P5')).toMatchObject([{ chave: 'P5:laser', gravidade: 'info' }]);
+    expect(verificarProcesso(ctx)).toEqual([]);
   });
 
-  it('máquina de operação indireta (rateio) não conta para P3 nem P5', () => {
-    const ctx = contexto({
-      referencias: TRES_SIMILARES,
-      processo: processo([
-        operacao('Estampar', 'PR-004', { pecasHora: 120 }),
-        operacao('Lavar', 'Lavadora', { indireta: true }),
-        operacao('Gravar', 'Laser', { indireta: true }),
-      ]),
-    });
-    const alertas = verificarProcesso(ctx);
-    expect(alertas.find((a) => a.regra === 'P3')).toMatchObject({ chave: 'P3:lavadora' });
-    expect(regras(alertas)).not.toContain('P5');
+  it('caso da AV 26-042: das similares, só faltam as operações que a AV não faz', () => {
+    const similares = referenciasEmTodas(
+      ['AV 26-001', 'AV 26-002', 'AV 26-003'].map((numero) =>
+        referencia(numero, {
+          processo: processo(
+            ['Serrar', 'Extrusão', 'Cortar', 'Conformação da Cabeça', 'Lavar', 'Seleção 100% / embalagem'].map((nome) => operacao(nome, 'X')),
+          ),
+        }),
+      ),
+    );
+    const daAv = ['Cortar Disco', 'Forjamento', 'Cortar e Furar', 'Lavar', 'Jatear', 'Usinar', 'Embalar'];
+    const ctx = contexto({ referencias: similares, processo: processo(daAv.map((nome) => operacao(nome, 'Y'))) });
+    expect(verificarProcesso(ctx).map((a) => a.alvo)).toEqual(['Serrar', 'Extrusão', 'Conformação da Cabeça']);
   });
 
-  it('máquina em aquisição não gera P5', () => {
+  it('operação marcada como indireta (rateio) existe na sequência: não é ausência', () => {
     const ctx = contexto({
       referencias: TRES_SIMILARES,
-      processo: processo([
-        operacao('Estampar', 'PR-004', { pecasHora: 120 }),
-        operacao('Lavar', 'Lavadora'),
-        operacaoComMaquinaNova('Gravar', 'Laser'),
-      ]),
+      processo: processo([operacao('Estampar', 'PR-004'), operacao('Lavar', 'Lavadora', { indireta: true })]),
     });
-    expect(regras(verificarProcesso(ctx))).not.toContain('P5');
+    expect(verificarProcesso(ctx)).toEqual([]);
   });
 
   it('mesma situação gera mesma chave e mesma assinatura; mudar o pç/h muda a assinatura e mantém a chave', () => {
@@ -163,13 +163,13 @@ describe('verificarProcesso', () => {
     expect(c?.assinatura).not.toBe(a?.assinatura);
   });
 
-  it('P3: incluir outra máquina na sequência não muda a assinatura do P3', () => {
+  it('P3: incluir outra operação na sequência não muda a assinatura do P3', () => {
     const antes = contexto({ referencias: TRES_SIMILARES, processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 })]) });
     const depois = contexto({
       referencias: TRES_SIMILARES,
       processo: processo([operacao('Estampar', 'PR-004', { pecasHora: 120 }), operacao('Polir', 'Politriz')]),
     });
-    const p3 = (ctx: typeof antes) => verificarProcesso(ctx).find((a) => a.chave === 'P3:lavadora')?.assinatura;
+    const p3 = (ctx: typeof antes) => verificarProcesso(ctx).find((a) => a.chave === 'P3:lav')?.assinatura;
     expect(p3(depois)).toBeDefined();
     expect(p3(depois)).toBe(p3(antes));
   });

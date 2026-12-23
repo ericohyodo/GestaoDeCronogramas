@@ -1,5 +1,7 @@
 import type {
   DecidirPropostaDesignEntrada,
+  DesenhoDaAvDTO,
+  EnviarPropostaDesignEntrada,
   PropostaDesignDTO,
   SalvarPropostaDesignEntrada,
 } from '@contratos/avs.contrato';
@@ -18,33 +20,54 @@ import {
 } from '../../dominio/proposta-design';
 import type { RepositorioAnexos } from '../../dominio/repositorio-anexos';
 import type { RepositorioAvs } from '../../dominio/repositorio-avs';
+import { ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
 import type { AutorizacaoAv } from '../autorizacao';
+import { type ConsultaDeDesenhos, contarAnexosDoDesenho, DESENHO_DA_AV, type DesenhoDaAv, nomeDoDesenho } from '../desenhos-da-av';
 import { linkDaAv, resumoDaAv } from '../notificacoes-av';
 import type { ConsultaDeUsuarios } from '../portas';
 
 // =====================================================================================================
 // Proposta Ferkoda de design (aba Produto): o Eng. Produto marca, justifica e envia; o Comercial aprova ou
-// reprova. A trava do fluxo fica em `AvancarEtapa` (a AV não sai do Eng. Produto sem a aprovação).
+// reprova. Cada desenho da AV (item, conjunto ou componente) tem o seu aceite e a sua proposta. A trava do fluxo fica em `AvancarEtapa` (a AV não sai do Eng. Produto sem a aprovação).
 // =====================================================================================================
 
 export interface DependenciasPropostaDesign {
   avs: RepositorioAvs;
   propostas: RepositorioPropostaDesign;
   anexos: Pick<RepositorioAnexos, 'listar'>;
+  desenhos: Pick<ConsultaDeDesenhos, 'listar'>;
   autorizacao: AutorizacaoAv;
   usuarios: ConsultaDeUsuarios;
   relogio: Relogio;
   notificador?: Notificador;
 }
 
-async function carregar(deps: DependenciasPropostaDesign, avId: string): Promise<{ av: Av; proposta: PropostaDesign }> {
+/**
+ * AV, desenho e proposta de uma operação.
+ * @param chave desenho tratado (ausente = o da AV)
+ * @throws ErroDeValidacao quando o código saiu da AV
+ */
+async function carregar(
+  deps: DependenciasPropostaDesign,
+  avId: string,
+  chave: string = DESENHO_DA_AV,
+): Promise<{ av: Av; desenho: DesenhoDaAv; proposta: PropostaDesign }> {
   const av = await deps.avs.obterPorId(avId);
   if (!av) throw new ErroNaoEncontrado('AV');
-  return { av, proposta: (await deps.propostas.obter(av.id)) ?? propostaVazia(av.id, deps.relogio.agora()) };
+  const desenho = (await deps.desenhos.listar(av)).find((item) => item.chave === chave);
+  if (!desenho) throw new ErroDeValidacao('Este código não está mais na AV. Feche e abra a AV para atualizar a lista.');
+  const proposta = (await deps.propostas.listar(av.id)).find((item) => item.desenho === chave);
+  return { av, desenho, proposta: proposta ?? propostaVazia(av.id, chave, deps.relogio.agora()) };
 }
 
+/** Nome do código nos avisos, quando a AV tem mais de um desenho. */
+const sufixoDoDesenho = (desenho: DesenhoDaAv): string => (desenho.papel === 'unico' ? '' : ` (${nomeDoDesenho(desenho)})`);
+
 async function paraDto(deps: DependenciasPropostaDesign, proposta: PropostaDesign): Promise<PropostaDesignDTO> {
-  const nomes = new Map((await deps.usuarios.listarAtivos()).map((usuario) => [usuario.id, usuario.nome]));
+  return montarDto(proposta, new Map((await deps.usuarios.listarAtivos()).map((usuario) => [usuario.id, usuario.nome])));
+}
+
+function montarDto(proposta: PropostaDesign, nomes: ReadonlyMap<string, string>): PropostaDesignDTO {
   const nome = (id: string | null) => (id ? (nomes.get(id) ?? null) : null);
   return {
     haProposta: proposta.haProposta,
@@ -66,11 +89,24 @@ function aprovadorDaAv(av: Av): string | null {
   return av.membros.comercial ?? av.criadoPor;
 }
 
-export class ObterPropostaDesign {
+/** Desenhos da AV por código, cada um com o seu aceite e a sua proposta. */
+export class ListarDesenhosDaAv {
   constructor(private readonly deps: DependenciasPropostaDesign) {}
 
-  async executar(avId: string): Promise<PropostaDesignDTO> {
-    return paraDto(this.deps, (await carregar(this.deps, avId)).proposta);
+  async executar(avId: string): Promise<DesenhoDaAvDTO[]> {
+    const av = await this.deps.avs.obterPorId(avId);
+    if (!av) throw new ErroNaoEncontrado('AV');
+    const [desenhos, propostas, ativos] = await Promise.all([
+      this.deps.desenhos.listar(av),
+      this.deps.propostas.listar(av.id),
+      this.deps.usuarios.listarAtivos(),
+    ]);
+    const nomes = new Map(ativos.map((usuario) => [usuario.id, usuario.nome]));
+    const agora = this.deps.relogio.agora();
+    return desenhos.map((desenho) => ({
+      ...desenho,
+      proposta: montarDto(propostas.find((p) => p.desenho === desenho.chave) ?? propostaVazia(av.id, desenho.chave, agora), nomes),
+    }));
   }
 }
 
@@ -82,12 +118,12 @@ export class SalvarPropostaDesign {
   constructor(private readonly deps: DependenciasPropostaDesign) {}
 
   async executar(entrada: SalvarPropostaDesignEntrada): Promise<PropostaDesignDTO> {
-    const { av, proposta } = await carregar(this.deps, entrada.avId);
+    const { av, desenho, proposta } = await carregar(this.deps, entrada.avId, entrada.desenho);
     const usuario = await this.deps.autorizacao.exigirEdicaoDaArea(av, 'produto');
     const agora = this.deps.relogio.agora();
     let editada = editarProposta(proposta, entrada.haProposta, entrada.justificativa, agora);
     if (entrada.desenhoAceito !== undefined) {
-      const doCliente = (await this.deps.anexos.listar(av.id)).filter((anexo) => anexo.secao === 'comercial').length;
+      const doCliente = contarAnexosDoDesenho(await this.deps.anexos.listar(av.id), 'comercial', desenho);
       editada = definirAceiteDoDesenho(editada, entrada.desenhoAceito, doCliente, usuario.id, agora);
     }
     if (editada !== proposta) await this.deps.propostas.salvar(editada);
@@ -99,10 +135,10 @@ export class SalvarPropostaDesign {
 export class EnviarPropostaDesign {
   constructor(private readonly deps: DependenciasPropostaDesign) {}
 
-  async executar(avId: string): Promise<PropostaDesignDTO> {
-    const { av, proposta } = await carregar(this.deps, avId);
+  async executar(entrada: EnviarPropostaDesignEntrada): Promise<PropostaDesignDTO> {
+    const { av, desenho, proposta } = await carregar(this.deps, entrada.avId, entrada.desenho);
     const usuario = await this.deps.autorizacao.exigirEdicaoDaArea(av, 'produto');
-    const desenhos = (await this.deps.anexos.listar(av.id)).filter((anexo) => anexo.secao === 'produto').length;
+    const desenhos = contarAnexosDoDesenho(await this.deps.anexos.listar(av.id), 'produto', desenho);
     const enviada = enviarProposta(proposta, desenhos, usuario.id, this.deps.relogio.agora());
     await this.deps.propostas.salvar(enviada);
     const aprovador = aprovadorDaAv(av);
@@ -111,7 +147,7 @@ export class EnviarPropostaDesign {
         usuarioIds: [aprovador],
         excetoUsuarioId: usuario.id,
         tipo: 'av.proposta_design',
-        titulo: `${av.numero}: proposta Ferkoda de design aguardando a sua aprovação`,
+        titulo: `${av.numero}: proposta Ferkoda de design${sufixoDoDesenho(desenho)} aguardando a sua aprovação`,
         mensagem: `${resumoDaAv(av)} — a AV está parada no Eng. Produto até a aprovação.`,
         link: linkDaAv(av.id),
       });
@@ -125,7 +161,7 @@ export class DecidirPropostaDesign {
   constructor(private readonly deps: DependenciasPropostaDesign) {}
 
   async executar(entrada: DecidirPropostaDesignEntrada): Promise<PropostaDesignDTO> {
-    const { av, proposta } = await carregar(this.deps, entrada.avId);
+    const { av, desenho, proposta } = await carregar(this.deps, entrada.avId, entrada.desenho);
     const usuario = await this.deps.autorizacao.exigirEdicaoDaArea(av, 'comercial');
     const decidida = decidirProposta(proposta, entrada.aprovar, entrada.motivo, usuario.id, this.deps.relogio.agora());
     await this.deps.propostas.salvar(decidida);
@@ -136,9 +172,9 @@ export class DecidirPropostaDesign {
         excetoUsuarioId: usuario.id,
         tipo: 'av.proposta_design_decidida',
         titulo: entrada.aprovar
-          ? `${av.numero}: proposta Ferkoda de design aprovada`
-          : `${av.numero}: proposta Ferkoda de design reprovada`,
-        mensagem: entrada.aprovar ? 'A AV pode seguir para a próxima etapa.' : `Motivo: ${decidida.motivoReprovacao}`,
+          ? `${av.numero}: proposta Ferkoda de design${sufixoDoDesenho(desenho)} aprovada`
+          : `${av.numero}: proposta Ferkoda de design${sufixoDoDesenho(desenho)} reprovada`,
+        mensagem: entrada.aprovar ? 'A AV pode seguir para a próxima etapa quando não houver outra proposta aguardando.' : `Motivo: ${decidida.motivoReprovacao}`,
         link: linkDaAv(av.id),
       });
     }

@@ -11,7 +11,8 @@ import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { CLASSE_CAMPO } from '@/compartilhado/ui/Campos';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
-import { simularMarkup } from '../markup';
+import type { LinhaDeCusto } from '../custo-por-composicao';
+import { faturamentoDosItens, simularMarkup } from '../markup';
 import { podeEditarAreaDaAv, useMeuPerfilAv } from '../store/use-meu-perfil-av';
 import { ErroDaAba, useAlteracoes, useRegistrarAba } from './alteracoes-da-aba';
 import { SecaoAv, TituloSecao } from './SecaoAv';
@@ -37,18 +38,27 @@ const reaisPorPeca = (valor: number) => `R$ ${formatarNumeroBr(valor, 4, { minim
 const paraLinhas = (dto: CenariosMarkupDTO): Linha[] =>
   dto.cenarios.map(({ id, nome, markup, escolhido }) => ({ chave: id, nome, markup: String(markup), escolhido }));
 
+interface PropsDosCenarios {
+  av: AvDetalheDTO;
+  custoPorPeca: number | null;
+  itens?: readonly LinhaDeCusto[];
+}
+
 /**
  * Bloco "Cenários de markup". Não aparece para quem não é do Comercial.
  * @param av AV aberta
  * @param custoPorPeca custo por peça vigente (R$); `null` ou 0 = ainda não lançado
+ * @param itens custo de cada item na AV de múltiplos itens (o mesmo markup vale para todos); vazio nas demais
  */
-export function CenariosDeMarkup({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number | null }) {
+export function CenariosDeMarkup(props: PropsDosCenarios) {
   const perfil = useMeuPerfilAv((estado) => estado.perfil);
-  if (!podeEditarAreaDaAv(perfil, av.membros.comercial?.id, 'comercial')) return null;
-  return <Conteudo av={av} custoPorPeca={custoPorPeca} />;
+  if (!podeEditarAreaDaAv(perfil, props.av.membros.comercial?.id, 'comercial')) return null;
+  return <Conteudo {...props} />;
 }
 
-function Conteudo({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number | null }) {
+function Conteudo({ av, custoPorPeca, itens = [] }: PropsDosCenarios) {
+  const multiplo = itens.length > 0;
+  const temCusto = multiplo ? itens.every((item) => item.custo > 0) : Boolean(custoPorPeca);
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [versao, setVersao] = useState<number | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -119,18 +129,22 @@ function Conteudo({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number
           <TituloSecao>Cenários de markup</TituloSecao>
           <p className="text-sm text-texto-secundario">
             Preço = custo por peça × (1 + markup). Investimentos não entram. Visível só para o Comercial e o
-            administrador.
+            administrador.{multiplo && ' O mesmo markup vale para todos os itens; os preços estão na tabela de baixo.'}
           </p>
         </div>
-        <p className="text-sm">
-          Custo por peça:{' '}
-          <span className="font-semibold tabular-nums">{custoPorPeca ? reaisPorPeca(custoPorPeca) : '—'}</span>
-        </p>
+        {!multiplo && (
+          <p className="text-sm">
+            Custo por {av.composicao === 'conjunto' ? 'conjunto' : 'peça'}:{' '}
+            <span className="font-semibold tabular-nums">{custoPorPeca ? reaisPorPeca(custoPorPeca) : '—'}</span>
+          </p>
+        )}
       </div>
 
-      {!custoPorPeca && (
+      {!temCusto && (
         <p className="etiqueta tom-alerta rounded-xl px-3.5 py-2.5 text-sm">
-          O custo por peça ainda não foi lançado: os preços aparecem quando ele for salvo.
+          {multiplo
+            ? 'Há item sem custo lançado: o preço dele aparece quando o custo for salvo.'
+            : 'O custo por peça ainda não foi lançado: os preços aparecem quando ele for salvo.'}
         </p>
       )}
 
@@ -141,8 +155,8 @@ function Conteudo({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number
               <CelulaCabecalho>Escolhido</CelulaCabecalho>
               <CelulaCabecalho>Cenário</CelulaCabecalho>
               <CelulaCabecalho>Markup (%)</CelulaCabecalho>
-              <CelulaCabecalho>Preço / pç</CelulaCabecalho>
-              <CelulaCabecalho>Lucro bruto / pç</CelulaCabecalho>
+              {!multiplo && <CelulaCabecalho>Preço / pç</CelulaCabecalho>}
+              {!multiplo && <CelulaCabecalho>Lucro bruto / pç</CelulaCabecalho>}
               <CelulaCabecalho>Margem s/ preço</CelulaCabecalho>
               <CelulaCabecalho>Faturamento anual</CelulaCabecalho>
               <CelulaCabecalho>
@@ -152,7 +166,10 @@ function Conteudo({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number
           </thead>
           <tbody>
             {linhas.map((linha) => {
-              const resultado = simularMarkup(custoPorPeca, linha.markup === '' ? null : Number(linha.markup), av.volumeAnual);
+              const markup = linha.markup === '' ? null : Number(linha.markup);
+              // Em múltiplos itens a margem não depende do custo, e o faturamento soma os itens.
+              const resultado = simularMarkup(multiplo ? 1 : custoPorPeca, markup, av.volumeAnual);
+              const faturamento = multiplo ? faturamentoDosItens(itens, markup) : (resultado?.faturamentoAnual ?? null);
               return (
                 <LinhaTabela key={linha.chave} className={clsx(linha.escolhido && 'bg-sucesso/10')}>
                   <CelulaTabela>
@@ -187,14 +204,18 @@ function Conteudo({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number
                       className={clsx(CLASSE_CAMPO, 'h-8 w-24')}
                     />
                   </CelulaTabela>
-                  <CelulaTabela className="font-semibold tabular-nums">
-                    {resultado ? reaisPorPeca(resultado.preco) : '—'}
-                  </CelulaTabela>
-                  <CelulaTabela className="tabular-nums">{resultado ? reaisPorPeca(resultado.lucro) : '—'}</CelulaTabela>
+                  {!multiplo && (
+                    <CelulaTabela className="font-semibold tabular-nums">
+                      {resultado ? reaisPorPeca(resultado.preco) : '—'}
+                    </CelulaTabela>
+                  )}
+                  {!multiplo && (
+                    <CelulaTabela className="tabular-nums">{resultado ? reaisPorPeca(resultado.lucro) : '—'}</CelulaTabela>
+                  )}
                   <CelulaTabela className="tabular-nums">
                     {resultado ? `${formatarNumeroBr(resultado.margem, 2)}%` : '—'}
                   </CelulaTabela>
-                  <CelulaTabela className="tabular-nums">{formatarMoeda(resultado?.faturamentoAnual ?? null)}</CelulaTabela>
+                  <CelulaTabela className="tabular-nums">{formatarMoeda(faturamento)}</CelulaTabela>
                   <CelulaTabela>
                     <BotaoIcone
                       icone={Trash2}
@@ -208,6 +229,47 @@ function Conteudo({ av, custoPorPeca }: { av: AvDetalheDTO; custoPorPeca: number
             })}
           </tbody>
         </Tabela>
+      )}
+      {multiplo && linhas.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Preço por item</p>
+          <div className="overflow-x-auto">
+            <Tabela>
+              <thead>
+                <tr>
+                  <CelulaCabecalho>Código</CelulaCabecalho>
+                  <CelulaCabecalho>Custo / pç</CelulaCabecalho>
+                  {linhas.map((linha) => (
+                    <CelulaCabecalho key={linha.chave} className={clsx(linha.escolhido && 'bg-sucesso/10')}>
+                      {linha.nome || 'Sem nome'}
+                    </CelulaCabecalho>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {itens.map((item) => (
+                  <LinhaTabela key={item.chave}>
+                    <CelulaTabela className="font-medium" title={item.descricao ?? undefined}>
+                      {item.codigo}
+                    </CelulaTabela>
+                    <CelulaTabela className="tabular-nums">{item.custo > 0 ? reaisPorPeca(item.custo) : '—'}</CelulaTabela>
+                    {linhas.map((linha) => {
+                      const resultado = simularMarkup(item.custo, linha.markup === '' ? null : Number(linha.markup));
+                      return (
+                        <CelulaTabela
+                          key={linha.chave}
+                          className={clsx('tabular-nums', linha.escolhido && 'bg-sucesso/10 font-semibold')}
+                        >
+                          {resultado ? reaisPorPeca(resultado.preco) : '—'}
+                        </CelulaTabela>
+                      );
+                    })}
+                  </LinhaTabela>
+                ))}
+              </tbody>
+            </Tabela>
+          </div>
+        </div>
       )}
       {carregado && linhas.length === 0 && (
         <p className="text-sm text-texto-secundario">Nenhum cenário ainda.</p>
