@@ -1,9 +1,10 @@
-import { LIMITES_REPORTE } from '@contratos/reportes.contrato';
-
 // =====================================================================================================
-// Prints do reporte na tela: leitura de arquivos/colagem (Ctrl+V) e conferência antes de enviar.
+// Prints na tela (reportes e mensagens): leitura de arquivos/colagem (Ctrl+V) e conferência antes de enviar.
 // O processo principal confere tudo de novo (assinatura binária e tamanho).
 // =====================================================================================================
+
+/** Mesmo limite do servidor (reportes e mensagens). */
+const LIMITE_EM_BYTES = 10 * 1024 * 1024;
 
 /** Tipos aceitos no seletor e na colagem. */
 export const TIPOS_DE_PRINT = ['image/png', 'image/jpeg', 'image/bmp'] as const;
@@ -27,8 +28,8 @@ export function lerPrint(arquivo: File, chave: string): Promise<PrintSelecionado
   if (!(TIPOS_DE_PRINT as readonly string[]).includes(arquivo.type)) {
     return Promise.resolve(`"${arquivo.name}" não é PNG, JPG ou BMP.`);
   }
-  if (arquivo.size > LIMITES_REPORTE.bytesPorImagem) {
-    return Promise.resolve(`"${arquivo.name}" tem mais de ${LIMITES_REPORTE.bytesPorImagem / 1024 / 1024} MB.`);
+  if (arquivo.size > LIMITE_EM_BYTES) {
+    return Promise.resolve(`"${arquivo.name}" tem mais de ${LIMITE_EM_BYTES / 1024 / 1024} MB.`);
   }
   return new Promise((resolver) => {
     const leitor = new FileReader();

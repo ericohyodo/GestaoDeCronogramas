@@ -13,6 +13,7 @@ import type { EnfileirarEmail } from './casos-de-uso';
 import {
   type AvisoDoEmail,
   emailDeAvisos,
+  emailDeMensagensNaoLidas,
   emailResumoDiario,
   type PendenciasDoUsuario,
   type Situacao,
@@ -179,6 +180,40 @@ export class ProcessarAvisosPorEmail implements CasoDeUso<void, number> {
       if (await this.enfileirar.executar({ tipo: 'avisos', mensagem, usuarioId: lote.usuarioId })) enfileirados++;
     }
     return enfileirados;
+  }
+}
+
+/** Aviso de mensagens do chat sem ler há mais de 30 min (sai pela fila de AVs, sem o texto das mensagens). */
+export class AvisarMensagensNaoLidas {
+  constructor(
+    private readonly configuracao: RepositorioConfiguracaoEmail,
+    private readonly contatos: ContatosDosUsuarios,
+    private readonly enfileirar: EnfileirarEmail,
+    private readonly relogio: Relogio,
+  ) {}
+
+  /** Envio automático ligado? Sem ele, as mensagens não devem ser reservadas para e-mail. */
+  async ativo(): Promise<boolean> {
+    return (await this.configuracao.obter())?.ativo ?? false;
+  }
+
+  /**
+   * @param destinatarioId quem não leu
+   * @param remetentes quem escreveu e quantas mensagens
+   * @returns `false` se a pessoa não tem e-mail ou está inativa
+   */
+  async executar(destinatarioId: string, remetentes: { remetenteId: string; quantas: number }[]): Promise<boolean> {
+    const destinatario = await this.contatos.contato(destinatarioId);
+    if (!destinatario?.ativo || !destinatario.email) return false;
+    const comNome = await Promise.all(
+      remetentes.map(async ({ remetenteId, quantas }) => ({
+        nome: (await this.contatos.contato(remetenteId))?.nome ?? 'Usuário removido',
+        quantas,
+      })),
+    );
+    const email = emailDeMensagensNaoLidas(primeiroNome(destinatario.nome), comNome, this.relogio.agora());
+    const mensagem = { para: [destinatario.email], copia: [], ...email, assunto: `[Mensagens] ${email.assunto}` };
+    return this.enfileirar.executar({ tipo: 'mensagens', mensagem, usuarioId: destinatarioId });
   }
 }
 

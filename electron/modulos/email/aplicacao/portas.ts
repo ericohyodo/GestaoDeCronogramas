@@ -76,6 +76,19 @@ export interface EmailDoLog {
   html?: string;
 }
 
+/** Filtros do log (já resolvidos para instantes). */
+export interface FiltroDoLog {
+  /** Só os enviados para esta pessoa; `null` = todos (administrador). */
+  usuarioId: string | null;
+  desde?: Date | null;
+  antesDe?: Date | null;
+  tipo?: string | null;
+  status?: EmailDoLog['status'] | null;
+  para?: string | null;
+  texto?: string | null;
+  limite: number;
+}
+
 /** Fila de saída compartilhada entre os PCs (banco na pasta de rede). */
 export interface FilaDeEmail {
   enfileirar(email: NovoEmailNaFila): Promise<void>;
@@ -87,8 +100,10 @@ export interface FilaDeEmail {
   /** `proximaTentativaEm` nulo = erro definitivo (não tenta mais). */
   marcarFalha(id: string, erro: string, proximaTentativaEm: Date | null): Promise<void>;
   contar(): Promise<{ pendentes: number; comErro: number }>;
-  /** Mais recentes primeiro; `usuarioId` filtra os enviados para essa pessoa. */
-  listar(filtro: { usuarioId: string | null; limite: number }): Promise<EmailDoLog[]>;
+  /** Mais recentes primeiro, com o total que atende aos filtros. */
+  listar(filtro: FiltroDoLog): Promise<{ itens: EmailDoLog[]; total: number }>;
+  /** Todos os endereços que já receberam e-mail deste segmento, em ordem alfabética. */
+  listarDestinatarios(): Promise<string[]>;
   /** Um e-mail com o HTML; `null` se não existir. */
   obter(id: string): Promise<EmailDoLog | null>;
 }

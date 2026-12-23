@@ -1,7 +1,7 @@
 // ─── Fila de saída de e-mails (email_saida_av / email_saida_projetos, migração 0065) ─────────
 
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
-import type { EmailDoLog, EmailReservado, FilaDeEmail, NovoEmailNaFila, SegmentoEmailDTO } from '../aplicacao/portas';
+import type { EmailDoLog, EmailReservado, FilaDeEmail, FiltroDoLog, NovoEmailNaFila, SegmentoEmailDTO } from '../aplicacao/portas';
 
 /** Tabela de cada segmento: nome fixo no código (nunca vem da tela), por isso pode entrar no SQL. */
 const TABELA_DO_SEGMENTO: Record<SegmentoEmailDTO, string> = {
@@ -39,6 +39,27 @@ const paraLog = (linha: LinhaDoLog): EmailDoLog => ({
 
 const COLUNAS_DO_LOG = 'id, usuario_id, tipo, assunto, para, status, tentativas, ultimo_erro, criado_em, enviado_em';
 
+interface ParametrosDoLog {
+  usuario: string | null;
+  desde: string | null;
+  antesDe: string | null;
+  tipo: string | null;
+  status: string | null;
+  para: string | null;
+  texto: string | null;
+}
+
+// `para` guarda os endereços separados por ";": as bordas evitam casar pedaço de endereço.
+const CONDICAO_DO_LOG = `
+  (@usuario IS NULL OR usuario_id = @usuario)
+  AND (@desde IS NULL OR criado_em >= @desde)
+  AND (@antesDe IS NULL OR criado_em < @antesDe)
+  AND (@tipo IS NULL OR tipo = @tipo)
+  AND (@status IS NULL OR status = @status)
+  AND (@para IS NULL OR instr(';' || lower(para) || ';', ';' || lower(@para) || ';') > 0)
+  AND (@texto IS NULL OR instr(lower(assunto), lower(@texto)) > 0)
+`;
+
 interface LinhaReservada {
   id: string;
   tipo: string;
@@ -59,10 +80,11 @@ export class FilaEmailSqlite implements FilaDeEmail {
   constructor(db: BancoDeDados, segmento: SegmentoEmailDTO) {
     const tabela = TABELA_DO_SEGMENTO[segmento];
     this.sql = {
-      listarTodos: db.prepare<[number], LinhaDoLog>(`SELECT ${COLUNAS_DO_LOG} FROM ${tabela} ORDER BY criado_em DESC LIMIT ?`),
-      listarDoUsuario: db.prepare<[string, number], LinhaDoLog>(
-        `SELECT ${COLUNAS_DO_LOG} FROM ${tabela} WHERE usuario_id = ? ORDER BY criado_em DESC LIMIT ?`,
+      listar: db.prepare<[ParametrosDoLog & { limite: number }], LinhaDoLog>(
+        `SELECT ${COLUNAS_DO_LOG} FROM ${tabela} WHERE ${CONDICAO_DO_LOG} ORDER BY criado_em DESC LIMIT @limite`,
       ),
+      contarNoLog: db.prepare<[ParametrosDoLog], number>(`SELECT COUNT(*) FROM ${tabela} WHERE ${CONDICAO_DO_LOG}`).pluck(),
+      destinatarios: db.prepare<[], string>(`SELECT DISTINCT para FROM ${tabela}`).pluck(),
       obter: db.prepare<[string], LinhaDoLog>(`SELECT ${COLUNAS_DO_LOG}, corpo_html FROM ${tabela} WHERE id = ?`),
       inserir: db.prepare(`
         INSERT INTO ${tabela} (id, usuario_id, para, copia, assunto, corpo_html, corpo_texto, tipo, proxima_tentativa_em, criado_em)
@@ -161,11 +183,24 @@ export class FilaEmailSqlite implements FilaDeEmail {
     return this.sql.contar.get() ?? { pendentes: 0, comErro: 0 };
   }
 
-  async listar(filtro: { usuarioId: string | null; limite: number }): Promise<EmailDoLog[]> {
-    const linhas = filtro.usuarioId
-      ? this.sql.listarDoUsuario.all(filtro.usuarioId, filtro.limite)
-      : this.sql.listarTodos.all(filtro.limite);
-    return linhas.map(paraLog);
+  async listar(filtro: FiltroDoLog): Promise<{ itens: EmailDoLog[]; total: number }> {
+    const parametros: ParametrosDoLog = {
+      usuario: filtro.usuarioId,
+      desde: filtro.desde?.toISOString() ?? null,
+      antesDe: filtro.antesDe?.toISOString() ?? null,
+      tipo: filtro.tipo ?? null,
+      status: filtro.status ?? null,
+      para: filtro.para ?? null,
+      texto: filtro.texto ?? null,
+    };
+    return {
+      itens: this.sql.listar.all({ ...parametros, limite: filtro.limite }).map(paraLog),
+      total: this.sql.contarNoLog.get(parametros) ?? 0,
+    };
+  }
+
+  async listarDestinatarios(): Promise<string[]> {
+    return [...new Set(this.sql.destinatarios.all().flatMap(separar))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }
 
   async obter(id: string): Promise<EmailDoLog | null> {

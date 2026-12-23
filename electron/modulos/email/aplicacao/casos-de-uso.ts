@@ -5,6 +5,7 @@ import {
   type EmailDoLogDTO,
   type EnviarEmailDeTesteEntrada,
   type ListarLogDeEmailsEntrada,
+  type LogDeEmailsDTO,
   type ObterEmailDoLogEntrada,
   type SegmentoEmailDTO,
   type EstadoEmailDTO,
@@ -15,7 +16,9 @@ import {
 import type { CasoDeUso } from '../../../nucleo/aplicacao/caso-de-uso';
 import type { GeradorDeId } from '../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Relogio } from '../../../nucleo/aplicacao/portas/relogio';
+import { limitesDoPeriodo } from '../../../nucleo/dominio/calendario';
 import { ErroDeDominio, ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
+import { normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
 import {
   type ConfiguracaoSmtp,
   type EmailDoLog,
@@ -329,19 +332,31 @@ function paraLinhaDoLog(email: EmailDoLog): EmailDoLogDTO {
  * Log de e-mails de um segmento. Administrador vê todos; os demais, só os enviados para si.
  * AV e Projetos ficam em tabelas separadas, e cada módulo do menu lê só o seu segmento.
  */
-export class ListarLogDeEmails implements CasoDeUso<ListarLogDeEmailsEntrada, EmailDoLogDTO[]> {
+export class ListarLogDeEmails implements CasoDeUso<ListarLogDeEmailsEntrada, LogDeEmailsDTO> {
   constructor(
     private readonly filas: Record<SegmentoEmailDTO, FilaDeEmail>,
     private readonly usuarios: UsuarioDoLog,
   ) {}
 
   /** @throws ErroDeDominio sem login */
-  async executar({ segmento, limite }: ListarLogDeEmailsEntrada): Promise<EmailDoLogDTO[]> {
+  async executar(entrada: ListarLogDeEmailsEntrada): Promise<LogDeEmailsDTO> {
     const usuario = this.usuarios.usuarioAtual();
     if (!usuario) throw new ErroDeDominio('NAO_AUTENTICADO', 'Faça login para continuar.');
-    const quantos = Math.min(Math.max(1, limite ?? LIMITE_PADRAO_DO_LOG), LIMITE_MAXIMO_DO_LOG);
-    const emails = await this.filas[segmento].listar({ usuarioId: usuario.administrador ? null : usuario.id, limite: quantos });
-    return emails.map(paraLinhaDoLog);
+    const fila = this.filas[entrada.segmento];
+    const { itens, total } = await fila.listar({
+      usuarioId: usuario.administrador ? null : usuario.id,
+      ...limitesDoPeriodo(entrada.de, entrada.ate),
+      tipo: entrada.tipo,
+      status: entrada.status,
+      para: normalizarTextoOpcional(entrada.para),
+      texto: normalizarTextoOpcional(entrada.texto),
+      limite: Math.min(Math.max(1, entrada.limite ?? LIMITE_PADRAO_DO_LOG), LIMITE_MAXIMO_DO_LOG),
+    });
+    return {
+      itens: itens.map(paraLinhaDoLog),
+      total,
+      destinatarios: usuario.administrador ? await fila.listarDestinatarios() : [],
+    };
   }
 }
 

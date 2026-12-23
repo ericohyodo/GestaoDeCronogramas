@@ -1,5 +1,28 @@
 # Patch Notes — Gestão de Novos Desenvolvimentos (AV-SD-PRO)
 
+## 0.23.0 — 23/12/2026
+
+### Novidades
+- **Mensagens entre usuários:** menu novo **Mensagens**, um chat com uma pessoa de cada vez.
+  - A mensagem pode **citar uma AV**: o botão **Enviar mensagem**, no topo da AV, já leva ela citada, e quem
+    recebe abre a AV com um clique.
+  - Até 3 prints por mensagem (PNG, JPG ou BMP de até 10 MB), colados com Ctrl + V. Ficam na pasta **Chat**,
+    dentro da pasta da AV citada; sem AV citada, na pasta Chat da pasta geral das AVs.
+  - Contador no menu, ponto vermelho na barra superior e aviso do Windows com o nome de quem escreveu.
+  - Quem não ler em 30 minutos recebe **um e-mail dizendo quem escreveu, sem o texto**.
+  - **No app, só os dois participantes veem a conversa**, nem o administrador. As mensagens ficam sem
+    criptografia no banco da rede e os prints na pasta Chat: quem acessa essas pastas consegue abri-los.
+- **Notificações separadas por data**, com filtros por período, situação, assunto e texto. A busca vale para todo
+  o histórico, não só para as 50 mais recentes.
+- **E-mails enviados separados por data**, com filtros por período, destinatário (administrador), tipo, situação
+  e assunto.
+- **Identificação da AV no topo:** número, cliente e descrição, mais código, linha, família, programa, volume
+  anual e prazo para AV quando preenchidos. Aparece em todas as abas.
+
+### Técnico
+- Migração 0077: tabelas `mensagens` e `mensagem_imagens`.
+- Módulo novo `mensagens`; validação de imagens e base64 passaram dos reportes para o núcleo.
+
 ## 0.22.0 — 22/12/2026
 
 ### Novidades

@@ -16,6 +16,7 @@ import {
   Home,
   type LucideIcon,
   MessageSquareText,
+  MessagesSquare,
   PanelLeftClose,
   ScrollText,
   Settings,
@@ -43,6 +44,7 @@ interface ItemNavegacao {
 /** Contadores exibidos nos itens do menu, alimentados pela casca do app. */
 export interface ContadoresDoMenu {
   notificacoes?: number;
+  mensagens?: number;
 }
 
 const ITEM_NOTIFICACOES: ItemNavegacao = {
@@ -51,6 +53,15 @@ const ITEM_NOTIFICACOES: ItemNavegacao = {
   href: '/notificacoes/',
   rotas: ['/notificacoes'],
   contador: 'notificacoes',
+};
+
+// Chat entre usuários (página compartilhada, mantém o módulo atual).
+const ITEM_MENSAGENS: ItemNavegacao = {
+  rotulo: 'Mensagens',
+  icone: MessagesSquare,
+  href: '/mensagens/',
+  rotas: ['/mensagens'],
+  contador: 'mensagens',
 };
 
 // Reportes de erro/sugestão: só o administrador acompanha (página compartilhada, mantém o módulo atual).
@@ -94,6 +105,7 @@ export const NAV_PROJETOS: NavegacaoLateral = {
     },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
     ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };
@@ -127,6 +139,7 @@ export const NAV_AVS: NavegacaoLateral = {
     },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
     ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };
@@ -140,6 +153,7 @@ export const NAV_PORTFOLIO: NavegacaoLateral = {
     { rotulo: 'Usuários', icone: UserCog, href: '/usuarios/', rotas: ['/usuarios'], permissao: 'administracao' },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
     ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };
@@ -152,6 +166,7 @@ export const NAV_SDS: NavegacaoLateral = {
     { rotulo: 'Usuários', icone: UserCog, href: '/usuarios/', rotas: ['/usuarios'], permissao: 'administracao' },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
     ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };

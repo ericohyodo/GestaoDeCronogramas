@@ -14,6 +14,7 @@ import { montarModuloImpressao } from './modulos/impressao';
 import type { FonteDePendencias, PendenciasDoUsuario } from './modulos/email';
 import type { Notificador } from './nucleo/aplicacao/portas/notificador';
 import { montarModuloEmail } from './modulos/email';
+import { montarModuloMensagens } from './modulos/mensagens';
 import { montarModuloNotificacoes } from './modulos/notificacoes';
 import { montarModuloPreferencias } from './modulos/preferencias';
 import { montarModuloReportes } from './modulos/reportes';
@@ -276,6 +277,23 @@ O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é
     avancarSdDeExemplo: (avId, ate, usuarioId, textos) => sds.comandos.avancarSdDeExemplo(avId, ate, usuarioId, textos),
   });
 
+  // Chat um a um: os prints vão para a pasta Chat da AV citada (ou da raiz das AVs).
+  const mensagens = montarModuloMensagens({
+    db,
+    ipc,
+    relogio,
+    geradorDeId,
+    pessoas: {
+      usuarioAtual: () => usuarios.consultas.usuarioAtual(),
+      listarAtivos: () => usuarios.consultas.listarAtivos(),
+      contato: (id) => usuarios.consultas.contato(id),
+    },
+    avs: {
+      numeroDaAv: (avId) => avs.consultas.numeroDaAv(avId),
+      pastaDoChat: (avId) => avs.comandos.pastaDoChat(avId),
+    },
+  });
+
   const ia = montarModuloIa({
     db,
     ipc,
@@ -408,6 +426,12 @@ O seu código para criar um PIN novo no app Gestão de Novos Desenvolvimentos é
       const avisos = await email.rotinas.processarAvisos();
       const resumos = await email.rotinas.resumoDiario();
       if (avisos + resumos > 0) console.info(`[email] na fila: ${avisos} aviso(s), ${resumos} resumo(s) diário(s)`);
+      // Mensagens do chat sem ler há 30 min: um e-mail por pessoa, sem o texto.
+      if (await email.mensagensNaoLidas.ativo()) {
+        for (const lote of await mensagens.rotinas.reservarNaoLidasParaEmail()) {
+          await email.mensagensNaoLidas.executar(lote.destinatarioId, lote.remetentes);
+        }
+      }
       const enviados = await email.rotinas.despachar();
       if (enviados > 0) console.info(`[email] e-mails enviados: ${enviados}`);
     } catch (erro) {

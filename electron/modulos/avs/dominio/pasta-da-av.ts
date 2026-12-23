@@ -101,6 +101,11 @@ export function validarTamanhoDeDocumento(nome: string, bytes: number): void {
   }
 }
 
+// ── Prints das mensagens (chat) ───────────────────────────────────────────────────────────────────
+
+/** Subpasta com os prints enviados nas mensagens (na pasta da AV citada ou, sem AV, na pasta raiz das AVs). */
+export const SUBPASTA_CHAT = 'Chat';
+
 // ── Anexos do app salvos na pasta da AV ───────────────────────────────────────────────────────────
 
 /** Subpasta da pasta da AV que recebe a cópia dos anexos guardados no app. */

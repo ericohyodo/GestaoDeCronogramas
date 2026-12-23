@@ -37,8 +37,16 @@ const api: ApiDesktop = {
   },
   notificacoes: {
     obterCaixa: () => invocar(CANAIS.notificacoes.obterCaixa),
+    listar: (entrada) => invocar(CANAIS.notificacoes.listar, entrada),
     marcarLida: (id) => invocar(CANAIS.notificacoes.marcarLida, id),
     marcarTodasLidas: () => invocar(CANAIS.notificacoes.marcarTodasLidas),
+  },
+  mensagens: {
+    obterCaixa: () => invocar(CANAIS.mensagens.obterCaixa),
+    obterConversa: (entrada) => invocar(CANAIS.mensagens.obterConversa, entrada),
+    enviar: (entrada) => invocar(CANAIS.mensagens.enviar, entrada),
+    marcarLida: (entrada) => invocar(CANAIS.mensagens.marcarLida, entrada),
+    obterImagem: (id) => invocar(CANAIS.mensagens.obterImagem, id),
   },
   sessao: {
     obter: () => invocar(CANAIS.sessao.obter),

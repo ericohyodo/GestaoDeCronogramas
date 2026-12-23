@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EnfileirarEmail, ListarLogDeEmails, ObterEmailDoLog, SalvarConfiguracaoEmail } from '../../electron/modulos/email/aplicacao/casos-de-uso';
 import { emailDeAvisos, emailResumoDiario, type PendenciasDoUsuario } from '../../electron/modulos/email/aplicacao/modelos';
 import {
+  AvisarMensagensNaoLidas,
   type ContatosDosUsuarios,
   EnviarResumoDiario,
   ProcessarAvisosPorEmail,
@@ -92,6 +93,21 @@ describe('notificações por e-mail', () => {
     expect(await processar().executar()).toBe(0);
   });
 
+  it('mensagens não lidas do chat: um e-mail com quem escreveu e quantas, sem link nem texto', async () => {
+    const avisar = new AvisarMensagensNaoLidas(configuracao, contatos, enfileirar.av, relogio);
+    expect(await avisar.ativo()).toBe(true);
+    expect(await avisar.executar('u2', [{ remetenteId: 'u1', quantas: 1 }])).toBe(false); // sem e-mail
+    expect(await avisar.executar('u1', [{ remetenteId: 'u2', quantas: 2 }, { remetenteId: 'x', quantas: 1 }])).toBe(true);
+    const [email] = saida();
+    expect(email).toMatchObject({
+      tipo: 'mensagens',
+      para: 'leandro@ferkoda.com',
+      assunto: '[Mensagens] 3 mensagens não lidas de 2 pessoas',
+    });
+    expect(email?.html).toContain('Sem Email');
+    expect(email?.html).toContain('2 mensagens não lidas');
+  });
+
   it('estouro de capacidade vira e-mail na seção "Alertas", antes das atribuições', async () => {
     await registrar().executar({ tipo: 'av.designado', titulo: 'Você é responsável pelo PCP', mensagem: 'ACME' }, ['u1']);
     await registrar().executar(
@@ -173,12 +189,25 @@ describe('notificações por e-mail', () => {
     let logado = { id: 'u1', administrador: false };
     const usuarios = { usuarioAtual: () => logado };
     const listar = new ListarLogDeEmails(filas, usuarios);
-    expect((await listar.executar({ segmento: 'av' })).map((e) => e.assunto)).toEqual(['p/ u1']);
-    expect((await listar.executar({ segmento: 'projetos' })).map((e) => e.assunto)).toEqual(['projeto']);
-    const deU2 = (await filas.av.listar({ usuarioId: 'u2', limite: 10 }))[0]!;
+    expect((await listar.executar({ segmento: 'av' })).itens.map((e) => e.assunto)).toEqual(['p/ u1']);
+    expect((await listar.executar({ segmento: 'projetos' })).itens.map((e) => e.assunto)).toEqual(['projeto']);
+    const deU2 = (await filas.av.listar({ usuarioId: 'u2', limite: 10 })).itens[0]!;
     await expect(new ObterEmailDoLog(filas, usuarios).executar({ segmento: 'av', id: deU2.id })).rejects.toThrow(/não encontrado/);
     logado = { id: 'adm', administrador: true };
-    expect(await listar.executar({ segmento: 'av' })).toHaveLength(2);
+    expect((await listar.executar({ segmento: 'av' })).itens).toHaveLength(2);
+    // Filtros: destinatário (endereço completo), assunto, tipo, situação e período.
+    const filtrar = async (filtro: object) => (await listar.executar({ segmento: 'av', ...filtro })).itens.map((e) => e.assunto);
+    expect((await listar.executar({ segmento: 'av' })).destinatarios).toEqual(['a@x.com', 'b@x.com']);
+    expect(await filtrar({ para: 'b@x.com' })).toEqual(['p/ u2']);
+    expect(await filtrar({ para: 'x.com' })).toEqual([]);
+    expect(await filtrar({ texto: 'U1' })).toEqual(['p/ u1']);
+    expect(await filtrar({ tipo: 'resumo_diario' })).toEqual([]);
+    expect(await filtrar({ status: 'pendente' })).toHaveLength(2);
+    const p = (n: number) => String(n).padStart(2, '0');
+    const dia = `${relogio.instante.getFullYear()}-${p(relogio.instante.getMonth() + 1)}-${p(relogio.instante.getDate())}`;
+    expect(await filtrar({ de: dia, ate: dia })).toHaveLength(2);
+    expect(await filtrar({ ate: '2020-01-01' })).toEqual([]);
+    expect((await listar.executar({ segmento: 'av', limite: 1 })).total).toBe(2);
     expect((await new ObterEmailDoLog(filas, usuarios).executar({ segmento: 'av', id: deU2.id })).html).toBe('<p>2</p>');
   });
 

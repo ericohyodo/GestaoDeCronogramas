@@ -9,6 +9,7 @@ import type {
 } from '@contratos/reportes.contrato';
 import type { CasoDeUso } from '../../../nucleo/aplicacao/caso-de-uso';
 import { ErroNaoEncontrado } from '../../../nucleo/aplicacao/erros';
+import type { CodificadorBase64 } from '../../../nucleo/aplicacao/portas/codificador-base64';
 import type { GeradorDeId } from '../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Notificador } from '../../../nucleo/aplicacao/portas/notificador';
 import type { Relogio } from '../../../nucleo/aplicacao/portas/relogio';
@@ -28,7 +29,6 @@ import type { RepositorioReportes } from '../dominio/repositorio-reportes';
 import type {
   AcessoDosReportes,
   ArmazenamentoDeImagensReporte,
-  CodificadorBase64,
   UsuarioAtualReporte,
 } from './portas';
 

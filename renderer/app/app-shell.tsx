@@ -15,6 +15,8 @@ import { AvisoDeAtualizacao } from '@/modulos/atualizacao/componentes/AvisoDeAtu
 import { SeloDoModoApresentacao } from '@/modulos/apresentacao/componentes/ControlesDaApresentacao';
 import { TourDaApresentacao } from '@/modulos/apresentacao/componentes/TourDaApresentacao';
 import { useApresentacaoStore } from '@/modulos/apresentacao/store/use-apresentacao-store';
+import { IndicadorDeMensagens } from '@/modulos/mensagens/componentes/IndicadorDeMensagens';
+import { useMensagensStore } from '@/modulos/mensagens/store/use-mensagens-store';
 import { SinoDeNotificacoes } from '@/modulos/notificacoes/componentes/SinoDeNotificacoes';
 import { useNotificacoesStore } from '@/modulos/notificacoes/store/use-notificacoes-store';
 import { BotaoReportar } from '@/modulos/reportes/componentes/BotaoReportar';
@@ -80,12 +82,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => clearInterval(temporizador);
   }, [autenticado]);
 
-  // Ao sair da conta, a caixa do sino do usuário anterior é descartada.
+  // Ao sair da conta, as caixas do usuário anterior (sino e mensagens) são descartadas.
   const limparNotificacoes = useNotificacoesStore((estado) => estado.limpar);
   const naoLidas = useNotificacoesStore((estado) => estado.naoLidas);
+  const limparMensagens = useMensagensStore((estado) => estado.limpar);
+  const mensagensNaoLidas = useMensagensStore((estado) => estado.naoLidas);
   useEffect(() => {
-    if (!autenticado) limparNotificacoes();
-  }, [autenticado, limparNotificacoes]);
+    if (autenticado) return;
+    limparNotificacoes();
+    limparMensagens();
+  }, [autenticado, limparMensagens, limparNotificacoes]);
 
   const permissoes = sessao?.permissoes ?? [];
 
@@ -120,6 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           acoes={
             <>
               <SeloDoModoApresentacao />
+              {autenticado && <IndicadorDeMensagens />}
               {autenticado && <SinoDeNotificacoes />}
               {autenticado && <MenuDoUsuario />}
               <SeletorTema />
@@ -143,7 +150,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <BarraLateral
                   navegacao={navegacao}
                   permissoes={permissoes}
-                  contadores={{ notificacoes: naoLidas }}
+                  contadores={{ notificacoes: naoLidas, mensagens: mensagensNaoLidas }}
                   aoRetrair={() => setLateralRetraida(true)}
                   extras={<BotaoReportar />}
                 />

@@ -1,7 +1,8 @@
 'use client';
 
-import { Ban, Save, SkipForward } from 'lucide-react';
+import { Ban, MessagesSquare, Save, SkipForward } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type AlertaDTO,
@@ -12,6 +13,7 @@ import {
 } from '@contratos/avs.contrato';
 import { ErroDaApi, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
+import { DialogoConfirmacao } from '@/compartilhado/ui/DialogoConfirmacao';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
@@ -26,6 +28,7 @@ import { RecarregarAbaContexto, RegistroDaAbaContexto, type RegistroDaAba } from
 import { DeclinarModal } from './DeclinarModal';
 import { EquipePanel } from './EquipePanel';
 import { EtapaBadge } from './EtapaBadge';
+import { IdentificacaoDaAv } from './IdentificacaoDaAv';
 import { HistoricoPanel } from './HistoricoPanel';
 import { ModalAlertasAbertos } from './ModalAlertasAbertos';
 import { agruparAlertas } from '../verificacao/agrupar';
@@ -64,7 +67,9 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
   const [operando, setOperando] = useState<'salvar' | 'liberar' | 'trocar' | null>(null);
   const [erroAvanco, setErroAvanco] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const router = useRouter();
   const [declinando, setDeclinando] = useState(false);
+  const [confirmandoMensagem, setConfirmandoMensagem] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<AbaAv>(() =>
     abreNoResumo(av) ? 'resumo' : (av.etapaAtual.area ?? 'resumo'),
   );
@@ -227,6 +232,13 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
     else setAbaAtiva(aba);
   };
 
+  /** Abre o chat com esta AV citada; com alteração não salva na aba, confirma antes de sair. */
+  const irParaMensagens = () => router.push(`/mensagens/?av=${encodeURIComponent(av.id)}`);
+  const enviarMensagem = () => {
+    if (abaRegistrada.current?.sujo) setConfirmandoMensagem(true);
+    else irParaMensagens();
+  };
+
   const sairDaAba = async (gravar: boolean) => {
     if (!abaPendente) return;
     setOperando('trocar');
@@ -241,9 +253,9 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
     <div className="flex flex-col gap-5">
       <PainelVidro className="flex flex-col gap-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-texto-sutil">{portfolio ? 'AV de Item de Portfólio' : 'AV'}</p>
-            <h1 className="text-xl font-semibold tabular-nums">{av.numero}</h1>
+            <IdentificacaoDaAv av={av} />
             {av.grupo && (
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-titulo-secao">
                 <span className="font-medium">Grupo: {av.grupo.nome}</span>
@@ -284,6 +296,9 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
             </p>
             {/* Pasta no Windows com as entradas do Comercial (e-mails, desenhos, orçamentos). */}
             <PastaDaAv av={av} />
+            <Botao tamanho="sm" icone={MessagesSquare} onClick={enviarMensagem}>
+              Enviar mensagem
+            </Botao>
           </div>
         </div>
 
@@ -452,6 +467,15 @@ export function AvDetalhe({ av }: { av: AvDetalheDTO }) {
         </RodapeModal>
       </Modal>
 
+      <DialogoConfirmacao
+        aberto={confirmandoMensagem}
+        titulo="Sair sem salvar?"
+        mensagem="Esta aba tem alterações não salvas. Se abrir as mensagens agora, elas serão perdidas."
+        rotuloConfirmar="Sair sem salvar"
+        rotuloProcessando="Abrindo…"
+        aoConfirmar={async () => irParaMensagens()}
+        aoFechar={() => setConfirmandoMensagem(false)}
+      />
       <DeclinarModal avId={av.id} aberto={declinando} aoFechar={() => setDeclinando(false)} />
     </div>
   );

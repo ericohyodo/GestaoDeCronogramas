@@ -1,4 +1,5 @@
 import { ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
+import { detectarTipoDeImagem, type TipoDeImagem, validarImagem } from '../../../nucleo/dominio/imagem';
 import { exigirTexto, normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
 
 // =====================================================================================================
@@ -96,26 +97,7 @@ export function tipoDoAndamento(atual: StatusReporte, novo: StatusReporte, comen
 
 // --- Prints anexados -------------------------------------------------------------------------------
 
-export type TipoDeImagem = 'image/png' | 'image/jpeg' | 'image/bmp';
-
-const EXTENSAO_DO_TIPO: Record<TipoDeImagem, string> = {
-  'image/png': '.png',
-  'image/jpeg': '.jpg',
-  'image/bmp': '.bmp',
-};
-
-/**
- * Descobre o tipo da imagem pela assinatura binária (os primeiros bytes), sem confiar no nome do arquivo.
- * @param bytes conteúdo do arquivo
- * @returns o tipo MIME, ou `null` se não for PNG, JPEG nem BMP
- */
-export function detectarTipoDeImagem(bytes: Uint8Array): TipoDeImagem | null {
-  const comeca = (...assinatura: number[]) => assinatura.every((byte, indice) => bytes[indice] === byte);
-  if (comeca(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
-  if (comeca(0xff, 0xd8, 0xff)) return 'image/jpeg';
-  if (comeca(0x42, 0x4d) && bytes.length > 26) return 'image/bmp';
-  return null;
-}
+export { detectarTipoDeImagem, type TipoDeImagem };
 
 /**
  * Valida um print anexado (assinatura e tamanho) e devolve o tipo e o nome a gravar.
@@ -124,16 +106,5 @@ export function detectarTipoDeImagem(bytes: Uint8Array): TipoDeImagem | null {
  * @returns tipo MIME detectado e um nome seguro com a extensão correta
  * @throws ErroDeValidacao se não for imagem aceita ou passar do limite
  */
-export function validarImagemDoReporte(
-  nomeArquivo: string,
-  bytes: Uint8Array,
-): { tipoMime: TipoDeImagem; nomeSeguro: string } {
-  if (bytes.length === 0) throw new ErroDeValidacao(`"${nomeArquivo}" está vazio.`);
-  if (bytes.length > LIMITE_BYTES_IMAGEM_REPORTE) {
-    throw new ErroDeValidacao(`"${nomeArquivo}" tem mais de ${LIMITE_BYTES_IMAGEM_REPORTE / 1024 / 1024} MB.`);
-  }
-  const tipoMime = detectarTipoDeImagem(bytes);
-  if (!tipoMime) throw new ErroDeValidacao(`"${nomeArquivo}" não é uma imagem PNG, JPG ou BMP.`);
-  const base = nomeArquivo.replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} _-]/gu, '_').trim().slice(0, 80) || 'print';
-  return { tipoMime, nomeSeguro: `${base}${EXTENSAO_DO_TIPO[tipoMime]}` };
-}
+export const validarImagemDoReporte = (nomeArquivo: string, bytes: Uint8Array) =>
+  validarImagem(nomeArquivo, bytes, LIMITE_BYTES_IMAGEM_REPORTE);

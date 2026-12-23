@@ -6,6 +6,7 @@ import type { GeradorDeId } from '../../nucleo/aplicacao/portas/gerador-de-id';
 import type { Notificador } from '../../nucleo/aplicacao/portas/notificador';
 import type { Relogio } from '../../nucleo/aplicacao/portas/relogio';
 import type { BancoDeDados } from '../../nucleo/infraestrutura/banco/conexao-sqlite';
+import { codificadorBase64Node } from '../../nucleo/infraestrutura/codificador-base64-node';
 import type { RegistradorIpc } from '../../nucleo/infraestrutura/ipc/registrador-ipc';
 import {
   CriarReporte,
@@ -17,7 +18,7 @@ import {
 } from './aplicacao/casos-de-uso';
 import type { AcessoDosReportes } from './aplicacao/portas';
 import { registrarIpcReportes } from './apresentacao/controlador-ipc-reportes';
-import { ArmazenamentoDeImagensReporteFs, codificadorBase64Node } from './infraestrutura/imagens-fs';
+import { ArmazenamentoDeImagensReporteFs } from './infraestrutura/imagens-fs';
 import { RepositorioReportesSqlite } from './infraestrutura/repositorio-reportes-sqlite';
 
 export type { AcessoDosReportes } from './aplicacao/portas';

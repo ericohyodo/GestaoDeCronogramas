@@ -79,10 +79,36 @@ export interface EmailDoLogDTO {
   enviadoEm: string | null;
 }
 
+/** Tipos de e-mail do log (filtro). */
+export const TIPOS_EMAIL_DO_LOG = ['avisos', 'resumo_diario', 'mensagens'] as const;
+export type TipoEmailDoLogDTO = (typeof TIPOS_EMAIL_DO_LOG)[number];
+
+export const SITUACOES_EMAIL = ['pendente', 'enviando', 'enviado', 'erro'] as const satisfies readonly StatusEmailDTO[];
+
+/** Filtros do log: valem para todo o histórico guardado, não só para os 200 mais recentes. */
 export interface ListarLogDeEmailsEntrada {
   segmento: SegmentoEmailDTO;
+  /** Primeiro dia em que o e-mail foi gerado (AAAA-MM-DD, dia local). */
+  de?: string | null;
+  /** Último dia, incluído inteiro. */
+  ate?: string | null;
+  tipo?: TipoEmailDoLogDTO | null;
+  status?: StatusEmailDTO | null;
+  /** E-mail do destinatário (endereço completo). */
+  para?: string | null;
+  /** Trecho do assunto. */
+  texto?: string | null;
   /** Padrão 200, máximo 500. */
   limite?: number;
+}
+
+export interface LogDeEmailsDTO {
+  /** Mais recentes primeiro, até o limite pedido. */
+  itens: EmailDoLogDTO[];
+  /** Quantos atendem aos filtros (pode ser mais que `itens`). */
+  total: number;
+  /** Todos os destinatários do segmento, para o filtro (vazio para quem não é administrador). */
+  destinatarios: string[];
 }
 
 export interface ObterEmailDoLogEntrada {

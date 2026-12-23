@@ -37,7 +37,12 @@ export const TOPICOS: TopicoDoTutorial[] = [
       {
         titulo: 'Notificações',
         texto:
-          'O menu Notificações (no fim do menu lateral) mostra o que precisa de você: uma área da AV que chegou até você, uma SD aguardando aceite, uma tarefa atribuída ou atrasada. A bolinha vermelha conta as não lidas, e o sino no topo acende um ponto vermelho quando chega algo novo. Clique no aviso para ir direto à tela. Com o app aberto, o Windows também mostra o aviso.',
+          'O menu Notificações (no fim do menu lateral) mostra o que precisa de você: uma área da AV que chegou até você, uma SD aguardando aceite, uma tarefa atribuída ou atrasada. A bolinha vermelha conta as não lidas, e o sino no topo acende um ponto vermelho quando chega algo novo. Clique no aviso para ir direto à tela. Com o app aberto, o Windows também mostra o aviso. A lista é separada por data e tem filtros por período, situação, assunto e texto.',
+      },
+      {
+        titulo: 'Mensagens',
+        texto:
+          'O menu Mensagens é um chat com outra pessoa do sistema. Escolha a pessoa, escreva e tecle Enter; Shift + Enter quebra a linha e Ctrl + V cola um print. Dentro de uma AV, o botão Enviar mensagem já leva a AV citada, e quem recebe abre a AV com um clique. Quem não ler em 30 minutos recebe um e-mail avisando, sem o texto. No app, só os dois veem a conversa, mas o banco e a pasta Chat ficam na rede sem criptografia: não envie senhas nem dados pessoais.',
       },
       {
         titulo: 'Trocar de módulo',

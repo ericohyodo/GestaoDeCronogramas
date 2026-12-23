@@ -91,6 +91,7 @@ import {
   type DependenciasPastaDaAv,
   ListarArquivosDaPasta,
   ObterPastaConfig,
+  ObterPastaDoChat,
   SalvarPastaConfig,
   SelecionarPastaRaiz,
 } from './aplicacao/casos-de-uso/pasta-da-av';
@@ -198,10 +199,14 @@ export interface ModuloAvs {
   comandos: {
     /** Aceite da SD: a AV vai para "Projeto Criado" apontando para o projeto. */
     concluirComProjeto(entrada: ConcluirComProjetoEntrada): Promise<void>;
+    /** Pasta "Chat" dos prints das mensagens: na pasta da AV ou, sem AV, na raiz (cria a pasta da AV se faltar). */
+    pastaDoChat(avId: string | null): Promise<string>;
   };
   consultas: {
     /** Gerente de Engenharia ou Gestor de Programa (aceite da SD). */
     podeDarAceite(usuarioId: string): Promise<boolean>;
+    /** Número da AV; `null` se não existir. */
+    numeroDaAv(avId: string): Promise<string | null>;
     /** Usuários com papel de aceite da SD (Gerente de Engenharia / Gestor de Programa). */
     listarAprovadores(): Promise<string[]>;
     /** Papéis e competências do usuário no fluxo AV/SD, por extenso (para o chat com IA). */
@@ -665,8 +670,12 @@ export function montarModuloAvs(deps: DependenciasModuloAvs): ModuloAvs {
         return verificarPrazosDasAreas.executar();
       },
     },
-    comandos: { concluirComProjeto: (entrada) => concluirComProjeto.executar(entrada) },
+    comandos: {
+      concluirComProjeto: (entrada) => concluirComProjeto.executar(entrada),
+      pastaDoChat: (avId) => new ObterPastaDoChat(depsPasta).executar(avId),
+    },
     consultas: {
+      numeroDaAv: async (avId) => (await repositorio.obterPorId(avId))?.numero ?? null,
       podeDarAceite: async (usuarioId) => podeDarAceiteDaSd(await autorizacao.obterPerfilAv(usuarioId)),
       descreverPapeis: async (usuarioId) => {
         const perfil = await autorizacao.obterPerfilAv(usuarioId);

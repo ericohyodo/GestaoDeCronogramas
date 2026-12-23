@@ -7,11 +7,11 @@ import { type ClipboardEvent, useRef, useState } from 'react';
 import { LIMITES_REPORTE, type TipoReporteDTO } from '@contratos/reportes.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { formatarTamanho } from '@/compartilhado/formatacao';
+import { imagensColadas, lerPrint, type PrintSelecionado, TIPOS_DE_PRINT } from '@/compartilhado/prints';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { AreaTexto } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
-import { imagensColadas, lerPrint, type PrintSelecionado, TIPOS_DE_PRINT } from '../imagens-do-reporte';
 
 /**
  * Item do menu lateral "Reportar erro / sugestão": abre o formulário sem sair da tela atual (a rota vai

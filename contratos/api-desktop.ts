@@ -5,10 +5,23 @@ import type {
   EstadoDaAtualizacaoDTO,
   SolicitarFechamentoEntrada,
 } from './atualizacao.contrato';
-import type { CaixaDeNotificacoesDTO } from './notificacoes.contrato';
+import type {
+  CaixaDeMensagensDTO,
+  ConteudoDaImagemDTO,
+  ConversaDoChatDTO,
+  EnviarMensagemEntrada,
+  MarcarConversaLidaEntrada,
+  MensagemDTO,
+  ObterConversaEntrada,
+} from './mensagens.contrato';
+import type {
+  CaixaDeNotificacoesDTO,
+  ListarNotificacoesEntrada,
+  PaginaDeNotificacoesDTO,
+} from './notificacoes.contrato';
 import type { ModelosDeEmailDTO,
   ConteudoDoEmailDTO,
-  EmailDoLogDTO,
+  LogDeEmailsDTO,
   ListarLogDeEmailsEntrada,
   ObterEmailDoLogEntrada,
   EnviarEmailDeTesteEntrada,
@@ -201,14 +214,24 @@ export interface ApiDesktop {
     obterModelos(): Promise<Resultado<ModelosDeEmailDTO>>;
     salvarModelos(modelos: ModelosDeEmailDTO): Promise<Resultado<ModelosDeEmailDTO>>;
     /** Log de enviados do segmento (admin: todos; demais: só os próprios). */
-    listarLog(entrada: ListarLogDeEmailsEntrada): Promise<Resultado<EmailDoLogDTO[]>>;
+    listarLog(entrada: ListarLogDeEmailsEntrada): Promise<Resultado<LogDeEmailsDTO>>;
     obterDoLog(entrada: ObterEmailDoLogEntrada): Promise<Resultado<ConteudoDoEmailDTO>>;
   };
   /** Sino da barra superior: só as notificações do usuário logado. */
   notificacoes: {
     obterCaixa(): Promise<Resultado<CaixaDeNotificacoesDTO>>;
+    /** Página de notificações: histórico com filtros. */
+    listar(entrada: ListarNotificacoesEntrada): Promise<Resultado<PaginaDeNotificacoesDTO>>;
     marcarLida(id: string): Promise<Resultado<CaixaDeNotificacoesDTO>>;
     marcarTodasLidas(): Promise<Resultado<CaixaDeNotificacoesDTO>>;
+  };
+  /** Chat um a um: só as conversas do usuário logado. */
+  mensagens: {
+    obterCaixa(): Promise<Resultado<CaixaDeMensagensDTO>>;
+    obterConversa(entrada: ObterConversaEntrada): Promise<Resultado<ConversaDoChatDTO>>;
+    enviar(entrada: EnviarMensagemEntrada): Promise<Resultado<MensagemDTO>>;
+    marcarLida(entrada: MarcarConversaLidaEntrada): Promise<Resultado<null>>;
+    obterImagem(id: string): Promise<Resultado<ConteudoDaImagemDTO>>;
   };
   sessao: {
     obter(): Promise<Resultado<SessaoDTO>>;

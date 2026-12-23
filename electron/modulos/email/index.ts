@@ -18,6 +18,7 @@ import {
 } from './aplicacao/casos-de-uso';
 import { type MensagemDeEmail, SEGMENTOS_EMAIL, type SegmentoEmailDTO, type TransporteDeEmail } from './aplicacao/portas';
 import {
+  AvisarMensagensNaoLidas,
   type ContatosDosUsuarios,
   EnviarResumoDiario,
   type FonteDePendencias,
@@ -61,6 +62,8 @@ export interface ModuloEmail {
       destinatarios: string[],
     ): Promise<void>;
   };
+  /** Aviso das mensagens do chat não lidas (`ativo` diz se o envio automático está ligado). */
+  mensagensNaoLidas: Pick<AvisarMensagensNaoLidas, 'ativo' | 'executar'>;
   rotinas: {
     despachar(): Promise<number>;
     /** Junta os avisos de cada pessoa da janela de 30 min num e-mail. */
@@ -115,6 +118,7 @@ export function montarModuloEmail(deps: DependenciasModuloEmail): ModuloEmail {
     return total;
   };
   return {
+    mensagensNaoLidas: new AvisarMensagensNaoLidas(configuracao, deps.contatos, enfileirar.av, deps.relogio),
     comandos: {
       enfileirar,
       registrarEvento: (evento, destinatarios) => registrarEvento.executar(evento, destinatarios),

@@ -22,9 +22,3 @@ export interface ArmazenamentoDeImagensReporte {
   ler(reporteId: string, nomeArmazenado: string): Promise<Uint8Array>;
   excluir(reporteId: string, nomeArmazenado: string): Promise<void>;
 }
-
-/** Converte bytes ↔ base64 (o domínio e a aplicação não usam `Buffer`). */
-export interface CodificadorBase64 {
-  decodificar(base64: string): Uint8Array;
-  codificar(bytes: Uint8Array): string;
-}

@@ -59,6 +59,7 @@ export const clienteDesktop = {
   atualizacao: grupo('atualizacao'),
   email: grupo('email'),
   notificacoes: grupo('notificacoes'),
+  mensagens: grupo('mensagens'),
   sessao: grupo('sessao'),
   usuarios: grupo('usuarios'),
   responsaveis: grupo('responsaveis'),

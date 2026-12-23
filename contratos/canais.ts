@@ -23,8 +23,16 @@ export const CANAIS = {
   },
   notificacoes: {
     obterCaixa: 'notificacoes:obter-caixa',
+    listar: 'notificacoes:listar',
     marcarLida: 'notificacoes:marcar-lida',
     marcarTodasLidas: 'notificacoes:marcar-todas-lidas',
+  },
+  mensagens: {
+    obterCaixa: 'mensagens:obter-caixa',
+    obterConversa: 'mensagens:obter-conversa',
+    enviar: 'mensagens:enviar',
+    marcarLida: 'mensagens:marcar-lida',
+    obterImagem: 'mensagens:obter-imagem',
   },
   sessao: {
     obter: 'sessao:obter',

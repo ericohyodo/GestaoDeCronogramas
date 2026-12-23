@@ -1,7 +1,7 @@
 import { CANAIS } from '@contratos/canais';
-import { MODELOS_DE_TESTE, SEGMENTOS_EMAIL, SEGURANCAS_SMTP } from '@contratos/email.contrato';
+import { MODELOS_DE_TESTE, SEGMENTOS_EMAIL, SEGURANCAS_SMTP, SITUACOES_EMAIL, TIPOS_EMAIL_DO_LOG } from '@contratos/email.contrato';
 import { z } from 'zod';
-import { esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
+import { esquemaData, esquemaSemEntrada } from '../../../nucleo/infraestrutura/ipc/esquemas';
 import type { RegistradorIpc } from '../../../nucleo/infraestrutura/ipc/registrador-ipc';
 import type {
   EnviarEmailDeTeste,
@@ -55,7 +55,16 @@ export function registrarIpcEmail(ipc: RegistradorIpc, casos: CasosDeUsoEmail): 
   ipc.registrar(
     CANAIS.email.listarLog,
     'leitura',
-    z.object({ segmento: z.enum(SEGMENTOS_EMAIL), limite: z.number().int().min(1).max(500).optional() }),
+    z.object({
+      segmento: z.enum(SEGMENTOS_EMAIL),
+      de: esquemaData.nullish(),
+      ate: esquemaData.nullish(),
+      tipo: z.enum(TIPOS_EMAIL_DO_LOG).nullish(),
+      status: z.enum(SITUACOES_EMAIL).nullish(),
+      para: z.string().max(254).nullish(),
+      texto: z.string().max(100).nullish(),
+      limite: z.number().int().min(1).max(500).optional(),
+    }),
     (entrada) => casos.listarLog.executar(entrada),
   );
   ipc.registrar(

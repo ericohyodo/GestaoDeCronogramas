@@ -251,3 +251,28 @@ ${contador(andamento, 'em andamento', '#f3f5f8', '#d5dbe4', COR_PRIMARIA)}</tr><
   const assunto = `Suas pendências de ${hoje.toLocaleDateString('pt-BR')}${atrasadas ? ` — ${atrasadas} atrasada${atrasadas === 1 ? '' : 's'}` : ''}`;
   return { assunto, html, texto };
 }
+
+/**
+ * E-mail de mensagens não lidas do chat: só quem escreveu e quantas. O texto nunca vai no e-mail (a conversa é
+ * visível apenas para os dois participantes).
+ * @param nome primeiro nome de quem recebe
+ * @param remetentes quem escreveu e quantas mensagens estão sem ler
+ */
+export function emailDeMensagensNaoLidas(nome: string, remetentes: { nome: string; quantas: number }[], hoje: Date): EmailMontado {
+  const total = remetentes.reduce((soma, remetente) => soma + remetente.quantas, 0);
+  const contar = (n: number) => (n === 1 ? '1 mensagem não lida' : `${n} mensagens não lidas`);
+  const so = remetentes.length === 1 ? remetentes[0] : null;
+  const instrucao = 'Abra o app, menu Mensagens, para ler e responder.';
+  return {
+    assunto: so ? `${contar(total)} de ${so.nome}` : `${contar(total)} de ${remetentes.length} pessoas`,
+    html: moldura({
+      titulo: 'Mensagens não lidas',
+      data: dataPorExtenso(hoje),
+      cor: COR_PRIMARIA,
+      saudacao: `Olá, ${escapar(nome)}. ${instrucao}`,
+      corpo: remetentes.map((remetente) => cartao(remetente.nome, contar(remetente.quantas), COR_PRIMARIA)).join(''),
+      rodape: 'E-mail automático do app Gestão de Novos Desenvolvimentos. O conteúdo das mensagens só aparece no app.',
+    }),
+    texto: [`Olá, ${nome}. ${instrucao}`, '', ...remetentes.map((r) => `- ${r.nome}: ${contar(r.quantas)}`)].join('\n'),
+  };
+}

@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ErroDeDominio } from '../../../nucleo/dominio/erro-de-dominio';
 import { garantirPastaGravavel, resolverPastaDoBanco } from '../../../nucleo/infraestrutura/banco/caminho-do-banco';
-import type { ArmazenamentoDeImagensReporte, CodificadorBase64 } from '../aplicacao/portas';
+import type { ArmazenamentoDeImagensReporte } from '../aplicacao/portas';
 
 // =====================================================================================================
 // Prints dos reportes no sistema de arquivos (ao lado do banco, na pasta de rede)
@@ -44,9 +44,3 @@ export class ArmazenamentoDeImagensReporteFs implements ArmazenamentoDeImagensRe
     await rm(caminhoSeguro(reporteId, nomeArmazenado), { force: true });
   }
 }
-
-/** Base64 com o `Buffer` do Node (fica na infraestrutura; a aplicação só conhece a porta). */
-export const codificadorBase64Node: CodificadorBase64 = {
-  decodificar: (base64) => new Uint8Array(Buffer.from(base64, 'base64')),
-  codificar: (bytes) => Buffer.from(bytes).toString('base64'),
-};

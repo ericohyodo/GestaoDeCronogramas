@@ -15,6 +15,7 @@ import {
   nomeDaPastaDaAv,
   nomeSeguroDeArquivo,
   SUBPASTA_ANEXOS,
+  SUBPASTA_CHAT,
   SUBPASTAS_DE_ANEXOS_POR_AREA,
   type RepositorioConfigPastaDasAvs,
   SUBPASTA_DOCUMENTOS_DO_CLIENTE,
@@ -215,6 +216,46 @@ export class AnexarDocumentosDoCliente {
       for (const arquivo of validados) await this.deps.pastas.gravarArquivo(pasta, arquivo.nome, { copiarDe: arquivo.origem });
     }
     return new ListarDocumentosDoCliente(this.deps).executar(av.id);
+  }
+}
+
+// ── Prints das mensagens ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * Onde gravar os prints de uma mensagem: `<pasta da AV>\\Chat` (cria a pasta da AV se faltar) ou, sem AV
+ * citada, `<pasta raiz das AVs>\\Chat`. Qualquer usuário logado pode enviar mensagem, por isso não exige edição.
+ */
+export class ObterPastaDoChat {
+  constructor(private readonly deps: Pick<DependenciasPastaDaAv, 'avs' | 'config' | 'pastas'>) {}
+
+  /**
+   * @param avId AV citada na mensagem, ou `null`
+   * @returns caminho da pasta Chat (quem grava cria a subpasta)
+   * @throws ErroDeDominio sem pasta das AVs configurada ou acessível
+   */
+  async executar(avId: string | null): Promise<string> {
+    let base: string | null;
+    if (avId) {
+      const av = await this.deps.avs.obterPorId(avId);
+      if (!av) throw new ErroNaoEncontrado('AV');
+      // Pasta registrada mas fora de alcance (rede caída, renomeada): recusa, em vez de criar outra e trocar a da AV.
+      if (av.pasta && !(await this.deps.pastas.existe(av.pasta))) {
+        throw new ErroDeDominio('PASTA_AV_INDISPONIVEL', `A pasta da AV ${av.numero} não está acessível agora. Tente de novo ou envie só o texto.`);
+      }
+      base = av.pasta ?? (await criarPastaDaAv(this.deps, av));
+    } else {
+      base = (await this.deps.config.obter()).pastaRaiz;
+      if (base && !(await this.deps.pastas.existe(base))) {
+        throw new ErroDeDominio('PASTA_RAIZ_INDISPONIVEL', 'A pasta das AVs não está acessível agora. Tente de novo ou envie só o texto.');
+      }
+    }
+    if (!base) {
+      throw new ErroDeDominio(
+        'PASTA_NAO_CONFIGURADA',
+        'Para enviar prints, o administrador precisa definir a pasta das AVs em Configurações.',
+      );
+    }
+    return `${base}\\${SUBPASTA_CHAT}`;
   }
 }
 
