@@ -1,13 +1,12 @@
 import { ErroDeDominio, ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
 
 const FORMATO_LOGIN = /^[a-z0-9._-]{3,32}$/;
-const TAMANHO_MINIMO_SENHA = 8;
-const TAMANHO_MAXIMO_SENHA = 128;
+const FORMATO_PIN = /^\d{4}$/;
 
 export class ErroCredenciaisInvalidas extends ErroDeDominio {
   constructor() {
     // Mensagem propositalmente genérica: não revela se o login existe.
-    super('CREDENCIAIS_INVALIDAS', 'Usuário ou senha incorretos.');
+    super('CREDENCIAIS_INVALIDAS', 'Usuário ou PIN incorretos.');
     this.name = 'ErroCredenciaisInvalidas';
   }
 }
@@ -30,13 +29,11 @@ export function normalizarLogin(valor: string): string {
   return login;
 }
 
-/** Valida a senha em texto puro antes de gerar o hash; o domínio nunca guarda a senha. */
-export function validarSenha(senha: string): string {
-  if (senha.length < TAMANHO_MINIMO_SENHA) {
-    throw new ErroDeValidacao(`A senha deve ter pelo menos ${TAMANHO_MINIMO_SENHA} caracteres.`);
-  }
-  if (senha.length > TAMANHO_MAXIMO_SENHA) {
-    throw new ErroDeValidacao(`A senha deve ter no máximo ${TAMANHO_MAXIMO_SENHA} caracteres.`);
-  }
-  return senha;
+/**
+ * Valida o PIN (exatamente 4 dígitos) em texto puro antes de gerar o hash; o domínio nunca guarda o PIN.
+ * O login em si aceita qualquer texto, para quem ainda tem uma senha antiga entrar e trocá-la por um PIN.
+ */
+export function validarPin(pin: string): string {
+  if (!FORMATO_PIN.test(pin)) throw new ErroDeValidacao('O PIN deve ter exatamente 4 dígitos numéricos.');
+  return pin;
 }

@@ -26,6 +26,23 @@ export function diaLocal(instante: Date): string {
 }
 
 /**
+ * Converte um período de dias locais (inclusivos) nos instantes que o delimitam, para filtrar datas gravadas em UTC.
+ * @param de primeiro dia (AAAA-MM-DD); vazio = sem início
+ * @param ate último dia, incluído inteiro (AAAA-MM-DD); vazio = sem fim
+ * @returns `desde` (inclusivo) e `antesDe` (exclusivo)
+ */
+export function limitesDoPeriodo(
+  de: string | null | undefined,
+  ate: string | null | undefined,
+): { desde: Date | null; antesDe: Date | null } {
+  const meiaNoite = (dataIso: string, somar = 0) => {
+    const [ano, mes, dia] = dataIso.split('-').map(Number) as [number, number, number];
+    return new Date(ano, mes - 1, dia + somar);
+  };
+  return { desde: de ? meiaNoite(de) : null, antesDe: ate ? meiaNoite(ate, 1) : null };
+}
+
+/**
  * Soma dias corridos a uma data.
  * @param dataIso data inicial (AAAA-MM-DD)
  * @param dias quantidade de dias (pode ser negativa)

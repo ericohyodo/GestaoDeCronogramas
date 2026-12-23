@@ -19,11 +19,15 @@ export const ETAPAS_AV: readonly DefinicaoEtapaAv[] = [
   { numero: 3, chave: 'eng_processo', nome: 'Engenharia de Processo', area: 'processo', terminal: false },
   { numero: 4, chave: 'pcp', nome: 'PCP — Capacidade', area: 'pcp', terminal: false },
   { numero: 5, chave: 'mapa_custo', nome: 'Mapa de Custo', area: 'custo', terminal: false },
-  { numero: 6, chave: 'proposta_enviada', nome: 'Proposta Enviada', area: 'comercial', terminal: false },
+  { numero: 6, chave: 'proposta_enviada', nome: 'Finalização Comercial', area: 'comercial', terminal: false },
   { numero: 7, chave: 'sd_aberta', nome: 'SD Aberta', area: 'comercial', terminal: false },
   { numero: 8, chave: 'projeto_criado', nome: 'Projeto Criado', area: null, terminal: true },
   { numero: 9, chave: 'declinada_cliente', nome: 'Declinada pelo Cliente', area: null, terminal: true },
   { numero: 10, chave: 'declinada_empresa', nome: 'Declinada Internamente', area: null, terminal: true },
+  // Só a AV de Item de Portfólio: termina na proposta, sem SD (migração 0050).
+  { numero: 11, chave: 'portfolio_concluida', nome: 'Concluída (portfólio)', area: null, terminal: true },
+  // Excluída com justificativa (migração 0076): não apaga dados; o administrador pode restaurar.
+  { numero: 12, chave: 'excluida', nome: 'Excluída', area: null, terminal: true },
 ];
 
 export const ETAPA_INICIAL = 1;

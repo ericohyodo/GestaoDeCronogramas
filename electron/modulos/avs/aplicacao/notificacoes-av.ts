@@ -1,14 +1,15 @@
-import type { Area } from '../dominio/area';
+import type { AreaEquipe } from '../dominio/area';
 import type { Av } from '../dominio/av';
 
 // Textos e destinatários das notificações do módulo de AVs (sino da barra superior).
 
-export const ROTULO_DA_AREA: Record<Area, string> = {
+export const ROTULO_DA_AREA: Record<AreaEquipe, string> = {
   comercial: 'Comercial',
   produto: 'Eng. Produto',
   processo: 'Eng. Processo',
   pcp: 'PCP',
   custo: 'Mapa de Custo',
+  embalagem: 'Embalagem',
 };
 
 /** Rota do detalhe da AV, aberta ao clicar na notificação. */
@@ -28,11 +29,11 @@ export const equipeDaAv = (av: Pick<Av, 'membros'>): string[] => [
  * @returns usuário → áreas que passou a assumir
  */
 export function novasDesignacoes(
-  antes: Partial<Record<Area, string>>,
-  depois: Partial<Record<Area, string>>,
-): Map<string, Area[]> {
-  const resultado = new Map<string, Area[]>();
-  for (const [area, usuarioId] of Object.entries(depois) as [Area, string | undefined][]) {
+  antes: Partial<Record<AreaEquipe, string>>,
+  depois: Partial<Record<AreaEquipe, string>>,
+): Map<string, AreaEquipe[]> {
+  const resultado = new Map<string, AreaEquipe[]>();
+  for (const [area, usuarioId] of Object.entries(depois) as [AreaEquipe, string | undefined][]) {
     if (!usuarioId || antes[area] === usuarioId) continue;
     resultado.set(usuarioId, [...(resultado.get(usuarioId) ?? []), area]);
   }

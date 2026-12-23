@@ -5,6 +5,7 @@ import {
   custoAutomatico,
   custoEhManual,
   novaLinhaProcesso,
+  pecasHoraOeeDaLinha,
 } from '../../../renderer/modulos/avs/linha-de-processo';
 
 describe('custo total da mão de obra por processo', () => {
@@ -69,5 +70,14 @@ describe('botão Calcular da mão de obra por processo', () => {
     expect(calculada.custoTotal).toBe('0.205');
     expect(calculada.custoManual).toBe(false);
     expect(calcularLinhaProcesso({ ...linha, pecasHora: '' }).custoTotal).toBe('');
+  });
+});
+
+describe('pç/h com OEE no Mapa de Custo', () => {
+  it('é pç/h × eficiência da Eng. Processo, arredondado; sem um dos dois fica vazio', () => {
+    const linha = { ...novaLinhaProcesso('a'), pecasHora: '600', eficiencia: '82' };
+    expect(pecasHoraOeeDaLinha(linha)).toBe(492);
+    expect(pecasHoraOeeDaLinha({ ...linha, eficiencia: '' })).toBeNull();
+    expect(pecasHoraOeeDaLinha({ ...linha, pecasHora: '' })).toBeNull();
   });
 });

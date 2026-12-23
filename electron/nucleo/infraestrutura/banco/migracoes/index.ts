@@ -44,6 +44,41 @@ import { migracao0042 } from './0042-historico-antes-do-multiusuario';
 import { migracao0043 } from './0043-ia-propostas';
 import { migracao0044 } from './0044-sd-lead-time';
 import { migracao0045 } from './0045-prazos-das-areas';
+import { migracao0046 } from './0046-estrutura-pecas-por-embalagem';
+import { migracao0047 } from './0047-pcp-sem-alteracoes';
+import { migracao0048 } from './0048-reportes';
+import { migracao0049 } from './0049-pcp-carga-em-pecas';
+import { migracao0050 } from './0050-av-portfolio';
+import { migracao0051 } from './0051-templates-de-operacoes';
+import { migracao0052 } from './0052-perfil-dos-usuarios';
+import { migracao0053 } from './0053-pasta-das-avs';
+import { migracao0054 } from './0054-eng-processo-por-blocos';
+import { migracao0055 } from './0055-produto-itens-similares';
+import { migracao0056 } from './0056-familia-base-de-queimador';
+import { migracao0057 } from './0057-croqui-por-operacao';
+import { migracao0058 } from './0058-estrutura-qtd-embalagens';
+import { migracao0059 } from './0059-email';
+import { migracao0060 } from './0060-codigos-de-redefinicao';
+import { migracao0061 } from './0061-equipe-padrao-e-embalagem';
+import { migracao0062 } from './0062-proposta-design-ferkoda';
+import { migracao0063 } from './0063-email-notificacoes';
+import { migracao0064 } from './0064-custo-processo-eficiencia';
+import { migracao0065 } from './0065-email-por-segmento';
+import { migracao0066 } from './0066-pcp-eficiencia-layout-alertas';
+import { migracao0067 } from './0067-eficiencia-padrao';
+import { migracao0068 } from './0068-aceite-desenho-cliente';
+import { migracao0069 } from './0069-av-material-processo-principal';
+import { migracao0070 } from './0070-av-verificacoes';
+import { migracao0071 } from './0071-av-alertas-justificados-registro';
+import { migracao0072 } from './0072-ia-uso';
+import { migracao0073 } from './0073-operacao-origem-pecas-hora';
+import { migracao0074 } from './0074-operacao-indireta-e-oee-vigente';
+import { migracao0075 } from './0075-etapa-finalizacao-comercial';
+import { migracao0076 } from './0076-exclusao-de-av-e-cenarios-de-markup';
+import { migracao0077 } from './0077-mensagens';
+import { migracao0078 } from './0078-avs-tipos-de-composicao';
+import { migracao0079 } from './0079-avs-desenhos-por-codigo';
+import { migracao0080 } from './0080-avs-alteracoes-de-outros';
 
 export const MIGRACOES: readonly Migracao[] = [
   migracao0001,
@@ -91,4 +126,39 @@ export const MIGRACOES: readonly Migracao[] = [
   migracao0043,
   migracao0044,
   migracao0045,
+  migracao0046,
+  migracao0047,
+  migracao0048,
+  migracao0049,
+  migracao0050,
+  migracao0051,
+  migracao0052,
+  migracao0053,
+  migracao0054,
+  migracao0055,
+  migracao0056,
+  migracao0057,
+  migracao0058,
+  migracao0059,
+  migracao0060,
+  migracao0061,
+  migracao0062,
+  migracao0063,
+  migracao0064,
+  migracao0065,
+  migracao0066,
+  migracao0067,
+  migracao0068,
+  migracao0069,
+  migracao0070,
+  migracao0071,
+  migracao0072,
+  migracao0073,
+  migracao0074,
+  migracao0075,
+  migracao0076,
+  migracao0077,
+  migracao0078,
+  migracao0079,
+  migracao0080,
 ];

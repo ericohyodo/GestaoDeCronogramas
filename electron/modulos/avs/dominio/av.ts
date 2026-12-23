@@ -1,6 +1,14 @@
 import { ErroDeValidacao } from '../../../nucleo/dominio/erro-de-dominio';
 import { exigirTexto, normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
-import { AREAS_AV, type Area } from './area';
+import { AREAS_EQUIPE, type AreaEquipe } from './area';
+import {
+  codigosDosItens,
+  montarItensDaAv,
+  volumeDosItens,
+  type ComposicaoAv,
+  type DadosDoItemDaAv,
+  type ItemDaAv,
+} from './composicao-av';
 import { ETAPA_INICIAL } from './etapa-av';
 
 const TAMANHO_MAXIMO_DESCRICAO = 200;
@@ -31,13 +39,24 @@ export interface CamposComerciaisAv {
   infoComplementarComercial: string | null;
 }
 
+/** AV completa (desenvolvimento novo) ou de Item de Portfólio (versão light para itens já desenvolvidos). */
+export type TipoAv = 'completa' | 'portfolio';
+
 export interface PropsAv extends CamposComerciaisAv {
   id: string;
+  tipo: TipoAv;
+  composicao: ComposicaoAv;
+  /** Produtos da AV de múltiplos itens; vazio nas demais. */
+  itens: ItemDaAv[];
+  /** Item de portfólio escolhido na abertura (só na AV de portfólio). */
+  itemPortfolioId: string | null;
+  /** Pasta da AV no Windows (entradas do Comercial); `null` enquanto não foi criada. */
+  pasta: string | null;
   numero: string;
   sequencial: number;
   ano: number;
   etapaAtual: number;
-  membros: Partial<Record<Area, string>>;
+  membros: Partial<Record<AreaEquipe, string>>;
   propostaEnviada: boolean;
   dataProposta: Date | null;
   cronogramaId: string | null;
@@ -53,7 +72,9 @@ export interface PropsAv extends CamposComerciaisAv {
 }
 
 /** Campos que mudam de produto para produto: não são herdados do grupo e ficam em alerta até serem preenchidos. */
-export const CAMPOS_DO_PRODUTO = ['descricao', 'codigo', 'volumeAnual', 'linha', 'programa'] as const;
+/** Campos próprios de cada produto (não herdados do grupo). O Programa saiu da tela na 0.18.0: não é herdado
+ * (`marcarHerdadoDoGrupo` o esvazia), mas também não fica pendente. */
+export const CAMPOS_DO_PRODUTO = ['descricao', 'codigo', 'volumeAnual', 'linha'] as const;
 
 export interface DadosNovaAv {
   id: string;
@@ -66,23 +87,52 @@ export interface DadosNovaAv {
   complexidade?: string | null;
   solicitante?: string | null;
   prazoCliente?: string | null;
-  membros?: Partial<Record<Area, string | null>>;
+  membros?: Partial<Record<AreaEquipe, string | null>>;
   criadoPor: string | null;
   agora: Date;
+  /** Padrão: completa. */
+  tipo?: TipoAv;
+  /** Padrão: item único. A AV de portfólio é sempre item único. */
+  composicao?: ComposicaoAv;
+  /** Só em múltiplos itens: código e volume da AV passam a vir daqui. */
+  itens?: ItemDaAv[];
+  volumeAnual?: number | null;
+  itemPortfolioId?: string | null;
+  /** Dados herdados do item de portfólio. */
+  programa?: string | null;
+  linha?: string | null;
+  familia?: string | null;
 }
 
 export class Av {
-  private constructor(private props: PropsAv) {}
+  private constructor(
+    private props: PropsAv,
+    private mudouItens = false,
+  ) {}
 
   static criar(dados: DadosNovaAv): Av {
+    const tipo = dados.tipo ?? 'completa';
+    if (tipo === 'portfolio' && !dados.itemPortfolioId) {
+      throw new ErroDeValidacao('Escolha o item de portfólio da AV.');
+    }
+    const composicao = tipo === 'portfolio' ? 'unico' : (dados.composicao ?? 'unico');
+    const itens = composicao === 'multiplo' ? (dados.itens ?? []) : [];
+    if (composicao === 'multiplo' && itens.length === 0) {
+      throw new ErroDeValidacao('Informe os itens da AV.');
+    }
     return new Av({
       id: dados.id,
+      tipo,
+      composicao,
+      itens,
+      itemPortfolioId: tipo === 'portfolio' ? (dados.itemPortfolioId ?? null) : null,
+      pasta: null,
       numero: dados.numero,
       sequencial: dados.sequencial,
       ano: dados.ano,
       descricao: exigirTexto(dados.descricao, 'A descrição', TAMANHO_MAXIMO_DESCRICAO),
       cliente: normalizarTextoOpcional(dados.cliente),
-      codigo: normalizarTextoOpcional(dados.codigo),
+      codigo: composicao === 'multiplo' ? codigosDosItens(itens) : normalizarTextoOpcional(dados.codigo),
       complexidade: normalizarTextoOpcional(dados.complexidade),
       solicitante: normalizarTextoOpcional(dados.solicitante),
       prazoCliente: normalizarTextoOpcional(dados.prazoCliente),
@@ -92,13 +142,13 @@ export class Av {
       foneComercial: null,
       contatoTecnico: null,
       dataFechamento: null,
-      programa: null,
-      volumeAnual: null,
+      programa: normalizarTextoOpcional(dados.programa),
+      volumeAnual: composicao === 'multiplo' ? volumeDosItens(itens) : validarVolume(dados.volumeAnual),
       anoSopEop: null,
       respAbertura: null,
-      linha: null,
+      linha: normalizarTextoOpcional(dados.linha),
       origemProjeto: null,
-      familia: null,
+      familia: normalizarTextoOpcional(dados.familia),
       localEntrega: null,
       conceitoLogistico: null,
       respEmbalagem: null,
@@ -114,11 +164,11 @@ export class Av {
       grupoNome: null,
       camposPendentes: null,
       historico: false,
-    });
+    }, itens.length > 0);
   }
 
   static reconstituir(props: PropsAv): Av {
-    return new Av({ ...props, membros: { ...props.membros } });
+    return new Av({ ...props, membros: { ...props.membros }, itens: props.itens.map((item) => ({ ...item })) });
   }
 
   get id(): string {
@@ -126,6 +176,34 @@ export class Av {
   }
   get numero(): string {
     return this.props.numero;
+  }
+  get tipo(): TipoAv {
+    return this.props.tipo;
+  }
+  get composicao(): ComposicaoAv {
+    return this.props.composicao;
+  }
+  /** Produtos da AV de múltiplos itens; vazio nas demais. */
+  get itens(): ItemDaAv[] {
+    return this.props.itens.map((item) => ({ ...item }));
+  }
+  /** Os itens foram definidos nesta instância: só então o repositório os regrava (e apaga os que saíram). */
+  get itensAlterados(): boolean {
+    return this.mudouItens;
+  }
+  get itemPortfolioId(): string | null {
+    return this.props.itemPortfolioId;
+  }
+  get ehPortfolio(): boolean {
+    return this.props.tipo === 'portfolio';
+  }
+  get pasta(): string | null {
+    return this.props.pasta;
+  }
+
+  /** Grava o caminho da pasta criada no Windows para esta AV. */
+  definirPasta(caminho: string): void {
+    this.props.pasta = caminho;
   }
   get sequencial(): number {
     return this.props.sequencial;
@@ -205,7 +283,7 @@ export class Av {
   get etapaAtual(): number {
     return this.props.etapaAtual;
   }
-  get membros(): Partial<Record<Area, string>> {
+  get membros(): Partial<Record<AreaEquipe, string>> {
     return { ...this.props.membros };
   }
   get propostaEnviada(): boolean {
@@ -241,11 +319,42 @@ export class Av {
    * (a descrição fica, pois é obrigatória) e passam a constar como pendentes até serem preenchidos.
    */
   marcarHerdadoDoGrupo(): void {
-    this.props.codigo = null;
-    this.props.volumeAnual = null;
     this.props.linha = null;
     this.props.programa = null;
+    if (this.props.composicao === 'multiplo') {
+      // Código e volume vêm dos itens da própria AV: não são herdados nem ficam pendentes.
+      this.props.camposPendentes = ['descricao', 'linha'];
+      return;
+    }
+    this.props.codigo = null;
+    this.props.volumeAnual = null;
     this.props.camposPendentes = [...CAMPOS_DO_PRODUTO];
+  }
+
+  /**
+   * Grava os produtos de uma AV de múltiplos itens. Numa AV de item único, é o "Separar em itens": ela passa a
+   * ser de múltiplos itens. Código e volume da AV passam a ser os dos itens.
+   * @param dados linhas da tela, na ordem
+   * @param gerarId gera o id dos itens novos
+   * @returns `true` se a AV mudou de tipo ou perdeu itens (a estrutura e o custo gravados mudam junto)
+   * @throws ErroDeValidacao em AV de conjunto ou de portfólio, ou com itens inválidos
+   */
+  definirItens(dados: readonly DadosDoItemDaAv[], gerarId: () => string): boolean {
+    if (this.props.composicao === 'conjunto' || this.ehPortfolio) {
+      throw new ErroDeValidacao('Só uma AV de item único pode ser separada em itens.');
+    }
+    const anteriores = this.props.itens;
+    const itens = montarItensDaAv(dados, anteriores, gerarId);
+    const mantidos = new Set(itens.map((item) => item.id));
+    const mudou = this.props.composicao !== 'multiplo' || anteriores.some((item) => !mantidos.has(item.id));
+    this.props.composicao = 'multiplo';
+    this.props.itens = itens;
+    this.mudouItens = true;
+    this.props.codigo = codigosDosItens(itens);
+    this.props.volumeAnual = volumeDosItens(itens);
+    this.props.camposPendentes =
+      this.props.camposPendentes?.filter((campo) => campo !== 'codigo' && campo !== 'volumeAnual') ?? null;
+    return mudou;
   }
 
   /** Um campo pendente deixa de ser pendente quando recebe um valor diferente do atual. */
@@ -273,7 +382,9 @@ export class Av {
       this.props.descricao = exigirTexto(campos.descricao, 'A descrição', TAMANHO_MAXIMO_DESCRICAO);
     }
     if (campos.cliente !== undefined) this.props.cliente = normalizarTextoOpcional(campos.cliente);
-    if (campos.codigo !== undefined) this.props.codigo = normalizarTextoOpcional(campos.codigo);
+    // Em múltiplos itens, código e volume vêm dos itens (ver definirItens).
+    const doProduto = this.props.composicao !== 'multiplo';
+    if (doProduto && campos.codigo !== undefined) this.props.codigo = normalizarTextoOpcional(campos.codigo);
     if (campos.complexidade !== undefined) {
       this.props.complexidade = normalizarTextoOpcional(campos.complexidade);
     }
@@ -300,7 +411,7 @@ export class Av {
     }
     if (campos.dataFechamento !== undefined) this.props.dataFechamento = campos.dataFechamento;
     if (campos.programa !== undefined) this.props.programa = normalizarTextoOpcional(campos.programa);
-    if (campos.volumeAnual !== undefined) this.props.volumeAnual = campos.volumeAnual;
+    if (doProduto && campos.volumeAnual !== undefined) this.props.volumeAnual = campos.volumeAnual;
     if (campos.anoSopEop !== undefined) {
       this.props.anoSopEop = normalizarTextoOpcional(campos.anoSopEop);
     }
@@ -326,8 +437,8 @@ export class Av {
     }
   }
 
-  atualizarEquipe(membros: Partial<Record<Area, string | null>>): void {
-    for (const area of AREAS_AV) {
+  atualizarEquipe(membros: Partial<Record<AreaEquipe, string | null>>): void {
+    for (const area of AREAS_EQUIPE) {
       if (membros[area] === undefined) continue;
       const valor = membros[area];
       if (valor) this.props.membros[area] = valor;
@@ -345,22 +456,33 @@ export class Av {
     this.props.cronogramaId = cronogramaId;
   }
 
-  marcarPropostaEnviada(agora: Date): void {
-    this.props.propostaEnviada = true;
-    this.props.dataProposta = agora;
+  /**
+   * Registra (ou desfaz) o envio da proposta ao cliente, informado pelo Comercial na Finalização Comercial.
+   * @param data dia do envio (instante ao meio-dia local) ou `null` para desfazer
+   */
+  informarEnvioDaProposta(data: Date | null): void {
+    this.props.propostaEnviada = data !== null;
+    this.props.dataProposta = data;
   }
 }
 
 function normalizarMembros(
-  membros?: Partial<Record<Area, string | null>>,
-): Partial<Record<Area, string>> {
-  const resultado: Partial<Record<Area, string>> = {};
+  membros?: Partial<Record<AreaEquipe, string | null>>,
+): Partial<Record<AreaEquipe, string>> {
+  const resultado: Partial<Record<AreaEquipe, string>> = {};
   if (!membros) return resultado;
-  for (const area of AREAS_AV) {
+  for (const area of AREAS_EQUIPE) {
     const valor = membros[area];
     if (valor) resultado[area] = valor;
   }
   return resultado;
+}
+
+/** Volume informado na abertura: maior que zero, ou vazio (o Comercial preenche depois). */
+function validarVolume(volume: number | null | undefined): number | null {
+  if (volume === null || volume === undefined) return null;
+  if (!Number.isFinite(volume) || volume <= 0) throw new ErroDeValidacao('O volume anual deve ser maior que zero.');
+  return volume;
 }
 
 function validarEmailOpcional(email: string | null | undefined): string | null {

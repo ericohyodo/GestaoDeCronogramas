@@ -1,12 +1,15 @@
 'use client';
 
 import { Calculator, Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { ItemCatalogoMaterialDTO } from '@contratos/avs.contrato';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
+import type { GrupoDeCusto } from '../custo-por-composicao';
+import { LinhasPorGrupo } from './LinhasPorGrupo';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
 import type { LinhaMaterialEditavel } from '../linha-de-material';
 
@@ -27,7 +30,12 @@ export function TabelaDeMateriais({
   aoLimpar,
   aoCalcular,
   acoes,
+  aoSairDoCustoUnitario,
+  grupos = [],
+  semTotal = false,
 }: {
+  /** Chamado ao sair do campo "Custo unit." quando o valor mudou (ex.: oferecer o custo às linhas iguais). */
+  aoSairDoCustoUnitario?: (chave: string) => void;
   aoLimpar: () => void;
   /** Recalcula o custo total de todos os itens (quantidade bruta × custo unitário). */
   aoCalcular: () => void;
@@ -40,10 +48,16 @@ export function TabelaDeMateriais({
   catalogo: ItemCatalogoMaterialDTO[];
   linhas: LinhaMaterialEditavel[];
   aoMudar: (chave: string, campo: keyof LinhaMaterialEditavel, valor: string) => void;
-  aoAdicionar: () => void;
+  aoAdicionar: (grupo?: string) => void;
+  /** Itens ou peças do conjunto em que as linhas são separadas; vazio na AV de item único. */
+  grupos?: readonly GrupoDeCusto[];
+  /** Sem o total da seção (em múltiplos itens, somar produtos diferentes não faz sentido). */
+  semTotal?: boolean;
   aoRemover: (chave: string) => void;
 }) {
   const total = linhas.reduce((soma, linha) => soma + (Number(linha.custoTotal) || 0), 0);
+  // Custo unitário ao entrar no campo: ao sair, só avisa se mudou.
+  const custoAoEntrar = useRef<string | null>(null);
 
   return (
     <div className="flex flex-col gap-2">
@@ -63,11 +77,11 @@ export function TabelaDeMateriais({
             Calcular
           </Botao>
           <BotaoLimparCampos aoLimpar={aoLimpar} disabled={linhas.length === 0} />
-          <BotaoIcone icone={Plus} rotulo={`Adicionar item em ${titulo}`} onClick={aoAdicionar} />
+          {grupos.length === 0 && <BotaoIcone icone={Plus} rotulo={`Adicionar item em ${titulo}`} onClick={() => aoAdicionar()} />}
         </div>
       </div>
       {acoes}
-      {linhas.length > 0 && (
+      {(linhas.length > 0 || grupos.length > 0) && (
         <>
           <Tabela>
             <thead>
@@ -98,8 +112,13 @@ export function TabelaDeMateriais({
                 </CelulaCabecalho>
               </tr>
             </thead>
-            <tbody>
-              {linhas.map((linha) => (
+            <LinhasPorGrupo
+              grupos={grupos}
+              linhas={linhas}
+              colunas={8}
+              rotuloAdicionar="Adicionar item"
+              aoAdicionar={aoAdicionar}
+              desenhar={(linha) => (
                 <LinhaTabela key={linha.chave}>
                   <CelulaTabela className="pl-3">
                     <input
@@ -118,19 +137,19 @@ export function TabelaDeMateriais({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.qtdeBruta}
-                      onChange={(e) => aoMudar(linha.chave, 'qtdeBruta', e.target.value)}
+                      valor={linha.qtdeBruta}
+                      aoMudar={(v) => aoMudar(linha.chave, 'qtdeBruta', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.qtdeNet}
-                      onChange={(e) => aoMudar(linha.chave, 'qtdeNet', e.target.value)}
+                      valor={linha.qtdeNet}
+                      aoMudar={(v) => aoMudar(linha.chave, 'qtdeNet', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
@@ -142,33 +161,43 @@ export function TabelaDeMateriais({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.custoUnitario}
-                      onChange={(e) => aoMudar(linha.chave, 'custoUnitario', e.target.value)}
+                      moeda
+                      valor={linha.custoUnitario}
+                      aoMudar={(v) => aoMudar(linha.chave, 'custoUnitario', v)}
+                      onFocus={() => {
+                        custoAoEntrar.current = linha.custoUnitario;
+                      }}
+                      onBlur={() => {
+                        const mudou = custoAoEntrar.current !== linha.custoUnitario;
+                        custoAoEntrar.current = null;
+                        if (mudou && linha.custoUnitario.trim()) aoSairDoCustoUnitario?.(linha.chave);
+                      }}
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      step="0.01"
+                    <EntradaNumero
+                      casas={4}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.custoTotal}
-                      onChange={(e) => aoMudar(linha.chave, 'custoTotal', e.target.value)}
+                      moeda
+                      valor={linha.custoTotal}
+                      aoMudar={(v) => aoMudar(linha.chave, 'custoTotal', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="pr-3">
                     <BotaoIcone icone={Trash2} rotulo="Remover item" onClick={() => aoRemover(linha.chave)} />
                   </CelulaTabela>
                 </LinhaTabela>
-              ))}
-            </tbody>
+              )}
+            />
           </Tabela>
-          <p className="self-end text-xs text-texto-secundario">
-            Total {titulo.toLowerCase()}: <span className="font-semibold text-texto">{formatarMoeda(total)}</span>
-          </p>
+          {!semTotal && (
+            <p className="self-end text-xs text-texto-secundario">
+              Total {titulo.toLowerCase()}: <span className="font-semibold text-texto">{formatarMoeda(total)}</span>
+            </p>
+          )}
         </>
       )}
       <datalist id={idCatalogo}>

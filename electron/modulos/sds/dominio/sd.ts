@@ -87,7 +87,15 @@ export interface SdListada {
 }
 
 /** SD recém-criada a partir da AV finalizada. */
-export function novaPreSd(dados: { id: string; avId: string; avNumero: string; usuarioId: string | null; agora: Date }): Sd {
+export function novaPreSd(dados: {
+  id: string;
+  avId: string;
+  avNumero: string;
+  usuarioId: string | null;
+  agora: Date;
+  /** Data de envio da proposta já informada na AV (AAAA-MM-DD). */
+  dataEnvioCotacao?: string | null;
+}): Sd {
   return {
     id: dados.id,
     avId: dados.avId,
@@ -95,7 +103,7 @@ export function novaPreSd(dados: { id: string; avId: string; avNumero: string; u
     status: 'pre_sd',
     criadoPor: dados.usuarioId,
     criadoEm: dados.agora,
-    dataEnvioCotacao: null,
+    dataEnvioCotacao: validarDataOpcional(dados.dataEnvioCotacao, 'A data de envio da cotação'),
     numeroPo: null,
     observacoes: null,
     abertaPor: null,

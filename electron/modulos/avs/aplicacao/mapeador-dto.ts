@@ -1,5 +1,5 @@
-import type { AreaAvDTO, AvDetalheDTO, AvResumoDTO, MembroAreaDTO } from '@contratos/avs.contrato';
-import { AREAS_AV } from '@contratos/avs.contrato';
+import type { AreaEquipeAvDTO, AvDetalheDTO, AvResumoDTO, MembroAreaDTO } from '@contratos/avs.contrato';
+import { AREAS_EQUIPE_AV } from '@contratos/avs.contrato';
 import type { Av } from '../dominio/av';
 import { obterEtapaAv } from '../dominio/etapa-av';
 
@@ -7,10 +7,10 @@ export function construirMapaDeNomes(usuarios: { id: string; nome: string }[]): 
   return new Map(usuarios.map((usuario) => [usuario.id, usuario.nome]));
 }
 
-function paraMembros(av: Av, nomesPorId: Map<string, string>): Partial<Record<AreaAvDTO, MembroAreaDTO>> {
-  const resultado: Partial<Record<AreaAvDTO, MembroAreaDTO>> = {};
+function paraMembros(av: Av, nomesPorId: Map<string, string>): Partial<Record<AreaEquipeAvDTO, MembroAreaDTO>> {
+  const resultado: Partial<Record<AreaEquipeAvDTO, MembroAreaDTO>> = {};
   const membros = av.membros;
-  for (const area of AREAS_AV) {
+  for (const area of AREAS_EQUIPE_AV) {
     const id = membros[area];
     if (id) resultado[area] = { id, nome: nomesPorId.get(id) ?? id };
   }
@@ -20,9 +20,13 @@ function paraMembros(av: Av, nomesPorId: Map<string, string>): Partial<Record<Ar
 export function paraAvResumoDTO(av: Av, nomesPorId: Map<string, string>): AvResumoDTO {
   return {
     id: av.id,
+    tipo: av.tipo,
+    composicao: av.composicao,
+    itemPortfolioId: av.itemPortfolioId,
     numero: av.numero,
     cliente: av.cliente,
     descricao: av.descricao,
+    codigo: av.codigo,
     complexidade: av.complexidade,
     prazoCliente: av.prazoCliente,
     etapaAtual: obterEtapaAv(av.etapaAtual),
@@ -37,7 +41,9 @@ export function paraAvResumoDTO(av: Av, nomesPorId: Map<string, string>): AvResu
 export function paraAvDetalheDTO(av: Av, nomesPorId: Map<string, string>, versaoComercial: number): AvDetalheDTO {
   return {
     ...paraAvResumoDTO(av, nomesPorId),
+    itens: av.itens,
     camposPendentes: av.camposPendentes ?? [],
+    pasta: av.pasta,
     criadoPorNome: av.criadoPor ? (nomesPorId.get(av.criadoPor) ?? null) : null,
     codigo: av.codigo,
     solicitante: av.solicitante,

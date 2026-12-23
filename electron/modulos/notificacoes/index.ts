@@ -8,6 +8,7 @@ import type { Relogio } from '../../nucleo/aplicacao/portas/relogio';
 import type { BancoDeDados } from '../../nucleo/infraestrutura/banco/conexao-sqlite';
 import type { RegistradorIpc } from '../../nucleo/infraestrutura/ipc/registrador-ipc';
 import {
+  ListarNotificacoes,
   MarcarNotificacaoLida,
   MarcarTodasNotificacoesLidas,
   NotificadorInterno,
@@ -33,6 +34,7 @@ export function montarModuloNotificacoes(deps: DependenciasModuloNotificacoes): 
   const repositorio = new RepositorioNotificacoesSqlite(deps.db);
   registrarIpcNotificacoes(deps.ipc, {
     obterCaixa: new ObterCaixaDeNotificacoes(repositorio, deps.logado, deps.relogio),
+    listar: new ListarNotificacoes(repositorio, deps.logado, deps.relogio),
     marcarLida: new MarcarNotificacaoLida(repositorio, deps.logado, deps.relogio),
     marcarTodasLidas: new MarcarTodasNotificacoesLidas(repositorio, deps.logado, deps.relogio),
   });

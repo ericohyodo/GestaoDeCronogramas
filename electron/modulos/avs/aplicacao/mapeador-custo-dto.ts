@@ -17,6 +17,8 @@ function paraItemMaterialDTO(item: ItemCustoMaterial): ItemCustoMaterialDTO {
     unidadeMedida: item.unidadeMedida,
     custoUnitario: item.custoUnitario,
     custoTotal: item.custoTotal,
+    itemId: item.itemId ?? null,
+    bloco: item.bloco ?? null,
   };
 }
 
@@ -26,11 +28,14 @@ function paraItemProcessoDTO(item: ItemCustoProcesso): ItemCustoProcessoDTO {
     processo: item.processo,
     maquina: item.maquina,
     pecasHora: item.pecasHora,
+    eficiencia: item.eficiencia,
     qtdeColaboradores: item.qtdeColaboradores,
     taxaMod: item.taxaMod,
     taxaMoi: item.taxaMoi,
     taxaGgf: item.taxaGgf,
     custoTotal: item.custoTotal,
+    bloco: item.bloco ?? null,
+    quantidade: item.quantidade ?? 1,
   };
 }
 

@@ -2,11 +2,14 @@
 
 import clsx from 'clsx';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import type { NoEstruturaDTO, NoEstruturaEntrada } from '@contratos/avs.contrato';
+import { type ReactNode, useState } from 'react';
+import type { NoEstruturaDTO, NoEstruturaEntrada, TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { Botao, BotaoIcone } from '@/compartilhado/ui/Botao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
+import { CampoQuantidade } from './CampoQuantidade';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
+import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
 import { ModalDoItemDaEstrutura, ROTULO_DO_TIPO, type DadosDoItem, type NoEditavel } from './ModalDoItemDaEstrutura';
 import { BotaoLimparCampos, TituloSecao } from './SecaoAv';
 
@@ -21,6 +24,9 @@ export function estruturaDeDto(nos: NoEstruturaDTO[]): NoEditavel[] {
     descricao: no.descricao,
     quantidade: no.quantidade != null ? String(no.quantidade) : '',
     unidade: no.unidade ?? '',
+    pecasPorEmbalagem: no.pecasPorEmbalagem != null ? String(no.pecasPorEmbalagem) : '',
+    qtdEmbalagens: no.qtdEmbalagens != null ? String(no.qtdEmbalagens) : '',
+    itemId: no.itemId ?? null,
   }));
 }
 
@@ -57,35 +63,15 @@ export function estruturaParaEnvio(nos: readonly NoEditavel[]): NoEstruturaEntra
       descricao: no.descricao,
       quantidade: no.quantidade.trim() === '' ? null : Number(no.quantidade),
       unidade: no.unidade.trim() || null,
+      pecasPorEmbalagem: no.tipo === 'embalagem' ? pecasValidas(no.pecasPorEmbalagem) : null,
+      qtdEmbalagens:
+        no.tipo === 'embalagem' && pecasValidas(no.pecasPorEmbalagem) !== null ? (pecasValidas(no.qtdEmbalagens) ?? 1) : null,
+      itemId: no.itemId ?? null,
     });
     for (const filho of filhos.get(no.chave) ?? []) visitar(filho);
   };
   for (const raiz of filhos.get(null) ?? []) visitar(raiz);
   return resultado;
-}
-
-/**
- * Componentes e matérias-primas da estrutura com a quantidade acumulada por conjunto principal (a quantidade do item vezes a
- * dos itens em que ele está dentro). São eles que vão para as matérias-primas do Mapa de Custo.
- */
-export function componentesDaEstrutura(
-  nos: readonly NoEditavel[],
-  tipos: readonly NoEditavel['tipo'][] = ['componente', 'materia_prima'],
-): { codigo: string; descricao: string; quantidade: number | null; unidade: string }[] {
-  const porChave = new Map(nos.map((no) => [no.chave, no]));
-  const acumulada = (no: NoEditavel): number => {
-    const propria = no.quantidade.trim() === '' ? 1 : Number(no.quantidade) || 0;
-    const pai = no.paiChave ? porChave.get(no.paiChave) : undefined;
-    return pai ? propria * acumulada(pai) : propria;
-  };
-  return nos
-    .filter((no) => tipos.includes(no.tipo) && no.descricao.trim())
-    .map((no) => ({
-      codigo: no.codigo.trim(),
-      descricao: no.descricao.trim(),
-      quantidade: Math.round(acumulada(no) * 10_000) / 10_000,
-      unidade: no.unidade.trim(),
-    }));
 }
 
 /**
@@ -100,8 +86,17 @@ export function ArvoreDeEstrutura({
   aoMudar,
   aoRemover,
   aoLimpar,
+  tipos,
+  titulo = 'Estrutura do produto',
+  acoes,
 }: {
   nos: NoEditavel[];
+  /** Título da árvore (na AV de múltiplos itens, o item). */
+  titulo?: string;
+  /** Botões extras ao lado do "Limpar Campos". */
+  acoes?: ReactNode;
+  /** Tipos que podem ser incluídos pelo "Inserir item" (padrão: todos). */
+  tipos?: readonly TipoNoEstruturaDTO[];
   /** Nome automático do conjunto principal (número do desenho do cliente). */
   nomeDoConjunto: string;
   aoAdicionar: (dados: DadosDoItem) => void;
@@ -132,12 +127,12 @@ export function ArvoreDeEstrutura({
           e.stopPropagation();
           alternar(chave);
         }}
-        className="grid size-4 shrink-0 place-items-center border border-texto-sutil/70 bg-superficie-solida text-[11px] font-semibold leading-none text-texto-secundario hover:text-texto"
+        className="mt-1.5 grid size-4 shrink-0 place-items-center border border-texto-sutil/70 bg-superficie-solida text-[11px] font-semibold leading-none text-texto-secundario hover:text-texto"
       >
         {recolhidos.has(chave) ? '+' : '−'}
       </button>
     ) : (
-      <span className="size-4 shrink-0" aria-hidden />
+      <span className="mt-1.5 size-4 shrink-0" aria-hidden />
     );
 
   const ramo = (no: NoEditavel) => {
@@ -158,31 +153,65 @@ export function ArvoreDeEstrutura({
         <div
           onClick={() => setSelecionada(no.chave)}
           className={clsx(
-            'group flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
+            'group flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
             selecionada === no.chave && 'bg-primaria/10 ring-1 ring-primaria/60',
           )}
         >
           {expansor(no.chave, filhosDoNo.length > 0)}
-          <IconeDeEstrutura tipo={no.tipo} />
-          <span className="min-w-0 flex-1 truncate text-sm" title={`${ROTULO_DO_TIPO[no.tipo]}: ${nome}`}>
+          <IconeDeEstrutura tipo={no.tipo} className="mt-1 size-5" />
+          <span className="min-w-0 flex-1 py-1 text-sm leading-5 [overflow-wrap:anywhere]" title={`${ROTULO_DO_TIPO[no.tipo]}: ${nome}`}>
             {nome || '(sem descrição)'}
           </span>
           <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
             <BotaoIcone icone={Pencil} rotulo={`Editar ${nome}`} onClick={() => setEditando(no)} />
             <BotaoIcone icone={Trash2} rotulo={`Remover ${nome} e o que está dentro dele`} onClick={() => aoRemover(no.chave)} />
           </span>
-          <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
-            <input
-              type="number"
-              min={0}
-              step="any"
-              aria-label={`Quantidade de ${nome}`}
-              className="h-7 w-20 rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
-              value={no.quantidade}
-              onChange={(e) => aoMudar(no.chave, 'quantidade', e.target.value)}
-            />
-            <span className="w-7 text-xs text-texto-sutil">{no.unidade}</span>
-          </span>
+          {no.tipo === 'embalagem' ? (
+            // Embalagem: edita as peças por embalagem; a quantidade (1/peças) é derivada. Embalagens antigas
+            // (sem peças) mostram o campo vazio e mantêm a quantidade digitada até alguém informar as peças.
+            <span
+              className="flex shrink-0 items-center gap-1"
+              onClick={(e) => e.stopPropagation()}
+              title={`Quantidade na estrutura: ${formatarQuantidade(no.quantidade)} ${no.unidade} por peça`}
+            >
+              <EntradaNumero
+                aria-label={`Quantidade de embalagens de ${nome}`}
+                title="Quantidade de embalagens"
+                className="h-7 w-[48px] rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
+                placeholder="1"
+                valor={no.qtdEmbalagens}
+                aoMudar={(v) => {
+                  aoMudar(no.chave, 'qtdEmbalagens', v);
+                  const quantidade = quantidadeDasPecas(no.pecasPorEmbalagem, v);
+                  if (quantidade) aoMudar(no.chave, 'quantidade', quantidade);
+                }}
+              />
+              <span className="text-xs text-texto-sutil">{no.unidade || 'emb'} /</span>
+              <EntradaNumero
+                aria-label={`Quantidade de peças de ${nome}`}
+                title="Quantidade de peças"
+                className="h-7 w-[60px] rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
+                placeholder="—"
+                valor={no.pecasPorEmbalagem}
+                aoMudar={(v) => {
+                  aoMudar(no.chave, 'pecasPorEmbalagem', v);
+                  const quantidade = quantidadeDasPecas(v, no.qtdEmbalagens);
+                  if (quantidade) aoMudar(no.chave, 'quantidade', quantidade);
+                }}
+              />
+              <span className="w-7 text-xs text-texto-sutil">pç</span>
+            </span>
+          ) : (
+            <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+              <CampoQuantidade
+                aria-label={`Quantidade de ${nome}`}
+                className="h-7 w-20 rounded-md border border-borda bg-superficie-solida/80 px-2 text-right text-xs tabular-nums focus:border-primaria focus:outline-none focus:ring-2 focus:ring-primaria/20"
+                valor={no.quantidade}
+                aoMudar={(valor) => aoMudar(no.chave, 'quantidade', valor)}
+              />
+              <span className="w-7 text-xs text-texto-sutil">{no.unidade}</span>
+            </span>
+          )}
         </div>
         {filhosDoNo.length > 0 && !recolhidos.has(no.chave) && (
           <ul role="group" className="ml-[9px] border-l border-dotted border-texto-sutil/60 pl-4">
@@ -196,31 +225,34 @@ export function ArvoreDeEstrutura({
   const itensDoPrimeiroNivel = filhos.get(null) ?? [];
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <TituloSecao>Estrutura do produto</TituloSecao>
-          <Ajuda texto="Composição do produto em árvore. O conjunto principal usa o código do cliente (aba Comercial) como nome. Use 'Inserir item' para adicionar conjuntos, componentes, matérias-primas, embalagens e insumos, escolhendo o nível: 1º nível entra direto no conjunto; 2º nível entra dentro de um item de 1º nível. A quantidade de cada item fica à direita. Os componentes e as matérias-primas vão para as matérias-primas do Mapa de Custo." />
+          <TituloSecao>{titulo}</TituloSecao>
+          <Ajuda texto="Composição do produto em árvore. O conjunto principal usa o código do cliente (aba Comercial) como nome. Use 'Inserir item' para adicionar conjuntos, componentes, matérias-primas, embalagens e insumos, escolhendo o nível: 1º nível entra direto no conjunto; 2º nível entra dentro de um item de 1º nível. A quantidade de cada item fica à direita; nas embalagens, informe as peças por embalagem (1/50 = 0,02 por peça). Os componentes e as matérias-primas vão para as matérias-primas do Mapa de Custo." />
         </div>
-        <BotaoLimparCampos aoLimpar={aoLimpar} disabled={nos.length === 0} />
+        <div className="flex items-center gap-2">
+          {acoes}
+          <BotaoLimparCampos aoLimpar={aoLimpar} disabled={nos.length === 0} />
+        </div>
       </div>
 
-      <ul role="tree" aria-label="Estrutura do produto" className="flex flex-col rounded-lg border border-borda/60 bg-superficie-solida/60 p-2">
+      <ul role="tree" aria-label={titulo} className="flex flex-col rounded-lg border border-borda/60 bg-superficie-solida/60 p-2">
         <li role="treeitem" aria-selected={selecionada === RAIZ} aria-expanded={itensDoPrimeiroNivel.length > 0 ? !recolhidos.has(RAIZ) : undefined}>
           <div
             onClick={() => setSelecionada(RAIZ)}
             className={clsx(
-              'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
+              'flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 hover:bg-texto/5',
               selecionada === RAIZ && 'bg-primaria/10 ring-1 ring-primaria/60',
             )}
           >
             {expansor(RAIZ, itensDoPrimeiroNivel.length > 0)}
-            <IconeDeEstrutura tipo="conjunto" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold" title="Nome automático: código do cliente">
+            <IconeDeEstrutura tipo="conjunto" className="mt-1 size-5" />
+            <span className="min-w-0 flex-1 py-1 text-sm font-semibold leading-5 [overflow-wrap:anywhere]" title="Nome automático: código do cliente">
               {nomeDoConjunto || 'Conjunto (preencha o Código do cliente na aba Comercial)'}
             </span>
-            <span className="rounded-full border border-borda px-2 text-[10px] font-medium text-texto-sutil">automático</span>
-            <span className="flex shrink-0 items-center gap-1 text-xs text-texto-sutil">
+            <span className="mt-1.5 shrink-0 rounded-full border border-borda px-2 text-[10px] font-medium text-texto-sutil">automático</span>
+            <span className="mt-1.5 flex shrink-0 items-center gap-1 text-xs text-texto-sutil">
               <span className="w-20 pr-2 text-right tabular-nums">1</span>
               <span className="w-7">un</span>
             </span>
@@ -247,6 +279,7 @@ export function ArvoreDeEstrutura({
         nos={nos}
         paiInicial={selecionada === RAIZ ? null : selecionada}
         edicao={null}
+        tipos={tipos}
         aoConfirmar={aoAdicionar}
         aoFechar={() => setInserindo(false)}
       />
@@ -261,6 +294,8 @@ export function ArvoreDeEstrutura({
           aoMudar(editando.chave, 'descricao', dados.descricao);
           aoMudar(editando.chave, 'quantidade', dados.quantidade);
           aoMudar(editando.chave, 'unidade', dados.unidade);
+          aoMudar(editando.chave, 'pecasPorEmbalagem', dados.pecasPorEmbalagem);
+          aoMudar(editando.chave, 'qtdEmbalagens', dados.qtdEmbalagens);
         }}
         aoFechar={() => setEditando(null)}
       />

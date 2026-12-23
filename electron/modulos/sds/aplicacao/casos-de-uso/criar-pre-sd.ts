@@ -10,6 +10,8 @@ export interface CriarPreSdEntrada {
   avId: string;
   avNumero: string;
   usuarioId: string | null;
+  /** Data de envio da proposta informada na AV (AAAA-MM-DD); o Comercial ainda pode corrigir na Pré-SD. */
+  dataEnvioCotacao?: string | null;
 }
 
 /** Comando interno: quem decide se a AV pode virar SD é o módulo de AVs; aqui só nasce a SD. */
@@ -30,6 +32,7 @@ export class CriarPreSd {
         avId: entrada.avId,
         avNumero: entrada.avNumero,
         usuarioId: entrada.usuarioId,
+        dataEnvioCotacao: entrada.dataEnvioCotacao ?? null,
         agora: this.relogio.agora(),
       }),
     );

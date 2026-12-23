@@ -4,9 +4,11 @@ import './globals.css';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { AppShell } from './app-shell';
+import { EH_MODO_DEV, PREFIXO_DO_TITULO_DEV } from '@/compartilhado/ambiente';
 
 export const metadata: Metadata = {
-  title: 'Gestão de Novos Desenvolvimentos (AV-SD-PRO)',
+  // No dev o título da janela (e da barra de tarefas) começa com [DEV], para não confundir com o app real.
+  title: `${EH_MODO_DEV ? PREFIXO_DO_TITULO_DEV : ''}Gestão de Novos Desenvolvimentos (AV-SD-PRO)`,
   description: 'Gestão de novos desenvolvimentos: AV → SD → Projeto',
 };
 

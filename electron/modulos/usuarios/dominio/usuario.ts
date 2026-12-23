@@ -135,8 +135,9 @@ export class Usuario {
    * Conclui o primeiro acesso: grava o e-mail (obrigatório aqui) e a senha criada pela própria pessoa.
    * @param senhaHash hash da senha nova (já validada)
    */
-  concluirPrimeiroAcesso(email: string, senhaHash: string, agora: Date): void {
-    const informado = validarEmail(email);
+  concluirPrimeiroAcesso(email: string | undefined, senhaHash: string, agora: Date): void {
+    // Após um reset de senha o e-mail já está cadastrado e não precisa ser informado de novo.
+    const informado = email?.trim() ? validarEmail(email) : this.props.email;
     if (!informado) throw new ErroDeValidacao('Informe o seu e-mail.');
     if (!senhaHash) throw new ErroDeValidacao('Hash de senha inválido.');
     this.props.email = informado;
@@ -147,6 +148,16 @@ export class Usuario {
 
   /** O administrador pede que a pessoa refaça o primeiro acesso (e-mail e senha nova). */
   exigirPrimeiroAcesso(agora: Date): void {
+    this.props.precisaDefinirSenha = true;
+    this.props.senhaHash = '!primeiro-acesso';
+    this.props.atualizadoEm = agora;
+  }
+
+  /**
+   * Reset de senha pelo administrador: invalida a senha atual e mantém o e-mail. No próximo login a
+   * pessoa só cria uma senha nova.
+   */
+  exigirNovaSenha(agora: Date): void {
     this.props.precisaDefinirSenha = true;
     this.props.senhaHash = '!primeiro-acesso';
     this.props.atualizadoEm = agora;

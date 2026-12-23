@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { type ComponentProps, type ReactNode, useId } from 'react';
 import { Ajuda } from './Ajuda';
 
-const CLASSE_CAMPO =
+export const CLASSE_CAMPO =
   'w-full rounded-lg border border-borda bg-superficie-solida/80 px-3 text-sm text-texto ' +
   'placeholder:text-texto-sutil transition-colors ' +
   'focus:border-primaria focus:outline-none focus:ring-3 focus:ring-primaria/20 ' +
@@ -21,7 +21,7 @@ interface PropsCampo {
   children: ReactNode;
 }
 
-function Campo({ id, rotulo, ajuda, dica, erro, className, children }: PropsCampo) {
+export function Campo({ id, rotulo, ajuda, dica, erro, className, children }: PropsCampo) {
   return (
     <div className={clsx('flex flex-col gap-1.5', className)}>
       <div className="flex items-center gap-1.5">

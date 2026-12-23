@@ -26,6 +26,7 @@ const SITUACOES: { valor: SituacaoAvDTO | 'todas'; rotulo: string }[] = [
   { valor: 'em_andamento', rotulo: 'Em andamento' },
   { valor: 'concluida', rotulo: 'Concluídas' },
   { valor: 'declinada', rotulo: 'Declinadas' },
+  { valor: 'excluida', rotulo: 'Excluídas' },
 ];
 
 /** Filtro pela situação do prazo da área atual. */
@@ -132,6 +133,7 @@ export function PaginaRelatoriosAvs({ prazoInicial = 'todas' }: { prazoInicial?:
       atrasadas: filtradas.filter((l) => l.atrasada).length,
       concluidas: filtradas.filter((l) => l.situacao === 'concluida').length,
       declinadas: filtradas.filter((l) => l.situacao === 'declinada').length,
+      excluidas: filtradas.filter((l) => l.situacao === 'excluida').length,
       investimento: filtradas.reduce((soma, l) => soma + l.investimentoTotal, 0),
       custoMedio: comCusto.length ? comCusto.reduce((soma, l) => soma + l.custoPorPeca, 0) / comCusto.length : 0,
     };
@@ -195,12 +197,13 @@ export function PaginaRelatoriosAvs({ prazoInicial = 'todas' }: { prazoInicial?:
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
             <Indicador rotulo="AVs" valor={String(resumo.total)} />
             <Indicador rotulo="Em andamento" valor={String(resumo.emAndamento)} />
             <Indicador rotulo="Prazo do cliente vencido" valor={String(resumo.atrasadas)} alerta={resumo.atrasadas > 0} />
             <Indicador rotulo="Concluídas" valor={String(resumo.concluidas)} />
             <Indicador rotulo="Declinadas" valor={String(resumo.declinadas)} />
+            <Indicador rotulo="Excluídas" valor={String(resumo.excluidas)} />
             <Indicador rotulo="Investimento total" valor={formatarMoeda(resumo.investimento)} />
             <Indicador rotulo="Custo/Pç médio" valor={formatarMoeda(resumo.custoMedio)} />
           </div>

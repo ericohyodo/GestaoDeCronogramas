@@ -32,6 +32,18 @@ const paraPrazo = (linha: LinhaPrazo): PrazoArea => ({
   entregueEm: linha.entregue_em ? new Date(linha.entregue_em) : null,
 });
 
+/** Converte o prazo do domínio na linha do banco. */
+const paraLinha = (prazo: PrazoArea): LinhaPrazo => ({
+  id: prazo.id,
+  av_id: prazo.avId,
+  etapa: prazo.etapa,
+  area: prazo.area,
+  dias_uteis: prazo.diasUteis,
+  iniciada_em: prazo.iniciadaEm.toISOString(),
+  data_limite: prazo.dataLimite,
+  entregue_em: prazo.entregueEm ? prazo.entregueEm.toISOString() : null,
+});
+
 /** Prazos das áreas da AV (tabela `av_prazos_area`). */
 export class RepositorioPrazosAreaSqlite implements RepositorioPrazosArea {
   private readonly sql;
@@ -41,6 +53,15 @@ export class RepositorioPrazosAreaSqlite implements RepositorioPrazosArea {
       abrir: db.prepare<[LinhaPrazo]>(`
         INSERT OR IGNORE INTO av_prazos_area (id, av_id, etapa, area, dias_uteis, iniciada_em, data_limite, entregue_em)
         VALUES (@id, @av_id, @etapa, @area, @dias_uteis, @iniciada_em, @data_limite, @entregue_em)
+      `),
+      reabrir: db.prepare<[LinhaPrazo]>(`
+        INSERT INTO av_prazos_area (id, av_id, etapa, area, dias_uteis, iniciada_em, data_limite, entregue_em)
+        VALUES (@id, @av_id, @etapa, @area, @dias_uteis, @iniciada_em, @data_limite, @entregue_em)
+        ON CONFLICT (av_id, etapa) DO UPDATE SET
+          dias_uteis = excluded.dias_uteis,
+          iniciada_em = excluded.iniciada_em,
+          data_limite = excluded.data_limite,
+          entregue_em = excluded.entregue_em
       `),
       entregar: db.prepare<[string, string, number]>(
         'UPDATE av_prazos_area SET entregue_em = ? WHERE av_id = ? AND etapa = ? AND entregue_em IS NULL',
@@ -62,16 +83,12 @@ export class RepositorioPrazosAreaSqlite implements RepositorioPrazosArea {
 
   /** Grava o prazo; ignora se já existe prazo para a etapa da AV (UNIQUE av_id, etapa). */
   async abrir(prazo: PrazoArea): Promise<void> {
-    this.sql.abrir.run({
-      id: prazo.id,
-      av_id: prazo.avId,
-      etapa: prazo.etapa,
-      area: prazo.area,
-      dias_uteis: prazo.diasUteis,
-      iniciada_em: prazo.iniciadaEm.toISOString(),
-      data_limite: prazo.dataLimite,
-      entregue_em: prazo.entregueEm ? prazo.entregueEm.toISOString() : null,
-    });
+    this.sql.abrir.run(paraLinha(prazo));
+  }
+
+  /** Recomeça o prazo da etapa, mesmo que já tenha sido encerrado (AV restaurada). */
+  async reabrir(prazo: PrazoArea): Promise<void> {
+    this.sql.reabrir.run(paraLinha(prazo));
   }
 
   /** Marca a entrega do prazo aberto da etapa. */

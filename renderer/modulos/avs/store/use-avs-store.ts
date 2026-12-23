@@ -12,7 +12,13 @@ import type {
   CriarAvEntrada,
   DashboardAvDTO,
   DeclinarAvEntrada,
-  MembroAreaDTO,
+  ExcluirAvEntrada,
+  ExclusaoAvDTO,
+  RestaurarAvEntrada,
+  CandidatoDaEquipeDTO,
+  JustificarAlertasEntrada,
+  VerificacaoAvDTO,
+  VerificarAvEntrada,
 } from '@contratos/avs.contrato';
 import type { SdDTO } from '@contratos/sds.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
@@ -20,9 +26,12 @@ import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desk
 interface EstadoAvs {
   itens: AvResumoDTO[];
   detalhesPorId: Record<string, AvDetalheDTO>;
-  membros: MembroAreaDTO[];
+  /** Usuários ativos com as competências (filtra os seletores de equipe por área). */
+  membros: CandidatoDaEquipeDTO[];
   grupos: GrupoAvDTO[];
   dashboard: DashboardAvDTO | null;
+  /** Justificativa, autor e data de cada AV excluída. */
+  exclusoes: ExclusaoAvDTO[];
   carregando: boolean;
   erro: string | null;
   carregar(): Promise<void>;
@@ -33,11 +42,20 @@ interface EstadoAvs {
   atualizarComercial(entrada: AtualizarComercialEntrada): Promise<AvDetalheDTO>;
   atualizarEquipe(entrada: AtualizarEquipeEntrada): Promise<AvDetalheDTO>;
   avancarEtapa(entrada: AvancarEtapaEntrada): Promise<AvDetalheDTO>;
+  /** Verificação por regra (não muda a AV: nada vai para o cache). */
+  verificar(entrada: VerificarAvEntrada): Promise<VerificacaoAvDTO>;
+  justificarAlertas(entrada: JustificarAlertasEntrada): Promise<VerificacaoAvDTO>;
   declinar(entrada: DeclinarAvEntrada): Promise<AvDetalheDTO>;
+  carregarExclusoes(): Promise<void>;
+  /** Exclui com justificativa (não apaga dados); atualiza a lista, as exclusões e o painel. */
+  excluir(entrada: ExcluirAvEntrada): Promise<AvDetalheDTO>;
+  /** Devolve a AV excluída à etapa de origem (administrador). */
+  restaurar(entrada: RestaurarAvEntrada): Promise<AvDetalheDTO>;
   /** Cria as AVs de exemplo (administrador) e recarrega a lista; devolve quantas foram criadas. */
   gerarExemplos(): Promise<{ criadas: number; jaExistiam: boolean }>;
   /** Finaliza a AV e cria a Pré-SD; a AV (etapa) é recarregada. */
   finalizarECriarPreSd(avId: string): Promise<SdDTO>;
+  informarEnvioDaProposta(avId: string, data: string | null): Promise<AvDetalheDTO>;
   carregarGrupos(): Promise<GrupoAvDTO[]>;
   /** Cria o grupo com N AVs novas e recarrega a lista. */
   criarGrupo(entrada: CriarGrupoAvEntrada): Promise<GrupoAvDTO>;
@@ -60,6 +78,21 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     return av;
   };
 
+  /** A AV já mudou no banco: uma falha ao reler o painel não pode parecer falha da exclusão. */
+  const aposExclusao = async (av: AvDetalheDTO): Promise<AvDetalheDTO> => {
+    aplicar(av);
+    try {
+      const [exclusoes, dashboard] = await Promise.all([
+        clienteDesktop.avs.listarExclusoes(),
+        clienteDesktop.avs.obterDashboard(),
+      ]);
+      set({ exclusoes, dashboard });
+    } catch (erro) {
+      set({ erro: mensagemDeErro(erro) });
+    }
+    return av;
+  };
+
   /** Depois de mexer nos grupos, a lista e o cache de detalhes precisam refletir quem está em qual grupo. */
   const sincronizarGrupos = (grupos: GrupoAvDTO[]) => {
     const grupoDaAv = new Map<string, { id: string; nome: string }>();
@@ -79,6 +112,7 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     membros: [],
     grupos: [],
     dashboard: null,
+    exclusoes: [],
     carregando: false,
     erro: null,
 
@@ -94,7 +128,7 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
     },
 
     async carregarMembros() {
-      set({ membros: await clienteDesktop.avs.listarMembros() });
+      set({ membros: await clienteDesktop.avs.listarCandidatosDaEquipe() });
     },
 
     async carregarDashboard() {
@@ -121,8 +155,32 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
       return aplicar(await clienteDesktop.avs.avancarEtapa(entrada));
     },
 
+    async verificar(entrada) {
+      return clienteDesktop.avs.verificar(entrada);
+    },
+
+    async justificarAlertas(entrada) {
+      return clienteDesktop.avs.justificarAlertas(entrada);
+    },
+
     async declinar(entrada) {
       return aplicar(await clienteDesktop.avs.declinar(entrada));
+    },
+
+    async carregarExclusoes() {
+      try {
+        set({ exclusoes: await clienteDesktop.avs.listarExclusoes() });
+      } catch (erro) {
+        set({ erro: mensagemDeErro(erro) });
+      }
+    },
+
+    async excluir(entrada) {
+      return aposExclusao(await clienteDesktop.avs.excluir(entrada));
+    },
+
+    async restaurar(entrada) {
+      return aposExclusao(await clienteDesktop.avs.restaurar(entrada));
     },
 
     async gerarExemplos() {
@@ -135,6 +193,10 @@ export const useAvsStore = create<EstadoAvs>()((set) => {
       const sd = await clienteDesktop.avs.finalizarECriarPreSd(avId);
       aplicar(await clienteDesktop.avs.obter(avId));
       return sd;
+    },
+
+    async informarEnvioDaProposta(avId, data) {
+      return aplicar(await clienteDesktop.avs.informarEnvioDaProposta({ avId, data }));
     },
 
     async carregarGrupos() {

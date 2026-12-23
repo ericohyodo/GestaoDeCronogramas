@@ -1,8 +1,16 @@
-import type { CaixaDeNotificacoesDTO, NotificacaoDTO } from '@contratos/notificacoes.contrato';
+import {
+  type CaixaDeNotificacoesDTO,
+  type ListarNotificacoesEntrada,
+  type NotificacaoDTO,
+  type PaginaDeNotificacoesDTO,
+  TIPOS_DA_CATEGORIA,
+} from '@contratos/notificacoes.contrato';
 import type { GeradorDeId } from '../../../nucleo/aplicacao/portas/gerador-de-id';
 import type { NovaNotificacao, Notificador } from '../../../nucleo/aplicacao/portas/notificador';
 import type { Relogio } from '../../../nucleo/aplicacao/portas/relogio';
+import { limitesDoPeriodo } from '../../../nucleo/dominio/calendario';
 import { ErroDeDominio } from '../../../nucleo/dominio/erro-de-dominio';
+import { normalizarTextoOpcional } from '../../../nucleo/dominio/texto';
 import {
   limitarMensagem,
   limitarTitulo,
@@ -15,6 +23,8 @@ import {
 // =====================================================================================================
 
 const LIMITE_DA_CAIXA = 50;
+const LIMITE_PADRAO_DA_PAGINA = 100;
+const LIMITE_MAXIMO_DA_PAGINA = 500;
 
 /** Quem está logado (vem do módulo de usuários). */
 export interface QuemEstaLogado {
@@ -91,6 +101,27 @@ abstract class CasoDaCaixa {
 export class ObterCaixaDeNotificacoes extends CasoDaCaixa {
   async executar(): Promise<CaixaDeNotificacoesDTO> {
     return this.caixa(this.exigirUsuario());
+  }
+}
+
+/** Página de notificações: histórico do usuário logado, com filtros por data, assunto, situação e texto. */
+export class ListarNotificacoes extends CasoDaCaixa {
+  /**
+   * @param entrada filtros (todos opcionais)
+   * @returns as notificações do período e o total que atende aos filtros
+   */
+  async executar(entrada: ListarNotificacoesEntrada): Promise<PaginaDeNotificacoesDTO> {
+    const usuarioId = this.exigirUsuario();
+    const { categoria } = entrada;
+    const { itens, total } = await this.repositorio.filtrarDoUsuario(usuarioId, {
+      ...limitesDoPeriodo(entrada.de, entrada.ate),
+      tipos: categoria && categoria !== 'outros' ? TIPOS_DA_CATEGORIA[categoria] : null,
+      tiposExcluidos: categoria === 'outros' ? Object.values(TIPOS_DA_CATEGORIA).flat() : null,
+      lida: entrada.situacao ? entrada.situacao === 'lidas' : null,
+      texto: normalizarTextoOpcional(entrada.texto),
+      limite: Math.min(Math.max(1, entrada.limite ?? LIMITE_PADRAO_DA_PAGINA), LIMITE_MAXIMO_DA_PAGINA),
+    });
+    return { itens: itens.map(paraDTO), total };
   }
 }
 

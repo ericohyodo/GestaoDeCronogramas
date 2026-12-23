@@ -1,5 +1,14 @@
 import { create } from 'zustand';
-import type { ConcluirPrimeiroAcessoEntrada, EntrarEntrada, PermissaoDTO, PrimeiroAcessoEntrada, SessaoDTO } from '@contratos/sessao.contrato';
+import type {
+  ConcluirPrimeiroAcessoEntrada,
+  EntrarEntrada,
+  PermissaoDTO,
+  PrimeiroAcessoEntrada,
+  RedefinirPorCodigoEntrada,
+  SessaoDTO,
+  SolicitarCodigoEntrada,
+  SolicitarCodigoSaida,
+} from '@contratos/sessao.contrato';
 import { clienteDesktop, mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 
 interface EstadoSessao {
@@ -11,6 +20,10 @@ interface EstadoSessao {
   primeiroAcesso(entrada: PrimeiroAcessoEntrada): Promise<void>;
   /** Usuário criado sem senha: cadastra e-mail, cria a senha e entra. */
   concluirPrimeiroAcesso(entrada: ConcluirPrimeiroAcessoEntrada): Promise<void>;
+  /** "Esqueci minha senha": envia o código ao e-mail cadastrado. */
+  solicitarCodigo(entrada: SolicitarCodigoEntrada): Promise<SolicitarCodigoSaida>;
+  /** Código recebido + PIN novo: redefine e entra. */
+  redefinirPorCodigo(entrada: RedefinirPorCodigoEntrada): Promise<void>;
   sair(): Promise<void>;
 }
 
@@ -40,6 +53,14 @@ export const useSessaoStore = create<EstadoSessao>()((set) => ({
 
   async primeiroAcesso(entrada) {
     set({ sessao: await clienteDesktop.sessao.primeiroAcesso(entrada), erro: null });
+  },
+
+  solicitarCodigo(entrada) {
+    return clienteDesktop.sessao.solicitarCodigo(entrada);
+  },
+
+  async redefinirPorCodigo(entrada) {
+    set({ sessao: await clienteDesktop.sessao.redefinirPorCodigo(entrada), erro: null });
   },
 
   async sair() {

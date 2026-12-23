@@ -11,6 +11,7 @@ import {
   type ItemCustoMaterial,
   type ItemCustoProcesso,
 } from '../../dominio/secao-custo';
+import { ErroDeValidacao } from '../../../../nucleo/dominio/erro-de-dominio';
 import type { AutorizacaoAv } from '../autorizacao';
 import { paraSecaoCustoDTO } from '../mapeador-custo-dto';
 import { type ControleDeVersao, versaoSemControle } from '../../../../nucleo/aplicacao/portas/controle-de-versao';
@@ -35,6 +36,13 @@ export class SalvarSecaoCusto implements CasoDeUso<AtualizarSecaoCustoEntrada, S
     const usuario = await this.autorizacao.exigirEdicaoDaArea(av, 'custo');
     const agora = this.relogio.agora();
 
+    // Múltiplos itens: o material diz de qual produto é. Conjunto: material e operação dizem de qual peça são.
+    const produtos = new Set(av.itens.map((item) => item.id));
+    const ehConjunto = av.composicao === 'conjunto';
+    if (produtos.size > 0 && entrada.materiais.some((item) => !item.itemId || !produtos.has(item.itemId))) {
+      throw new ErroDeValidacao('Um material não indica de qual item da AV é. Recarregue a aba e tente de novo.');
+    }
+
     const materiais: ItemCustoMaterial[] = entrada.materiais.map((item, indice) => ({
       id: this.geradorDeId.gerar(),
       secao: item.secao,
@@ -46,6 +54,8 @@ export class SalvarSecaoCusto implements CasoDeUso<AtualizarSecaoCustoEntrada, S
       custoUnitario: item.custoUnitario ?? null,
       custoTotal: item.custoTotal ?? null,
       ordem: indice,
+      itemId: produtos.size > 0 ? (item.itemId ?? null) : null,
+      bloco: ehConjunto ? normalizarTextoDoItem(item.bloco) : null,
     }));
 
     const processo: ItemCustoProcesso[] = entrada.processo.map((item, indice) => ({
@@ -54,11 +64,14 @@ export class SalvarSecaoCusto implements CasoDeUso<AtualizarSecaoCustoEntrada, S
       processo: normalizarTextoDoItem(item.processo),
       maquina: normalizarTextoDoItem(item.maquina),
       pecasHora: item.pecasHora ?? null,
+      eficiencia: item.eficiencia ?? null,
       qtdeColaboradores: item.qtdeColaboradores ?? null,
       taxaMod: item.taxaMod ?? null,
       taxaMoi: item.taxaMoi ?? null,
       taxaGgf: item.taxaGgf ?? null,
       custoTotal: item.custoTotal ?? null,
+      bloco: ehConjunto ? normalizarTextoDoItem(item.bloco) : null,
+      quantidade: ehConjunto ? (item.quantidade ?? 1) : 1,
     }));
 
     const dados: DadosSecaoCusto = {

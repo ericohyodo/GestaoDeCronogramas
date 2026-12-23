@@ -16,6 +16,8 @@ import type { AvancarEtapa } from './avancar-etapa';
 import type { SalvarContatosAv } from './contatos-av';
 import type { CriarAv } from './criar-av';
 import type { FinalizarECriarPreSd } from './finalizar-e-criar-pre-sd';
+import type { InformarEnvioDaProposta } from './informar-envio-da-proposta';
+import { diaLocal } from '../../../../nucleo/dominio/calendario';
 import type { SalvarSecaoCusto } from './salvar-secao-custo';
 import type { SalvarSecaoPcp } from './secao-pcp';
 import type { SalvarSecaoProcesso } from './salvar-secao-processo';
@@ -104,6 +106,8 @@ export class GerarAvVitrine {
     private readonly salvarPcp: SalvarSecaoPcp,
     private readonly salvarCusto: SalvarSecaoCusto,
     private readonly avancarEtapa: AvancarEtapa,
+    /** Finalização Comercial: a data de envio da proposta, exigida para finalizar. */
+    private readonly informarEnvio: Pick<InformarEnvioDaProposta, 'executar'>,
     private readonly finalizar: Pick<FinalizarECriarPreSd, 'executar'>,
     private readonly avancarSd?: AvancarSdDeVitrine,
   ) {}
@@ -153,6 +157,7 @@ export class GerarAvVitrine {
       await this.avancarEtapa.executar({ avId, comentario });
     }
 
+    await this.informarEnvio.executar({ avId, data: diaLocal(agora) });
     await this.finalizar.executar(avId);
     await this.avancarSd?.(avId, 'fechada', usuario.id, {
       numeroPo: '4500127731',
@@ -209,6 +214,8 @@ export class GerarAvVitrine {
         'Amostras PPAP precisam chegar ao cliente até a semana 14/2027 para não comprometer o SOP do VX-300.',
       infoComplementar: 'Peça de segurança (característica especial SC na furação do coxim).',
       prazoPrototipoDias: 35,
+      itemSimilar: null,
+      itensSimilares: [],
       complexidade: 'Alta',
       estrutura: [
         { chave: 'cj', paiChave: null, tipo: 'conjunto', codigo: 'VX3-4471-A', descricao: 'Conjunto suporte do coxim (pintado)', quantidade: 1, unidade: 'un' },
@@ -252,13 +259,14 @@ export class GerarAvVitrine {
     return {
       avId,
       observacoes:
-        'A célula robô 11 passa de 72% para 91% de ocupação: recomendado 2º turno parcial na solda a partir do lote piloto. ' +
-        'Prensas com folga. Estoque de segurança de 2 dias no cliente.',
+        'A célula robô 11 passa de 1,6 para 1,9 turno com o item: recomendado 2º turno parcial na solda a partir do lote ' +
+        'piloto. Prensas com folga. Estoque de segurança de 2 dias no cliente.',
+      // Carga atual em peças/mês (unidade da operação); a futura sai do volume anual (48.000 ÷ 12 = 4.000/mês).
       cargas: [
-        { operacao: 'Corte de blank', maquina: 'Prensa 160t – PR-018', pecasHora: 900, cargaAtual: 54, cargaFutura: 61 },
-        { operacao: 'Estampagem progressiva', maquina: 'Prensa 400t – PR-042', pecasHora: 480, cargaAtual: 68, cargaFutura: 79 },
-        { operacao: 'Solda MIG robotizada (reforço)', maquina: 'Célula robô 11', pecasHora: 75, cargaAtual: 72, cargaFutura: 91 },
-        { operacao: 'Montagem das buchas e inspeção final', maquina: 'Prensa pneumática – MT-07', pecasHora: 120, cargaAtual: 40, cargaFutura: 58 },
+        { operacao: 'Corte de blank', maquina: 'Prensa 160t – PR-018', pecasHora: 900, conversao: 1, cargaAtualPecas: 85_000 },
+        { operacao: 'Estampagem progressiva', maquina: 'Prensa 400t – PR-042', pecasHora: 480, conversao: 1, cargaAtualPecas: 60_000 },
+        { operacao: 'Solda MIG robotizada (reforço)', maquina: 'Célula robô 11', pecasHora: 75, conversao: 1, cargaAtualPecas: 21_000 },
+        { operacao: 'Montagem das buchas e inspeção final', maquina: 'Prensa pneumática – MT-07', pecasHora: 120, conversao: 1, cargaAtualPecas: 16_000 },
       ],
       custos: [
         { descricao: 'Frete milk run (por mês)', valor: 6_800 },

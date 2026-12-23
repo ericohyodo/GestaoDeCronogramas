@@ -30,15 +30,19 @@ export const useMeuPerfilAv = create<EstadoMeuPerfilAv>()((set, get) => ({
 
 /**
  * O usuário logado pode editar a área desta AV? Mesma regra do servidor (`podeEditarArea`):
- * administrador sempre; papel "visualizador" nunca; os demais só se forem o responsável da área.
+ * administrador sempre; papel "visualizador" nunca; os demais se forem o responsável ou tiverem a atribuição da área.
  * @param perfil perfil carregado (`null` enquanto carrega: trata como sem permissão)
  * @param responsavelId id do responsável designado para a área na AV
  */
-export function podeEditarAreaDaAv(perfil: MeuPerfilAvDTO | null, responsavelId: string | null | undefined): boolean {
+export function podeEditarAreaDaAv(
+  perfil: MeuPerfilAvDTO | null,
+  responsavelId: string | null | undefined,
+  area: AreaAvDTO,
+): boolean {
   if (!perfil) return false;
   if (perfil.administrador) return true;
   if (perfil.papelAv === 'visualizador') return false;
-  return !!responsavelId && responsavelId === perfil.usuarioId;
+  return perfil.competencias.includes(area) || (!!responsavelId && responsavelId === perfil.usuarioId);
 }
 
 /** Gerente de Engenharia ou Gestor de Programa: dá o aceite da SD. */

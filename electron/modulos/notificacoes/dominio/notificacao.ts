@@ -11,10 +11,25 @@ export interface Notificacao {
   lidaEm: Date | null;
 }
 
+/** Filtros da página de notificações (já resolvidos: instantes e tipos de evento). */
+export interface FiltroDeNotificacoes {
+  desde: Date | null;
+  antesDe: Date | null;
+  /** Só estes tipos; `null` = todos. */
+  tipos: readonly string[] | null;
+  /** Todos menos estes tipos (assunto "outros"); `null` = não exclui nada. */
+  tiposExcluidos: readonly string[] | null;
+  lida: boolean | null;
+  texto: string | null;
+  limite: number;
+}
+
 export interface RepositorioNotificacoes {
   /** Insere só para usuários que existem (um destinatário removido não quebra a operação de negócio). */
   inserir(notificacoes: Notificacao[]): Promise<void>;
   listarDoUsuario(usuarioId: string, limite: number): Promise<Notificacao[]>;
+  /** Histórico do usuário com filtros, mais recentes primeiro, e o total que atende aos filtros. */
+  filtrarDoUsuario(usuarioId: string, filtro: FiltroDeNotificacoes): Promise<{ itens: Notificacao[]; total: number }>;
   contarNaoLidas(usuarioId: string): Promise<number>;
   marcarLida(id: string, usuarioId: string, agora: Date): Promise<void>;
   marcarTodasLidas(usuarioId: string, agora: Date): Promise<void>;

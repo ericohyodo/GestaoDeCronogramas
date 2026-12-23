@@ -8,7 +8,7 @@ import { ExportarAnalisePdf } from './aplicacao/exportar-analise-pdf';
 import { ExportarPdf } from './aplicacao/exportar-pdf';
 import type { ConsultaDeAnalises, ConsultaDeCronogramas } from './aplicacao/portas';
 import { registrarIpcImpressao } from './apresentacao/controlador-ipc-impressao';
-import { DestinoDoArquivoElectron } from './infraestrutura/destino-do-arquivo-electron';
+import { DestinoDoArquivoElectron } from '../../nucleo/infraestrutura/destino-do-arquivo-electron';
 import { GeradorDePdfElectron, type OpcoesGeradorDePdf } from './infraestrutura/gerador-de-pdf-electron';
 
 export type { ConsultaDeAnalises, ConsultaDeCronogramas };
@@ -24,7 +24,13 @@ export function montarModuloImpressao(deps: DependenciasModuloImpressao): void {
     urlBase: deps.urlBase,
     caminhoDoPreload: deps.caminhoDoPreload,
   });
-  const destino = new DestinoDoArquivoElectron();
+  const destino = new DestinoDoArquivoElectron({
+    titulo: 'Salvar PDF',
+    nomeDoFiltro: 'PDF',
+    extensao: 'pdf',
+    artigoENome: 'o PDF',
+    prefixoDoLog: '[impressao]',
+  });
   registrarIpcImpressao(deps.ipc, {
     exportarPdf: new ExportarPdf(deps.consultaDeCronogramas, gerador, destino),
     exportarAnalisePdf: new ExportarAnalisePdf(deps.consultaDeAnalises, gerador, destino),

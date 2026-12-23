@@ -29,6 +29,10 @@ export interface ItemCustoMaterial {
   custoUnitario: number | null;
   custoTotal: number | null;
   ordem: number;
+  /** Múltiplos itens: produto a que o material pertence. */
+  itemId?: string | null;
+  /** Conjunto: peça a que o material pertence (chave dos blocos da Eng. Processo). */
+  bloco?: string | null;
 }
 
 export interface ItemCustoProcesso {
@@ -37,11 +41,18 @@ export interface ItemCustoProcesso {
   processo: string | null;
   maquina: string | null;
   pecasHora: number | null;
+  /** Eficiência (OEE, %) da operação, vinda da Eng. Processo; `null` quando não informada. */
+  eficiencia: number | null;
   qtdeColaboradores: number | null;
   taxaMod: number | null;
   taxaMoi: number | null;
   taxaGgf: number | null;
+  /** Por peça; no conjunto, por conjunto (já multiplicado por `quantidade`). */
   custoTotal: number | null;
+  /** Conjunto: peça a que a operação pertence. */
+  bloco?: string | null;
+  /** Conjunto: peças do componente em cada conjunto (padrão 1). */
+  quantidade?: number;
 }
 
 export interface SecaoCusto {
@@ -67,4 +78,24 @@ export function validarDescricaoDoItem(descricao: string): string {
 
 export function normalizarTextoDoItem(valor: string | null | undefined): string | null {
   return normalizarTextoOpcional(valor);
+}
+
+/**
+ * Custo por peça do Mapa de Custo: soma dos custos totais de materiais e de processo. Em múltiplos itens, cada
+ * produto tem o seu custo (materiais dele + o processo, igual para todos): aqui vale a média simples deles.
+ * @param dados listas do Mapa de Custo (ou `null` quando ainda não gravado)
+ * @returns a soma, ou `null` quando nenhuma linha tem custo total
+ */
+export function custoPorPeca(
+  dados: { materiais: readonly ItemCustoMaterial[]; processo: readonly ItemCustoProcesso[] } | null,
+): number | null {
+  if (!dados) return null;
+  const valoresDe = (itens: readonly { custoTotal: number | null }[]) =>
+    itens.map((item) => item.custoTotal).filter((valor): valor is number => valor != null);
+  const somar = (valores: number[]) => valores.reduce((total, valor) => total + valor, 0);
+  const materiais = valoresDe(dados.materiais);
+  const processo = valoresDe(dados.processo);
+  if (materiais.length + processo.length === 0) return null;
+  const produtos = new Set(dados.materiais.flatMap((item) => (item.itemId ? [item.itemId] : []))).size;
+  return somar(materiais) / Math.max(1, produtos) + somar(processo);
 }

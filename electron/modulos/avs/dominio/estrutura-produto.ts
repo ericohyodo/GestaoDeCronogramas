@@ -11,4 +11,10 @@ export interface NoEstrutura {
   descricao: string;
   quantidade: number | null;
   unidade: string | null;
+  /** Só embalagens: peças por embalagem (a quantidade é 1/peças). */
+  pecasPorEmbalagem: number | null;
+  /** Só embalagens: quantas embalagens levam as peças (quantidade = embalagens/peças). */
+  qtdEmbalagens: number | null;
+  /** Múltiplos itens: produto dono da árvore; `null` nas demais AVs. */
+  itemId?: string | null;
 }

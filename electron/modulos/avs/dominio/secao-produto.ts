@@ -1,3 +1,10 @@
+/** Item já existente parecido com um produto da AV (referência para a Eng. de Processo). */
+export interface ItemSimilar {
+  texto: string;
+  /** Chave do desenho (código) a que se refere; `null` = todos ou não informado. */
+  desenho: string | null;
+}
+
 export interface SecaoProduto {
   avId: string;
   descritivoTecnicoExistente: boolean | null;
@@ -35,7 +42,15 @@ export interface SecaoProduto {
   restricoesProjeto: string | null;
   infoComplementar: string | null;
   prazoPrototipoDias: number | null;
+  /** A peça é parecida com itens já existentes (referência para a Eng. de Processo). */
+  itemSimilar: boolean | null;
+  /** Itens similares indicados e o desenho da AV a que cada um se refere. */
+  itensSimilares: ItemSimilar[];
   complexidade: string | null;
+  /** Material principal da peça (lista fixa no contrato); referência para achar AVs parecidas. */
+  materialPrincipal: string | null;
+  /** Processo principal de fabricação (lista fixa no contrato); referência para achar AVs parecidas. */
+  processoPrincipal: string | null;
   atualizadoEm: Date | null;
   atualizadoPor: string | null;
 }

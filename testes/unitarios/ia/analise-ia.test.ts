@@ -69,6 +69,9 @@ class ModeloFalso implements ModeloDeAnalise {
     this.pedidosDeConversa.push(pedido);
     return { texto: 'resposta da IA', modelo: pedido.modelo };
   }
+  async sugerirSecao(): Promise<never> {
+    throw new Error('não usado');
+  }
 }
 
 class InstrucoesFalsas implements RepositorioDeInstrucoesIa {

@@ -6,6 +6,7 @@ import { QUANTIDADE_MAXIMA_DO_GRUPO, QUANTIDADE_MINIMA_DO_GRUPO } from '@contrat
 import { mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import { useAvsStore } from '../store/use-avs-store';
@@ -62,15 +63,12 @@ function Conteudo({ aoFechar }: { aoFechar: () => void }) {
         required
         autoFocus
       />
-      <CampoTexto
+      <CampoNumero
         rotulo="Quantidade de AVs (N)"
-        type="number"
-        min={QUANTIDADE_MINIMA_DO_GRUPO}
-        max={QUANTIDADE_MAXIMA_DO_GRUPO}
-        step={1}
+        maximo={QUANTIDADE_MAXIMA_DO_GRUPO}
         classeContainer="max-w-48"
-        value={quantidade}
-        onChange={(e) => setQuantidade(e.target.value)}
+        valor={quantidade}
+        aoMudar={(v) => setQuantidade(v)}
         dica={`De ${QUANTIDADE_MINIMA_DO_GRUPO} a ${QUANTIDADE_MAXIMA_DO_GRUPO}. Você vai direto para a primeira AV.`}
         required
       />

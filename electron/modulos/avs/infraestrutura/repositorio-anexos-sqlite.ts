@@ -7,6 +7,7 @@ interface LinhaAnexo {
   id: string;
   av_id: string;
   secao: Area;
+  desenho: string;
   nome_arquivo: string;
   nome_armazenado: string;
   tipo_mime: string | null;
@@ -20,6 +21,7 @@ function paraEntidade(linha: LinhaAnexo): Anexo {
     id: linha.id,
     avId: linha.av_id,
     secao: linha.secao,
+    desenho: linha.desenho,
     nomeArquivo: linha.nome_arquivo,
     nomeArmazenado: linha.nome_armazenado,
     tipoMime: linha.tipo_mime,
@@ -40,10 +42,11 @@ export class RepositorioAnexosSqlite implements RepositorioAnexos {
       obterPorId: db.prepare<[string], LinhaAnexo>('SELECT * FROM av_anexos WHERE id = ?'),
       inserir: db.prepare<[LinhaAnexo]>(`
         INSERT INTO av_anexos
-          (id, av_id, secao, nome_arquivo, nome_armazenado, tipo_mime, tamanho_bytes, usuario_id, criado_em)
+          (id, av_id, secao, desenho, nome_arquivo, nome_armazenado, tipo_mime, tamanho_bytes, usuario_id, criado_em)
         VALUES
-          (@id, @av_id, @secao, @nome_arquivo, @nome_armazenado, @tipo_mime, @tamanho_bytes, @usuario_id, @criado_em)
+          (@id, @av_id, @secao, @desenho, @nome_arquivo, @nome_armazenado, @tipo_mime, @tamanho_bytes, @usuario_id, @criado_em)
       `),
+      definirDesenho: db.prepare<[string, string]>('UPDATE av_anexos SET desenho = ? WHERE id = ?'),
       excluir: db.prepare<[string]>('DELETE FROM av_anexos WHERE id = ?'),
     };
   }
@@ -62,6 +65,7 @@ export class RepositorioAnexosSqlite implements RepositorioAnexos {
       id: anexo.id,
       av_id: anexo.avId,
       secao: anexo.secao,
+      desenho: anexo.desenho,
       nome_arquivo: anexo.nomeArquivo,
       nome_armazenado: anexo.nomeArmazenado,
       tipo_mime: anexo.tipoMime,
@@ -69,6 +73,10 @@ export class RepositorioAnexosSqlite implements RepositorioAnexos {
       usuario_id: anexo.usuarioId,
       criado_em: anexo.criadoEm.toISOString(),
     });
+  }
+
+  async definirDesenho(id: string, desenho: string): Promise<void> {
+    this.sql.definirDesenho.run(desenho, id);
   }
 
   async excluir(id: string): Promise<void> {

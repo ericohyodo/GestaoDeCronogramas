@@ -4,12 +4,8 @@ export interface GeradorDePdf {
   gerar(rota: string, titulo: string): Promise<Uint8Array>;
 }
 
-/** Onde o PDF vai parar: a pessoa escolhe o arquivo, e ele é gravado e aberto. */
-export interface DestinoDoArquivo {
-  /** `null` quando a escolha é cancelada. */
-  escolher(nomeSugerido: string): Promise<string | null>;
-  gravarEAbrir(caminho: string, conteudo: Uint8Array): Promise<void>;
-}
+/** Onde o PDF vai parar (porta comum do núcleo). */
+export type { DestinoDoArquivo } from '../../../nucleo/aplicacao/portas/destino-do-arquivo';
 
 /** O módulo não conhece Cronogramas: a raiz de composição liga esta porta à API pública dele. */
 export interface ConsultaDeCronogramas {

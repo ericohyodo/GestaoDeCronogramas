@@ -2,7 +2,7 @@ import type { NoEstrutura } from '../dominio/estrutura-produto';
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
 import type { AreaInvestimento, ClassificacaoInvestimento, Investimento } from '../dominio/investimento';
 import type { DadosSecaoProduto, RepositorioSecaoProduto } from '../dominio/repositorio-secao-produto';
-import type { SecaoProduto } from '../dominio/secao-produto';
+import type { ItemSimilar, SecaoProduto } from '../dominio/secao-produto';
 
 interface LinhaSecaoProduto {
   av_id: string;
@@ -41,7 +41,11 @@ interface LinhaSecaoProduto {
   restricoes_projeto: string | null;
   info_complementar: string | null;
   prazo_prototipo_dias: number | null;
+  item_similar: number | null;
+  itens_similares: string | null;
   complexidade: string | null;
+  material_principal: string | null;
+  processo_principal: string | null;
   atualizado_em: string | null;
   atualizado_por: string | null;
 }
@@ -66,6 +70,9 @@ interface LinhaNoEstrutura {
   descricao: string;
   quantidade: number | null;
   unidade: string | null;
+  pecas_por_embalagem: number | null;
+  qtd_embalagens: number | null;
+  item_id: string | null;
 }
 
 const AREA = 'produto' as const;
@@ -86,8 +93,8 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
       ),
       excluirEstrutura: db.prepare<[string]>('DELETE FROM av_estrutura_produto WHERE av_id = ?'),
       inserirNoEstrutura: db.prepare<[LinhaNoEstrutura]>(`
-        INSERT INTO av_estrutura_produto (id, av_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade)
-        VALUES (@id, @av_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade)
+        INSERT INTO av_estrutura_produto (id, av_id, pai_id, ordem, tipo, codigo, descricao, quantidade, unidade, pecas_por_embalagem, qtd_embalagens, item_id)
+        VALUES (@id, @av_id, @pai_id, @ordem, @tipo, @codigo, @descricao, @quantidade, @unidade, @pecas_por_embalagem, @qtd_embalagens, @item_id)
       `),
       salvarSecao: db.prepare<[LinhaSecaoProduto]>(`
         INSERT INTO av_secao_produto (
@@ -100,7 +107,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           descritivo_tecnico_link, desenho_2d_link, desenho_3d_link, desenho_interfaces_link,
           normas_tecnicas_link, requisitos_cliente_link, requisitos_garantia_link, escopo_tecnico,
           riscos_projeto, premissas_projeto, recursos_projeto, restricoes_projeto,
-          info_complementar, prazo_prototipo_dias, complexidade, atualizado_em, atualizado_por
+          info_complementar, prazo_prototipo_dias, item_similar, itens_similares, complexidade, material_principal, processo_principal, atualizado_em, atualizado_por
         ) VALUES (
           @av_id, @descritivo_tecnico_existente, @descritivo_tecnico_disponivel, @desenho_2d_existente,
           @desenho_2d_disponivel, @desenho_3d_existente, @desenho_3d_disponivel,
@@ -111,7 +118,7 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           @descritivo_tecnico_link, @desenho_2d_link, @desenho_3d_link, @desenho_interfaces_link,
           @normas_tecnicas_link, @requisitos_cliente_link, @requisitos_garantia_link, @escopo_tecnico,
           @riscos_projeto, @premissas_projeto, @recursos_projeto, @restricoes_projeto,
-          @info_complementar, @prazo_prototipo_dias, @complexidade, @atualizado_em, @atualizado_por
+          @info_complementar, @prazo_prototipo_dias, @item_similar, @itens_similares, @complexidade, @material_principal, @processo_principal, @atualizado_em, @atualizado_por
         )
         ON CONFLICT (av_id) DO UPDATE SET
           descritivo_tecnico_existente  = excluded.descritivo_tecnico_existente,
@@ -149,7 +156,11 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
           restricoes_projeto   = excluded.restricoes_projeto,
           info_complementar    = excluded.info_complementar,
           prazo_prototipo_dias = excluded.prazo_prototipo_dias,
+          item_similar         = excluded.item_similar,
+          itens_similares      = excluded.itens_similares,
           complexidade         = excluded.complexidade,
+          material_principal   = excluded.material_principal,
+          processo_principal   = excluded.processo_principal,
           atualizado_em       = excluded.atualizado_em,
           atualizado_por       = excluded.atualizado_por
       `),
@@ -174,25 +185,41 @@ export class RepositorioSecaoProdutoSqlite implements RepositorioSecaoProduto {
     };
   }
 
+  async salvarEstrutura(avId: string, estrutura: NoEstrutura[]): Promise<void> {
+    this.db.transaction(() => {
+      // Embalagem gravada antes da primeira gravação da aba: cria a seção vazia, senão a leitura não a vê.
+      this.db.prepare('INSERT OR IGNORE INTO av_secao_produto (av_id) VALUES (?)').run(avId);
+      this.gravarEstrutura(avId, estrutura);
+    })();
+  }
+
+  /** Troca a estrutura da AV (dentro de uma transação aberta por quem chama). */
+  private gravarEstrutura(avId: string, estrutura: NoEstrutura[]): void {
+    this.sql.excluirEstrutura.run(avId);
+    // A lista vem com o pai antes dos filhos, então a chave estrangeira do pai já existe ao inserir.
+    for (const no of estrutura) {
+      this.sql.inserirNoEstrutura.run({
+        id: no.id,
+        av_id: avId,
+        pai_id: no.paiId,
+        ordem: no.ordem,
+        tipo: no.tipo,
+        codigo: no.codigo,
+        descricao: no.descricao,
+        quantidade: no.quantidade,
+        unidade: no.unidade,
+        pecas_por_embalagem: no.pecasPorEmbalagem,
+        qtd_embalagens: no.qtdEmbalagens ?? null,
+        item_id: no.itemId ?? null,
+      });
+    }
+  }
+
   async salvar(dados: DadosSecaoProduto): Promise<void> {
     const avId = dados.secao.avId;
     this.db.transaction(() => {
       this.sql.salvarSecao.run(paraSecaoLinha(dados.secao));
-      this.sql.excluirEstrutura.run(avId);
-      // A lista vem com o pai antes dos filhos, então a chave estrangeira do pai já existe ao inserir.
-      for (const no of dados.estrutura) {
-        this.sql.inserirNoEstrutura.run({
-          id: no.id,
-          av_id: avId,
-          pai_id: no.paiId,
-          ordem: no.ordem,
-          tipo: no.tipo,
-          codigo: no.codigo,
-          descricao: no.descricao,
-          quantidade: no.quantidade,
-          unidade: no.unidade,
-        });
-      }
+      this.gravarEstrutura(avId, dados.estrutura);
       this.sql.excluirInvestimentos.run(avId, AREA);
       for (const item of dados.investimentos) {
         this.sql.inserirInvestimento.run(paraInvestimentoLinha(avId, item));
@@ -212,6 +239,9 @@ function paraNoEntidade(linha: LinhaNoEstrutura): NoEstrutura {
     descricao: linha.descricao,
     quantidade: linha.quantidade,
     unidade: linha.unidade,
+    pecasPorEmbalagem: linha.pecas_por_embalagem,
+    qtdEmbalagens: linha.qtd_embalagens ?? null,
+    itemId: linha.item_id ?? null,
   };
 }
 
@@ -221,6 +251,26 @@ function paraBool(valor: number | null): boolean | null {
 
 function paraBoolLinha(valor: boolean | null | undefined): number | null {
   return valor == null ? null : valor ? 1 : 0;
+}
+
+/**
+ * Lê a lista JSON de itens similares: textos (sem código indicado) ou pares texto/desenho. Conteúdo inválido vira
+ * lista vazia (não derruba a tela).
+ */
+export function lerItensSimilares(valor: string | null): ItemSimilar[] {
+  if (!valor) return [];
+  try {
+    const lista: unknown = JSON.parse(valor);
+    if (!Array.isArray(lista)) return [];
+    return lista.flatMap((item: unknown): ItemSimilar[] => {
+      if (typeof item === 'string') return [{ texto: item, desenho: null }];
+      if (typeof item !== 'object' || item === null) return [];
+      const { texto, desenho } = item as Record<string, unknown>;
+      return typeof texto === 'string' ? [{ texto, desenho: typeof desenho === 'string' ? desenho : null }] : [];
+    });
+  } catch {
+    return [];
+  }
 }
 
 function paraSecaoEntidade(linha: LinhaSecaoProduto): SecaoProduto {
@@ -261,7 +311,11 @@ function paraSecaoEntidade(linha: LinhaSecaoProduto): SecaoProduto {
     restricoesProjeto: linha.restricoes_projeto,
     infoComplementar: linha.info_complementar,
     prazoPrototipoDias: linha.prazo_prototipo_dias,
+    itemSimilar: paraBool(linha.item_similar),
+    itensSimilares: lerItensSimilares(linha.itens_similares),
     complexidade: linha.complexidade,
+    materialPrincipal: linha.material_principal,
+    processoPrincipal: linha.processo_principal,
     atualizadoEm: linha.atualizado_em ? new Date(linha.atualizado_em) : null,
     atualizadoPor: linha.atualizado_por,
   };
@@ -305,7 +359,13 @@ function paraSecaoLinha(secao: SecaoProduto): LinhaSecaoProduto {
     restricoes_projeto: secao.restricoesProjeto,
     info_complementar: secao.infoComplementar,
     prazo_prototipo_dias: secao.prazoPrototipoDias,
+    item_similar: paraBoolLinha(secao.itemSimilar),
+    itens_similares: secao.itensSimilares.length
+      ? JSON.stringify(secao.itensSimilares.map((item) => (item.desenho === null ? item.texto : item)))
+      : null,
     complexidade: secao.complexidade,
+    material_principal: secao.materialPrincipal,
+    processo_principal: secao.processoPrincipal,
     atualizado_em: secao.atualizadoEm ? secao.atualizadoEm.toISOString() : null,
     atualizado_por: secao.atualizadoPor,
   };

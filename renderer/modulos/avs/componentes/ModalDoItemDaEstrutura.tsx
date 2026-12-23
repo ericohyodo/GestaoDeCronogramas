@@ -1,11 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { FILHOS_PERMITIDOS_NA_ESTRUTURA, TIPOS_NO_ESTRUTURA, type TipoNoEstruturaDTO } from '@contratos/avs.contrato';
 import { Botao } from '@/compartilhado/ui/Botao';
-import { CampoTexto, Selecao } from '@/compartilhado/ui/Campos';
+import { Campo, CampoTexto, CLASSE_CAMPO, Selecao } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
+import { CampoQuantidade } from './CampoQuantidade';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import { IconeDeEstrutura } from './IconesDeEstrutura';
+import { formatarQuantidade, pecasValidas, quantidadeDasPecas } from '../quantidade-da-embalagem';
 
 /** Um item da estrutura na tela. A lista é plana; a árvore é montada a partir de `paiChave`. */
 export interface NoEditavel {
@@ -16,6 +19,12 @@ export interface NoEditavel {
   descricao: string;
   quantidade: string;
   unidade: string;
+  /** Só embalagens: peças por embalagem (texto da tela). Vazio = quantidade digitada à mão. */
+  pecasPorEmbalagem: string;
+  /** Só embalagens: quantas embalagens levam essas peças (texto da tela). Vazio = 1. */
+  qtdEmbalagens: string;
+  /** AV de múltiplos itens: produto dono da árvore. */
+  itemId?: string | null;
 }
 
 export type DadosDoItem = Omit<NoEditavel, 'chave'>;
@@ -46,6 +55,7 @@ export function profundidades(nos: readonly NoEditavel[]): Map<string, number> {
 
 export const rotuloDoNivel = (nivel: number) => `${nivel}º nível`;
 
+
 const nomeDoItem = (no: Pick<NoEditavel, 'codigo' | 'descricao'>) =>
   [no.codigo.trim(), no.descricao.trim()].filter(Boolean).join(' — ') || '(sem descrição)';
 
@@ -58,6 +68,7 @@ export function ModalDoItemDaEstrutura({
   nos,
   paiInicial,
   edicao,
+  tipos,
   aoConfirmar,
   aoFechar,
 }: {
@@ -67,6 +78,8 @@ export function ModalDoItemDaEstrutura({
   paiInicial: string | null;
   /** Quando informado, edita este item (tipo e posição não mudam). */
   edicao: NoEditavel | null;
+  /** Tipos que podem ser incluídos (padrão: todos). */
+  tipos?: readonly TipoNoEstruturaDTO[];
   aoConfirmar: (dados: DadosDoItem) => void;
   aoFechar: () => void;
 }) {
@@ -82,7 +95,7 @@ export function ModalDoItemDaEstrutura({
       }
       largura="sm"
     >
-      <Conteudo nos={nos} paiInicial={paiInicial} edicao={edicao} aoConfirmar={aoConfirmar} aoFechar={aoFechar} />
+      <Conteudo nos={nos} paiInicial={paiInicial} edicao={edicao} tipos={tipos} aoConfirmar={aoConfirmar} aoFechar={aoFechar} />
     </Modal>
   );
 }
@@ -91,12 +104,15 @@ function Conteudo({
   nos,
   paiInicial,
   edicao,
+  tipos = TIPOS_NO_ESTRUTURA,
   aoConfirmar,
   aoFechar,
 }: {
   nos: NoEditavel[];
   paiInicial: string | null;
   edicao: NoEditavel | null;
+  /** Tipos que podem ser incluídos (o bloco Materiais não inclui embalagens). */
+  tipos?: readonly TipoNoEstruturaDTO[];
   aoConfirmar: (dados: DadosDoItem) => void;
   aoFechar: () => void;
 }) {
@@ -111,7 +127,22 @@ function Conteudo({
   const [codigo, setCodigo] = useState(edicao?.codigo ?? '');
   const [descricao, setDescricao] = useState(edicao?.descricao ?? '');
   const [quantidade, setQuantidade] = useState(edicao?.quantidade ?? '1');
+  const idQuantidade = useId();
   const [unidade, setUnidade] = useState(edicao?.unidade ?? 'un');
+  const [pecasPorEmbalagem, setPecasPorEmbalagem] = useState(edicao?.pecasPorEmbalagem ?? '');
+  const [qtdEmbalagens, setQtdEmbalagens] = useState(edicao?.qtdEmbalagens || '1');
+  const embalagensOk = pecasValidas(qtdEmbalagens) !== null;
+  const ehEmbalagem = tipo === 'embalagem';
+  // Embalagem nova exige as peças; uma antiga (só com quantidade) pode continuar sem, até alguém preencher.
+  const embalagemLegada = ehEmbalagem && !!edicao && edicao.pecasPorEmbalagem.trim() === '';
+  const pecasOk = !ehEmbalagem || pecasValidas(pecasPorEmbalagem) !== null || (embalagemLegada && pecasPorEmbalagem.trim() === '');
+
+  const mudarTipo = (novo: TipoNoEstruturaDTO) => {
+    setTipo(novo);
+    // Embalagem é contada por peça: a unidade padrão passa a ser a da embalagem (caixa).
+    if (novo === 'embalagem' && unidade === 'un') setUnidade('cx');
+    if (novo !== 'embalagem' && unidade === 'cx') setUnidade('un');
+  };
 
   // Um nível N > 1 existe quando há algum item de nível N-1 que aceita filhos.
   const maiorNivelPai = Math.max(0, ...nos.filter(podeReceber).map((no) => nivelDe.get(no.chave) ?? 1));
@@ -124,7 +155,8 @@ function Conteudo({
     setPaiChave(null);
   };
 
-  const podeInserir = !!descricao.trim() && (!!edicao || nivel === 1 || !!paiEscolhido);
+  const podeInserir = !!descricao.trim() && pecasOk && (!ehEmbalagem || embalagensOk) && (!!edicao || nivel === 1 || !!paiEscolhido);
+  const pecasInformadas = ehEmbalagem ? pecasValidas(pecasPorEmbalagem) : null;
 
   const enviar = () => {
     if (!podeInserir) return;
@@ -133,8 +165,10 @@ function Conteudo({
       tipo,
       codigo: codigo.trim(),
       descricao: descricao.trim(),
-      quantidade,
+      quantidade: pecasInformadas !== null ? quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens) : quantidade,
       unidade: unidade.trim(),
+      pecasPorEmbalagem: pecasInformadas !== null ? String(pecasInformadas) : '',
+      qtdEmbalagens: pecasInformadas !== null ? String(pecasValidas(qtdEmbalagens) ?? 1) : '',
     });
     aoFechar();
   };
@@ -157,8 +191,8 @@ function Conteudo({
             rotulo="Tipo"
             ajuda="Conjunto: subconjunto montado. Componente: peça ou item fabricado/comprado. Matéria-prima: material bruto (barra, chapa, granulado). Componentes e matérias-primas vão para as matérias-primas do Mapa de Custo. Embalagem: embalagem do produto. Insumo: material consumido na fabricação."
             value={tipo}
-            onChange={(e) => setTipo(e.target.value as TipoNoEstruturaDTO)}
-            opcoes={TIPOS_NO_ESTRUTURA.map((valor) => ({ valor, rotulo: ROTULO_DO_TIPO[valor] }))}
+            onChange={(e) => mudarTipo(e.target.value as TipoNoEstruturaDTO)}
+            opcoes={tipos.map((valor) => ({ valor, rotulo: ROTULO_DO_TIPO[valor] }))}
           />
           <div className="flex items-center gap-2 rounded-lg border border-borda/60 px-3 py-2 text-sm">
             <IconeDeEstrutura tipo={tipo} />
@@ -184,9 +218,58 @@ function Conteudo({
           )}
         </>
       )}
+      {ehEmbalagem && (
+        <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-3 gap-3">
+            <CampoNumero
+              rotulo="Qtde. de embalagens"
+              ajuda="Quantas embalagens levam as peças ao lado. Ex.: 2 caixas para 100 peças."
+              required
+              valor={qtdEmbalagens}
+              aoMudar={(v) => setQtdEmbalagens(v)}
+            />
+            <CampoNumero
+              rotulo="Qtde. de peças"
+              ajuda="Quantas peças do produto vão nessas embalagens. A estrutura recebe a fração por peça: 1 caixa para 50 peças = 0,02 caixa por peça."
+              required={!embalagemLegada}
+              valor={pecasPorEmbalagem}
+              aoMudar={(v) => setPecasPorEmbalagem(v)}
+            />
+            <CampoTexto
+              rotulo="Unidade da embalagem"
+              value={unidade}
+              onChange={(e) => setUnidade(e.target.value)}
+              placeholder="cx, sc, pallet…"
+            />
+          </div>
+          <p className="text-xs text-texto-secundario">
+            {pecasInformadas !== null
+              ? !embalagensOk
+                ? 'A quantidade de embalagens deve ser um número inteiro maior que zero.'
+                : `Quantidade na estrutura: ${qtdEmbalagens}/${pecasInformadas} = ${formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens))} ${unidade.trim() || 'un'} por peça.`
+              : embalagemLegada
+                ? 'Embalagem antiga, com quantidade digitada. Informe as peças para calcular automaticamente.'
+                : 'Informe um número inteiro maior que zero.'}
+          </p>
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-3">
-        <CampoTexto rotulo="Quantidade" type="number" min={0} step="any" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
-        <CampoTexto rotulo="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, kg, m…" />
+        {pecasInformadas !== null ? (
+          <CampoTexto rotulo="Quantidade" value={formatarQuantidade(quantidadeDasPecas(pecasPorEmbalagem, qtdEmbalagens))} readOnly disabled />
+        ) : (
+          <Campo id={idQuantidade} rotulo="Quantidade">
+            <CampoQuantidade
+              id={idQuantidade}
+              className={`${CLASSE_CAMPO} h-9 text-right tabular-nums`}
+              valor={quantidade}
+              aoMudar={setQuantidade}
+              placeholder="0,000"
+            />
+          </Campo>
+        )}
+        {!ehEmbalagem && (
+          <CampoTexto rotulo="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, kg, m…" />
+        )}
         <CampoTexto rotulo="Código" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
       </div>
       <CampoTexto

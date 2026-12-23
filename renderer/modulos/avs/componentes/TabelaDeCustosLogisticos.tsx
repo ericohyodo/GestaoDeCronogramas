@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { Ajuda } from '@/compartilhado/ui/Ajuda';
 import { formatarMoeda } from '@/compartilhado/formatacao';
+import { EntradaNumero } from '@/compartilhado/ui/CampoNumero';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 import { CelulaCabecalho, CelulaTabela, LinhaTabela, Tabela } from '@/compartilhado/ui/Tabela';
 import { CLASSE_CELULA_EDITAVEL } from './TabelaDeMateriais';
@@ -25,12 +26,15 @@ export function TabelaDeCustosLogisticos({
   aoAdicionar,
   aoRemover,
   aoLimpar,
+  desabilitado = false,
 }: {
   linhas: LinhaCustoLogisticoEditavel[];
   aoMudar: (chave: string, campo: keyof LinhaCustoLogisticoEditavel, valor: string) => void;
   aoAdicionar: () => void;
   aoRemover: (chave: string) => void;
   aoLimpar: () => void;
+  /** Bloqueia novas linhas (ex.: PCP declarou "Sem alterações significativas"). */
+  desabilitado?: boolean;
 }) {
   const total = linhas.reduce((soma, linha) => soma + (Number(linha.valor) || 0), 0);
 
@@ -43,7 +47,7 @@ export function TabelaDeCustosLogisticos({
         </div>
         <div className="flex items-center gap-2">
           <BotaoLimparCampos aoLimpar={aoLimpar} disabled={linhas.length === 0} />
-          <BotaoIcone icone={Plus} rotulo="Adicionar custo logístico" onClick={aoAdicionar} />
+          <BotaoIcone icone={Plus} rotulo="Adicionar custo logístico" onClick={aoAdicionar} disabled={desabilitado} />
         </div>
       </div>
       {linhas.length > 0 && (
@@ -75,14 +79,13 @@ export function TabelaDeCustosLogisticos({
                     />
                   </CelulaTabela>
                   <CelulaTabela>
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
+                    <EntradaNumero
+                      casas={2}
                       aria-label={`Valor do custo ${indice + 1}`}
                       className={CLASSE_CELULA_EDITAVEL}
-                      value={linha.valor}
-                      onChange={(e) => aoMudar(linha.chave, 'valor', e.target.value)}
+                      moeda
+                      valor={linha.valor}
+                      aoMudar={(v) => aoMudar(linha.chave, 'valor', v)}
                     />
                   </CelulaTabela>
                   <CelulaTabela className="pr-3">

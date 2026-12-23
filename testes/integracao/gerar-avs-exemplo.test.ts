@@ -4,6 +4,7 @@ import { AtualizarComercial } from '../../electron/modulos/avs/aplicacao/casos-d
 import { AvancarEtapa } from '../../electron/modulos/avs/aplicacao/casos-de-uso/avancar-etapa';
 import { CriarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/criar-av';
 import { DeclinarAv } from '../../electron/modulos/avs/aplicacao/casos-de-uso/declinar-av';
+import { InformarEnvioDaProposta } from '../../electron/modulos/avs/aplicacao/casos-de-uso/informar-envio-da-proposta';
 import { FinalizarECriarPreSd } from '../../electron/modulos/avs/aplicacao/casos-de-uso/finalizar-e-criar-pre-sd';
 import { GerarAvsExemplo } from '../../electron/modulos/avs/aplicacao/casos-de-uso/gerar-avs-exemplo';
 import { SalvarSecaoCusto } from '../../electron/modulos/avs/aplicacao/casos-de-uso/salvar-secao-custo';
@@ -83,6 +84,55 @@ describe('GerarAvsExemplo', () => {
     expect(await repositorio.listar()).toHaveLength(25);
   });
 
+  it('só designa em cada área quem tem a atribuição dela (modo apresentação, 0.13.0+)', async () => {
+    // Mesmo cenário do modo apresentação: a validação de competências do CriarAv ligada, e usuários com
+    // atribuições diferentes (o rodízio antigo punha o Allan, só de Processo, na Eng. Produto).
+    const relogio = new RelogioFixo();
+    const perfis = new RepositorioPerfisAvSqlite(db);
+    const equipe = [
+      { id: 'u1', nome: 'Erico', competencias: ['comercial'] },
+      { id: 'u2', nome: 'Allan', competencias: ['processo'] },
+      { id: 'u3', nome: 'Thiago', competencias: ['pcp', 'custo'] },
+      { id: 'u4', nome: 'Paula', competencias: ['produto'] },
+    ] as const;
+    for (const u of equipe.slice(1)) {
+      await new RepositorioUsuariosSqlite(db).salvar(
+        Usuario.criar({ id: u.id, nome: u.nome, login: u.nome.toLowerCase(), senhaHash: 'h', perfil: 'usuario', agora: relogio.agora() }),
+      );
+    }
+    for (const u of equipe) {
+      await perfis.salvarPerfil({ usuarioId: u.id, papelAv: 'padrao', competencias: [...u.competencias], papeisEspeciais: [] });
+    }
+    const consulta: ConsultaDeUsuarios = {
+      usuarioAtual: () => ({ id: 'u1', nome: 'Erico', perfil: 'administrador' }),
+      listarAtivos: async () => equipe.map(({ id, nome }) => ({ id, nome })),
+      obterPerfilGlobal: async (id) => (id === 'u1' ? 'administrador' : 'usuario'),
+    };
+    const historico = new RepositorioHistoricoAvSqlite(db);
+    const autorizacao = new AutorizacaoAv(consulta, perfis);
+    const ids = new GeradorDeIdSequencial('c');
+    const criarAv = new CriarAv(repositorio, relogio, ids, consulta, autorizacao, undefined, undefined, null, null, null, perfis);
+    const comCompetencias = new GerarAvsExemplo(
+      repositorio,
+      historico,
+      autorizacao,
+      consulta,
+      relogio,
+      ids,
+      criarAv,
+      new AtualizarComercial(repositorio, autorizacao, consulta),
+      new SalvarSecaoProduto(repositorio, new RepositorioSecaoProdutoSqlite(db), autorizacao, relogio, ids),
+      new SalvarSecaoProcesso(repositorio, new RepositorioSecaoProcessoSqlite(db), autorizacao, relogio, ids),
+      new SalvarSecaoCusto(repositorio, new RepositorioSecaoCustoSqlite(db), autorizacao, relogio, ids),
+      new AvancarEtapa(repositorio, historico, autorizacao, relogio, ids, consulta),
+      new DeclinarAv(repositorio, historico, autorizacao, relogio, ids, consulta),
+    );
+
+    expect(await comCompetencias.executar()).toEqual({ criadas: 25, jaExistiam: false });
+    const av = (await repositorio.listar())[0]!;
+    expect(av.membros).toMatchObject({ produto: 'u4', processo: 'u2', pcp: 'u3', custo: 'u3' });
+  });
+
   it('recusa quem não é administrador', async () => {
     perfil = 'gestor';
     await expect(gerar.executar()).rejects.toThrow(/administradores/);
@@ -116,14 +166,31 @@ describe('Finalizar AV e criar Pré-SD', () => {
     );
     const criada = await new CriarAv(repositorio, relogio, ids, consulta, autorizacao).executar({ descricao: 'X' });
 
-    // Ainda na etapa Comercial: não pode finalizar.
-    await expect(finalizar.executar(criada.id)).rejects.toThrow(/Libere/);
+    const informar = new InformarEnvioDaProposta(repositorio, autorizacao, relogio, consulta);
+    // Ainda na etapa Comercial: não pode finalizar nem informar o envio.
+    await expect(finalizar.executar(criada.id)).rejects.toThrow(/Finalização Comercial/);
+    await expect(informar.executar({ avId: criada.id, data: '2026-09-21' })).rejects.toThrow(/Finalização Comercial/);
 
+    // No Mapa de Custo também não (antes da 0.21.0 podia).
     const av = (await repositorio.obterPorId(criada.id))!;
     av.moverParaEtapa(5);
     await repositorio.salvar(av);
+    await expect(finalizar.executar(criada.id)).rejects.toThrow(/Finalização Comercial/);
+
+    // Na Finalização Comercial, sem a data de envio da proposta, não finaliza.
+    av.moverParaEtapa(6);
+    await repositorio.salvar(av);
+    await expect(finalizar.executar(criada.id)).rejects.toThrow(/data de envio da proposta/);
+    await expect(informar.executar({ avId: criada.id, data: '2099-01-01' })).rejects.toThrow(/futuro/);
+    await expect(informar.executar({ avId: criada.id, data: '2026-02-30' })).rejects.toThrow(/inválida/);
+    expect((await informar.executar({ avId: criada.id, data: '2026-09-21' })).propostaEnviada).toBe(true);
+    const desfeita = await informar.executar({ avId: criada.id, data: null });
+    expect(desfeita).toMatchObject({ propostaEnviada: false, dataProposta: null });
+    const informada = await informar.executar({ avId: criada.id, data: '2026-09-20' });
+    expect(new Date(informada.dataProposta!).getDate()).toBe(20);
 
     const sd = await finalizar.executar(criada.id);
+    expect(sd.dataEnvioCotacao).toBe('2026-09-20');
     expect(sd.numero).toBe(criada.numero.replace('AV', 'SD'));
     expect(sd.numeroProjeto).toBe(criada.numero.replace('AV', 'PRO'));
     expect((await repositorio.obterPorId(criada.id))?.etapaAtual).toBe(7);

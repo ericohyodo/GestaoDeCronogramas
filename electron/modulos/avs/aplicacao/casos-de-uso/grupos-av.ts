@@ -105,13 +105,12 @@ export class CriarGrupoDeAvs implements CasoDeUso<CriarGrupoAvEntrada, GrupoAvDT
 }
 
 /** Campos comerciais herdados do grupo. Ficam de fora os que mudam de produto para produto
- * (descrição, código do cliente, volume anual, linha e programa: ver `CAMPOS_DO_PRODUTO`). */
+ * (descrição, código do cliente, volume anual, linha e programa: ver `CAMPOS_DO_PRODUTO`). Origem e Ano SOP/EOP
+ * saíram da tela na 0.18.0 e deixam de ser copiados. */
 const CAMPOS_COMERCIAIS_DO_GRUPO = [
   'cliente',
   'solicitante',
   'prazoCliente',
-  'anoSopEop',
-  'origemProjeto',
   'familia',
   'localEntrega',
   'conceitoLogistico',

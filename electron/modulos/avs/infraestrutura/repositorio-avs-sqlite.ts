@@ -1,9 +1,23 @@
 import type { BancoDeDados } from '../../../nucleo/infraestrutura/banco/conexao-sqlite';
-import type { Area } from '../dominio/area';
+import type { AreaEquipe } from '../dominio/area';
 import { Av } from '../dominio/av';
+import type { ComposicaoAv, ItemDaAv } from '../dominio/composicao-av';
 import type { RepositorioAvs } from '../dominio/repositorio-avs';
 
+interface LinhaItemDaAv {
+  id: string;
+  av_id: string;
+  ordem: number;
+  codigo: string;
+  descricao: string;
+  volume_anual: number | null;
+}
+
 interface LinhaAv {
+  composicao: ComposicaoAv;
+  tipo: 'completa' | 'portfolio';
+  item_portfolio_id: string | null;
+  pasta: string | null;
   id: string;
   numero: string;
   sequencial: number;
@@ -37,6 +51,7 @@ interface LinhaAv {
   membro_processo: string | null;
   membro_pcp: string | null;
   membro_custo: string | null;
+  membro_embalagem: string | null;
   proposta_enviada: number;
   data_proposta: string | null;
   cronograma_id: string | null;
@@ -58,7 +73,7 @@ const SELECT_AV = `
 export class RepositorioAvsSqlite implements RepositorioAvs {
   private readonly sql;
 
-  constructor(db: BancoDeDados) {
+  constructor(private readonly db: BancoDeDados) {
     this.sql = {
       listar: db.prepare<[], LinhaAv>(`${SELECT_AV} ORDER BY av.criado_em DESC`),
       obterPorId: db.prepare<[string], LinhaAv>(`${SELECT_AV} WHERE av.id = ?`),
@@ -73,16 +88,18 @@ export class RepositorioAvsSqlite implements RepositorioAvs {
           contato_tecnico, data_fechamento, programa, volume_anual, ano_sop_eop, resp_abertura,
           linha, origem_projeto, familia, local_entrega, conceito_logistico, resp_embalagem,
           info_complementar_comercial, etapa_atual, membro_comercial, membro_produto,
-          membro_processo, membro_pcp, membro_custo, proposta_enviada, data_proposta,
-          cronograma_id, criado_por, criado_em, grupo_id, campos_pendentes
+          membro_processo, membro_pcp, membro_custo, membro_embalagem, proposta_enviada, data_proposta,
+          cronograma_id, criado_por, criado_em, grupo_id, campos_pendentes, tipo, item_portfolio_id, pasta,
+          composicao
         ) VALUES (
           @id, @numero, @sequencial, @ano, @cliente, @codigo, @descricao, @complexidade, @solicitante,
           @prazo_cliente, @desenho_cliente_ref, @contato_comercial, @email_comercial, @fone_comercial,
           @contato_tecnico, @data_fechamento, @programa, @volume_anual, @ano_sop_eop, @resp_abertura,
           @linha, @origem_projeto, @familia, @local_entrega, @conceito_logistico, @resp_embalagem,
           @info_complementar_comercial, @etapa_atual, @membro_comercial, @membro_produto,
-          @membro_processo, @membro_pcp, @membro_custo, @proposta_enviada, @data_proposta,
-          @cronograma_id, @criado_por, @criado_em, @grupo_id, @campos_pendentes
+          @membro_processo, @membro_pcp, @membro_custo, @membro_embalagem, @proposta_enviada, @data_proposta,
+          @cronograma_id, @criado_por, @criado_em, @grupo_id, @campos_pendentes, @tipo, @item_portfolio_id, @pasta,
+          @composicao
         )
         ON CONFLICT (id) DO UPDATE SET
           cliente                     = excluded.cliente,
@@ -115,24 +132,69 @@ export class RepositorioAvsSqlite implements RepositorioAvs {
           membro_processo             = excluded.membro_processo,
           membro_pcp                  = excluded.membro_pcp,
           membro_custo                = excluded.membro_custo,
+          membro_embalagem            = excluded.membro_embalagem,
           proposta_enviada            = excluded.proposta_enviada,
           data_proposta               = excluded.data_proposta,
-          cronograma_id               = excluded.cronograma_id
+          cronograma_id               = excluded.cronograma_id,
+          pasta                       = excluded.pasta,
+          composicao                  = excluded.composicao
       `),
+      listarItens: db.prepare<[], LinhaItemDaAv>('SELECT * FROM av_itens ORDER BY av_id, ordem'),
+      itensDaAv: db.prepare<[string], LinhaItemDaAv>('SELECT * FROM av_itens WHERE av_id = ? ORDER BY ordem'),
+      // Lista de ids em JSON: a exclusão leva junto a árvore e os materiais só daquele item (ON DELETE CASCADE).
+      excluirItensForaDaLista: db.prepare<[string, string]>(
+        'DELETE FROM av_itens WHERE av_id = ? AND id NOT IN (SELECT value FROM json_each(?))',
+      ),
+      salvarItem: db.prepare<[LinhaItemDaAv]>(`
+        INSERT INTO av_itens (id, av_id, ordem, codigo, descricao, volume_anual)
+        VALUES (@id, @av_id, @ordem, @codigo, @descricao, @volume_anual)
+        ON CONFLICT (id) DO UPDATE SET
+          ordem = excluded.ordem, codigo = excluded.codigo, descricao = excluded.descricao,
+          volume_anual = excluded.volume_anual
+      `),
+      // "Separar em itens": o que já estava lançado antes da separação fica no primeiro item.
+      estruturaSemItem: db.prepare<[string, string]>('UPDATE av_estrutura_produto SET item_id = ? WHERE av_id = ? AND item_id IS NULL'),
+      materiaisSemItem: db.prepare<[string, string]>('UPDATE av_custo_materiais SET item_id = ? WHERE av_id = ? AND item_id IS NULL'),
     };
   }
 
   async listar(): Promise<Av[]> {
-    return this.sql.listar.all().map(paraEntidade);
+    const itensPorAv = new Map<string, LinhaItemDaAv[]>();
+    for (const item of this.sql.listarItens.all()) {
+      const lista = itensPorAv.get(item.av_id);
+      if (lista) lista.push(item);
+      else itensPorAv.set(item.av_id, [item]);
+    }
+    return this.sql.listar.all().map((linha) => paraEntidade(linha, itensPorAv.get(linha.id) ?? []));
   }
 
   async obterPorId(id: string): Promise<Av | null> {
     const linha = this.sql.obterPorId.get(id);
-    return linha ? paraEntidade(linha) : null;
+    return linha ? paraEntidade(linha, this.sql.itensDaAv.all(id)) : null;
   }
 
   async salvar(av: Av): Promise<void> {
-    this.sql.salvar.run(paraLinha(av));
+    const itens = av.itens;
+    this.db.transaction(() => {
+      this.sql.salvar.run(paraLinha(av));
+      if (!av.itensAlterados) return;
+      this.sql.excluirItensForaDaLista.run(av.id, JSON.stringify(itens.map((item) => item.id)));
+      itens.forEach((item, ordem) =>
+        this.sql.salvarItem.run({
+          id: item.id,
+          av_id: av.id,
+          ordem,
+          codigo: item.codigo,
+          descricao: item.descricao,
+          volume_anual: item.volumeAnual,
+        }),
+      );
+      const primeiro = itens[0];
+      if (primeiro) {
+        this.sql.estruturaSemItem.run(primeiro.id, av.id);
+        this.sql.materiaisSemItem.run(primeiro.id, av.id);
+      }
+    })();
   }
 
   async proximoSequencial(ano: number): Promise<number> {
@@ -140,23 +202,36 @@ export class RepositorioAvsSqlite implements RepositorioAvs {
   }
 }
 
-const COLUNA_POR_AREA: Record<Area, keyof Pick<LinhaAv, 'membro_comercial' | 'membro_produto' | 'membro_processo' | 'membro_pcp' | 'membro_custo'>> = {
+const COLUNA_POR_AREA: Record<AreaEquipe, keyof Pick<LinhaAv, 'membro_comercial' | 'membro_produto' | 'membro_processo' | 'membro_pcp' | 'membro_custo' | 'membro_embalagem'>> = {
   comercial: 'membro_comercial',
   produto: 'membro_produto',
   processo: 'membro_processo',
   pcp: 'membro_pcp',
   custo: 'membro_custo',
+  embalagem: 'membro_embalagem',
 };
 
-function paraEntidade(linha: LinhaAv): Av {
-  const membros: Partial<Record<Area, string>> = {};
-  for (const [area, coluna] of Object.entries(COLUNA_POR_AREA) as [Area, keyof LinhaAv][]) {
+const paraItem = (linha: LinhaItemDaAv): ItemDaAv => ({
+  id: linha.id,
+  codigo: linha.codigo,
+  descricao: linha.descricao,
+  volumeAnual: linha.volume_anual,
+});
+
+function paraEntidade(linha: LinhaAv, itens: readonly LinhaItemDaAv[]): Av {
+  const membros: Partial<Record<AreaEquipe, string>> = {};
+  for (const [area, coluna] of Object.entries(COLUNA_POR_AREA) as [AreaEquipe, keyof LinhaAv][]) {
     const valor = linha[coluna] as string | null;
     if (valor) membros[area] = valor;
   }
 
   return Av.reconstituir({
     id: linha.id,
+    tipo: linha.tipo ?? 'completa',
+    composicao: linha.composicao ?? 'unico',
+    itens: itens.map(paraItem),
+    itemPortfolioId: linha.item_portfolio_id ?? null,
+    pasta: linha.pasta ?? null,
     numero: linha.numero,
     sequencial: linha.sequencial,
     ano: linha.ano,
@@ -201,6 +276,10 @@ function paraLinha(av: Av): LinhaAv {
   const membros = av.membros;
   return {
     id: av.id,
+    tipo: av.tipo,
+    composicao: av.composicao,
+    item_portfolio_id: av.itemPortfolioId,
+    pasta: av.pasta,
     numero: av.numero,
     sequencial: av.sequencial,
     ano: av.ano,
@@ -233,6 +312,7 @@ function paraLinha(av: Av): LinhaAv {
     membro_processo: membros.processo ?? null,
     membro_pcp: membros.pcp ?? null,
     membro_custo: membros.custo ?? null,
+    membro_embalagem: membros.embalagem ?? null,
     proposta_enviada: av.propostaEnviada ? 1 : 0,
     data_proposta: av.dataProposta ? av.dataProposta.toISOString() : null,
     cronograma_id: av.cronogramaId,

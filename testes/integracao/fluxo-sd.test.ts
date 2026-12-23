@@ -86,6 +86,7 @@ describe('fluxo da SD', () => {
     avId = criada.id;
     const av = (await avs.obterPorId(avId))!;
     av.moverParaEtapa(6);
+    av.informarEnvioDaProposta(new Date('2026-09-21T12:00:00'));
     await avs.salvar(av);
     const criarPreSd = new CriarPreSd(repoSds, relogio, ids);
     const finalizar = new FinalizarECriarPreSd(
@@ -149,7 +150,9 @@ describe('fluxo da SD', () => {
     );
 
     logado = comercial;
-    await expect(abrir.executar(sdId)).rejects.toThrow(/data de envio da cotação/);
+    // A Pré-SD nasce com a data de envio da proposta informada na Finalização Comercial.
+    expect((await new ObterSd(deps.repositorio, deps.acesso, deps.versoes).executar(sdId)).dataEnvioCotacao).toBe('2026-09-21');
+    await expect(abrir.executar(sdId)).rejects.toThrow(/prazo acordado/);
     const salva = await salvar.executar({
       id: sdId,
       versaoEsperada: 1,

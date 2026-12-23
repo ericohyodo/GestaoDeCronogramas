@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { CampoTexto } from '@/compartilhado/ui/Campos';
+import { CampoNumero } from '@/compartilhado/ui/CampoNumero';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { Modal, RodapeModal } from '@/compartilhado/ui/Modal';
 import { useEstruturaStore } from '../store/use-estrutura-store';
@@ -58,13 +59,11 @@ function ConteudoFormulario({ cronogramaId, aoFechar }: PropsFormularioFase) {
         maxLength={120}
         required
       />
-      <CampoTexto
+      <CampoNumero
         rotulo="Quantidade de subtarefas"
-        type="number"
-        min={0}
-        max={50}
-        value={quantidade}
-        onChange={(evento) => setQuantidade(evento.target.valueAsNumber || 0)}
+        maximo={50}
+        valor={String(quantidade)}
+        aoMudar={(v) => setQuantidade(Number(v) || 0)}
         dica="De 0 a 50. Elas nascem com o período inicial do cronograma."
         className="tabular-nums"
       />

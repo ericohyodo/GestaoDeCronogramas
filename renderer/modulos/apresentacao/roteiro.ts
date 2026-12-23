@@ -57,7 +57,7 @@ export function montarRoteiro(r: RoteiroDaApresentacaoDTO): PassoDoRoteiro[] {
       alvo: 'abas-av',
       titulo: 'Uma aba por área',
       texto:
-        'Comercial, Eng. Produto, Eng. Processo, PCP e Mapa de Custo. Cada área preenche a sua aba e libera a próxima etapa; quem não é o responsável vê a aba em somente leitura.',
+        'Comercial, Eng. Produto, Eng. Processo, PCP e Mapa de Custo. Cada área preenche a sua aba e libera a próxima etapa; colegas com a atribuição da área também editam, e a alteração fica assinalada. Os demais veem a aba em somente leitura.',
     },
     !!r.avEmProduto && {
       rota: av(r.avEmProduto),
@@ -88,9 +88,9 @@ export function montarRoteiro(r: RoteiroDaApresentacaoDTO): PassoDoRoteiro[] {
     !!r.avNaProposta && {
       rota: av(r.avNaProposta),
       alvo: 'finalizar-av',
-      titulo: 'Finalizar a AV',
+      titulo: 'Finalização Comercial',
       texto:
-        'Com a proposta enviada, o Comercial finaliza a AV: nasce a Pré-SD com o mesmo número e a AV vai para "SD Aberta".',
+        'Liberado o Mapa de Custo, a AV chega à Finalização Comercial. O Comercial envia a proposta, informa a data do envio e finaliza a AV: nasce a Pré-SD com o mesmo número e a AV vai para "SD Aberta".',
     },
     !!r.sdComComercial && {
       rota: sd(r.sdComComercial),

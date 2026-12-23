@@ -8,10 +8,15 @@ import {
   ClipboardCheck,
   FileClock,
   FileText,
+  Inbox,
+  Mail,
+  Package,
+  PackageCheck,
   GraduationCap,
   Home,
   type LucideIcon,
   MessageSquareText,
+  MessagesSquare,
   PanelLeftClose,
   ScrollText,
   Settings,
@@ -20,6 +25,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
 import type { PermissaoDTO } from '@contratos/sessao.contrato';
 import { BotaoIcone } from '@/compartilhado/ui/Botao';
 
@@ -38,6 +44,7 @@ interface ItemNavegacao {
 /** Contadores exibidos nos itens do menu, alimentados pela casca do app. */
 export interface ContadoresDoMenu {
   notificacoes?: number;
+  mensagens?: number;
 }
 
 const ITEM_NOTIFICACOES: ItemNavegacao = {
@@ -46,6 +53,24 @@ const ITEM_NOTIFICACOES: ItemNavegacao = {
   href: '/notificacoes/',
   rotas: ['/notificacoes'],
   contador: 'notificacoes',
+};
+
+// Chat entre usuários (página compartilhada, mantém o módulo atual).
+const ITEM_MENSAGENS: ItemNavegacao = {
+  rotulo: 'Mensagens',
+  icone: MessagesSquare,
+  href: '/mensagens/',
+  rotas: ['/mensagens'],
+  contador: 'mensagens',
+};
+
+// Reportes de erro/sugestão: só o administrador acompanha (página compartilhada, mantém o módulo atual).
+const ITEM_REPORTES: ItemNavegacao = {
+  rotulo: 'Reportes recebidos',
+  icone: Inbox,
+  href: '/reportes/',
+  rotas: ['/reportes'],
+  permissao: 'administracao',
 };
 
 export interface NavegacaoLateral {
@@ -61,6 +86,8 @@ export const NAV_PROJETOS: NavegacaoLateral = {
     { rotulo: 'Usuários', icone: UserCog, href: '/usuarios/', rotas: ['/usuarios'], permissao: 'administracao' },
     { rotulo: 'Relatórios', icone: BarChart3, href: '/relatorios/', rotas: ['/relatorios'] },
     { rotulo: 'Análises', icone: FileClock, href: '/analises/', rotas: ['/analises'] },
+    // Log dos e-mails de atividades de projeto (os de AV ficam no menu de AVs).
+    { rotulo: 'E-mails enviados', icone: Mail, href: '/emails/', rotas: ['/emails'] },
     { rotulo: 'Chat com IA', icone: MessageSquareText, href: '/chat/', rotas: ['/chat'] },
     {
       rotulo: 'Instruções da IA',
@@ -77,6 +104,8 @@ export const NAV_PROJETOS: NavegacaoLateral = {
       permissao: 'administracao',
     },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
+    ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };
@@ -91,6 +120,8 @@ export const NAV_AVS: NavegacaoLateral = {
     // Relatórios, análises, chat, instruções e configurações da IA são próprios do módulo de AVs.
     { rotulo: 'Relatórios', icone: BarChart3, href: '/avs/relatorios/', rotas: ['/avs/relatorios'] },
     { rotulo: 'Análises', icone: FileClock, href: '/avs/analises/', rotas: ['/avs/analises'] },
+    // Log dos e-mails de AVs/SDs (os de projetos ficam no menu de Projetos).
+    { rotulo: 'E-mails enviados', icone: Mail, href: '/avs/emails/', rotas: ['/avs/emails'] },
     { rotulo: 'Chat com IA', icone: MessageSquareText, href: '/avs/chat/', rotas: ['/avs/chat'] },
     {
       rotulo: 'Instruções da IA',
@@ -107,6 +138,22 @@ export const NAV_AVS: NavegacaoLateral = {
       permissao: 'administracao',
     },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
+    ITEM_REPORTES,
+    ITEM_MENSAGENS,
+    ITEM_NOTIFICACOES,
+  ],
+};
+
+// AV de Item de Portfólio: as AVs light e o cadastro de itens-modelo que elas usam.
+export const NAV_PORTFOLIO: NavegacaoLateral = {
+  titulo: 'AV de Portfólio',
+  itens: [
+    { rotulo: 'AVs de portfólio', icone: PackageCheck, href: '/portfolio/', rotas: ['/portfolio'] },
+    { rotulo: 'Itens de portfólio', icone: Package, href: '/portfolio/itens/', rotas: ['/portfolio/itens'] },
+    { rotulo: 'Usuários', icone: UserCog, href: '/usuarios/', rotas: ['/usuarios'], permissao: 'administracao' },
+    { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
+    ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };
@@ -118,6 +165,8 @@ export const NAV_SDS: NavegacaoLateral = {
     { rotulo: 'SDs', icone: FileText, href: '/sds/', rotas: ['/sds'] },
     { rotulo: 'Usuários', icone: UserCog, href: '/usuarios/', rotas: ['/usuarios'], permissao: 'administracao' },
     { rotulo: 'Tutoriais', icone: GraduationCap, href: '/tutoriais/', rotas: ['/tutoriais'] },
+    ITEM_REPORTES,
+    ITEM_MENSAGENS,
     ITEM_NOTIFICACOES,
   ],
 };
@@ -127,11 +176,14 @@ export function BarraLateral({
   permissoes,
   contadores = {},
   aoRetrair,
+  extras,
 }: {
   navegacao: NavegacaoLateral;
   permissoes: PermissaoDTO[];
   contadores?: ContadoresDoMenu;
   aoRetrair: () => void;
+  /** Ações logo abaixo dos itens (ex.: "Reportar erro / sugestão"), compostas pela casca do app. */
+  extras?: ReactNode;
 }) {
   const rotaAtual = usePathname();
   const itensVisiveis = navegacao.itens.filter(
@@ -207,6 +259,7 @@ export function BarraLateral({
           </li>
         ))}
       </ul>
+      {extras && <div className="mt-0.5 flex flex-col gap-0.5">{extras}</div>}
 
       <div className="mt-auto rounded-xl border border-borda-vidro bg-texto/3 px-3 py-2.5 text-[11px] leading-relaxed text-texto-sutil">
         Versão {process.env.NEXT_PUBLIC_VERSAO_DO_APP}

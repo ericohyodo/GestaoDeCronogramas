@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AREAS_AV, type AreaAvDTO, type AvDetalheDTO } from '@contratos/avs.contrato';
+import { AREAS_EQUIPE_AV, type AreaEquipeAvDTO, type AvDetalheDTO } from '@contratos/avs.contrato';
 import { mensagemDeErro } from '@/compartilhado/api/cliente-desktop';
 import { Botao } from '@/compartilhado/ui/Botao';
 import { Selecao } from '@/compartilhado/ui/Campos';
 import { MensagemErro } from '@/compartilhado/ui/MensagemErro';
 import { PainelVidro } from '@/compartilhado/ui/PainelVidro';
+import { opcoesDaArea } from '../equipe';
 import { ROTULO_AREA } from '../rotulos';
 import { useAvsStore } from '../store/use-avs-store';
 import { TituloSecao } from './SecaoAv';
@@ -19,8 +20,8 @@ export function EquipePanel({ av }: { av: AvDetalheDTO }) {
   const atualizarEquipe = useAvsStore((estado) => estado.atualizarEquipe);
   const aplicarAoGrupo = useAvsStore((estado) => estado.aplicarAoGrupo);
 
-  const [equipe, setEquipe] = useState<Partial<Record<AreaAvDTO, string>>>(() =>
-    Object.fromEntries(AREAS_AV.map((area) => [area, av.membros[area]?.id ?? ''])),
+  const [equipe, setEquipe] = useState<Partial<Record<AreaEquipeAvDTO, string>>>(() =>
+    Object.fromEntries(AREAS_EQUIPE_AV.map((area) => [area, av.membros[area]?.id ?? ''])),
   );
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -31,10 +32,17 @@ export function EquipePanel({ av }: { av: AvDetalheDTO }) {
     void carregarMembros();
   }, [carregarMembros]);
 
-  const opcoes = [
-    { valor: '', rotulo: '— ninguém designado —' },
-    ...membros.map((membro) => ({ valor: membro.id, rotulo: membro.nome })),
-  ];
+  // Quando o servidor muda a equipe (ex.: Eng. Produto designado ao salvar a linha na aba Comercial),
+  // o painel acompanha. Só sobrescreve se a pessoa não tiver mexido na seleção ainda sem salvar.
+  const equipeDoServidor = JSON.stringify(AREAS_EQUIPE_AV.map((area) => av.membros[area]?.id ?? ''));
+  const [ultimaDoServidor, setUltimaDoServidor] = useState(equipeDoServidor);
+  if (equipeDoServidor !== ultimaDoServidor) {
+    const anterior = JSON.parse(ultimaDoServidor) as string[];
+    const semEdicaoLocal = AREAS_EQUIPE_AV.every((area, i) => (equipe[area] ?? '') === anterior[i]);
+    setUltimaDoServidor(equipeDoServidor);
+    if (semEdicaoLocal) setEquipe(Object.fromEntries(AREAS_EQUIPE_AV.map((area) => [area, av.membros[area]?.id ?? ''])));
+  }
+
 
   const salvar = async () => {
     setSalvando(true);
@@ -60,12 +68,16 @@ export function EquipePanel({ av }: { av: AvDetalheDTO }) {
     <PainelVidro className="flex flex-col gap-3 p-5">
       <TituloSecao>Equipe por área</TituloSecao>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {AREAS_AV.map((area) => (
+        {AREAS_EQUIPE_AV.map((area) => (
           <Selecao
             key={area}
             rotulo={ROTULO_AREA[area]}
-            ajuda={`Pessoa responsável pela área ${ROTULO_AREA[area]}: só ela (e quem for administrador) preenche a aba correspondente e libera a próxima etapa.`}
-            opcoes={opcoes}
+            ajuda={
+              area === 'embalagem'
+                ? 'Pessoa responsável pelo bloco Embalagem da estrutura do produto (escolhida entre quem tem a atribuição de Produto).'
+                : `Pessoa responsável pela área ${ROTULO_AREA[area]}: só ela (e quem for administrador) preenche a aba correspondente e libera a próxima etapa.`
+            }
+            opcoes={opcoesDaArea(area, membros, '— ninguém designado —', equipe[area])}
             value={equipe[area] ?? ''}
             onChange={(e) => setEquipe((atual) => ({ ...atual, [area]: e.target.value }))}
           />

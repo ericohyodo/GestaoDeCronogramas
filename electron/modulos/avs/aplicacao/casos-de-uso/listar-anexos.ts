@@ -9,6 +9,7 @@ export function paraAnexoDTO(anexo: Anexo, nomes: Map<string, string>): AnexoAvD
   return {
     id: anexo.id,
     secao: anexo.secao,
+    desenho: anexo.desenho,
     nomeArquivo: anexo.nomeArquivo,
     tipoMime: anexo.tipoMime,
     tamanhoBytes: anexo.tamanhoBytes,

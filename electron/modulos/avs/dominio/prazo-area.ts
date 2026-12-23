@@ -56,6 +56,8 @@ export function situacaoDoPrazo(prazo: Pick<PrazoArea, 'dataLimite' | 'entregueE
 export interface RepositorioPrazosArea {
   /** Grava o prazo; se já existe prazo para a etapa da AV, não faz nada. */
   abrir(prazo: PrazoArea): Promise<void>;
+  /** AV restaurada: reabre o prazo já encerrado da etapa com a nova contagem (cria, se não existir). */
+  reabrir(prazo: PrazoArea): Promise<void>;
   /** Marca a entrega do prazo aberto da etapa (sem efeito se já entregue ou inexistente). */
   entregar(avId: string, etapa: number, instante: Date): Promise<void>;
   /** Prazo em aberto da etapa da AV, ou `null` se não houver. */
